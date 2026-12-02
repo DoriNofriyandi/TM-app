@@ -68,6 +68,14 @@ class _ImportJob {
   Map<String, int?> mapping = {};
   List<String> warnings = [];
   List<_PreviewRow> rows = [];
+
+  /// Revisi B: periode tagihan untuk seluruh baris berkas ini. Bawaan
+  /// bulan berjalan; hanya boleh diganti lewat field manual "Bulan
+  /// tagihan" — nilai bulan dari file Excel tidak pernah dipakai.
+  String period = currentPeriod();
+  final TextEditingController periodCtrl =
+      TextEditingController(text: currentPeriod());
+
   _ImportJob(this.name, this.bytes);
 }
 
@@ -320,11 +328,10 @@ class _ImportScreenState extends State<ImportScreen> {
         tariff = parts.first.trim();
         if (parts.length > 1) power = _parseAmount(parts[1]);
       }
-      // Revisi 3: bulan bawaan = bulan berjalan; kolom Bulan dari Excel
-      // hanya dipakai bila dipetakan DAN terbaca — tidak menimpa bawaan
-      // untuk baris tanpa nilai bulan.
-      final periodRaw = _at(row, job.mapping['period']);
-      final period = parsePeriodText(periodRaw) ?? currentPeriod();
+      // Revisi B: periode tagihan SELALU bulan berjalan (job.period),
+      // atau nilai manual pada field "Bulan tagihan". Kolom bulan dari
+      // Excel tidak pernah dipakai, walau berisi bulan sebelumnya.
+      final period = job.period;
       final duplicate = idpel.isNotEmpty &&
           (_existingIdpels.contains(idpel) || seen.contains(idpel));
       if (idpel.isNotEmpty) seen.add(idpel);
@@ -407,6 +414,9 @@ class _ImportScreenState extends State<ImportScreen> {
             meterNo: r.meter.isNotEmpty ? r.meter : existing.meterNo,
             note: r.note.isNotEmpty ? r.note : existing.note,
             archived: existing.archived,
+            // Revisi C: penanda sumber mengikuti berkas terakhir yang
+            // mengimport pelanggan ini.
+            sourceFile: job.name,
           );
           await AppDb.updateCustomer(c);
           updated++;
@@ -421,6 +431,8 @@ class _ImportScreenState extends State<ImportScreen> {
             kddk: r.kddk,
             meterNo: r.meter,
             note: r.note,
+            // Revisi C: penanda berkas asal import.
+            sourceFile: job.name,
           );
           final id = await AppDb.insertCustomer(c);
           added++;
@@ -651,9 +663,11 @@ class _ImportScreenState extends State<ImportScreen> {
           const SizedBox(height: 8),
           Text(
             'RP TAG/RPTAG adalah kolom yang mengisi nominal Rupiah tagihan '
-            'dan membentuk tagihan bulanan pelanggan. Bila kolom Bulan '
-            'tagihan tidak dipetakan, bulan ${periodLabel(currentPeriod())} '
-            'dipakai.',
+            'dan membentuk tagihan bulanan pelanggan. Tagihan selalu '
+            'dibentuk untuk bulan berjalan '
+            '(${periodLabel(currentPeriod())}); bulan pada file tidak '
+            'dipakai. Bulan dapat diganti manual lewat field "Bulan '
+            'tagihan" di bawah.',
             style: const TextStyle(color: TmColors.textDim),
           ),
           const SizedBox(height: 20),
@@ -693,6 +707,25 @@ class _ImportScreenState extends State<ImportScreen> {
             'Field kosong pada file tidak menghapus data lama saat mode '
             'perbarui dipakai.',
             style: TextStyle(color: TmColors.textDim, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          // Revisi B: satu-satunya jalan mengganti bulan berjalan.
+          TextField(
+            controller: job.periodCtrl,
+            decoration: const InputDecoration(
+              labelText: 'Bulan tagihan (YYYY-MM)',
+              helperText: 'Bawaan bulan berjalan; bulan dari file tidak '
+                  'dipakai.',
+            ),
+            onChanged: (v) {
+              final p = parsePeriodText(v);
+              if (p != null && p != job.period) {
+                setState(() {
+                  job.period = p;
+                  _parseRows(job);
+                });
+              }
+            },
           ),
           const SizedBox(height: 20),
           const Text('4. Pratinjau dan import',

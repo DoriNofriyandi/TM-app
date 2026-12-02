@@ -45,6 +45,13 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
 
   Future<void> _save() async {
     if (_idpel.text.trim().isEmpty || _name.text.trim().isEmpty) return;
+    // Revisi C: pelanggan baru dari form berpenanda "Input manual";
+    // suntingan mempertahankan penanda sumber yang sudah ada.
+    var source = widget.existing?.sourceFile;
+    if (source == null) {
+      final byIdpel = await AppDb.customerByIdpel(_idpel.text.trim());
+      source = byIdpel?.sourceFile ?? kSourceManual;
+    }
     await AppDb.upsertCustomer(Customer(
       id: widget.existing?.id,
       idpel: _idpel.text.trim(),
@@ -57,6 +64,7 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
       phone: _phone.text.trim(),
       note: _note.text.trim(),
       archived: widget.existing?.archived ?? false,
+      sourceFile: source,
     ));
     if (mounted) Navigator.pop(context, true);
   }

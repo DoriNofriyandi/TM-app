@@ -24,11 +24,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Penanda pilihan "Semua file" pada sheet pemilih berkas (Revisi C);
+  /// dibedakan dari nilai source_file asli mana pun.
+  static const String _allSources = '__ALL_SOURCES__';
+
   final _activation = ActivationService();
   Timer? _heartbeatTimer;
   List<Customer> _items = [];
   String _query = '';
   String? _rbm; // null = Semua RBM
+  String? _source; // null = Semua file (Revisi C)
+  List<String> _sources = [];
   bool _showArchived = false;
   bool _loading = true;
 
@@ -53,6 +59,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _load() async {
     var items = await AppDb.customers(query: _query, archived: _showArchived);
+    _sources = await AppDb.customerSources(archived: _showArchived);
+    // Pilihan berkas yang sudah tidak ada (mis. beralih aktif/arsip)
+    // dikembalikan ke "Semua file" agar daftar tidak terkunci kosong.
+    if (_source != null && !_sources.contains(_source)) _source = null;
+    // Revisi C: saring per berkas asal — berlaku bersamaan dengan
+    // pencarian teks dan filter RBM.
+    if (_source != null) {
+      items = items.where((c) => c.sourceFile == _source).toList();
+    }
     if (_rbm != null) {
       items = items.where((c) => rbmFromKddk(c.kddk) == _rbm).toList();
     }
@@ -112,6 +127,60 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (chosen != null) {
       setState(() => _rbm = chosen.isEmpty ? null : chosen);
+      _load();
+    }
+  }
+
+  /// Pemilih berkas asal import (Revisi C) — pola sheet radio seperti
+  /// Pilih RBM. Nilai yang dikembalikan adalah source_file mentah, atau
+  /// [_allSources] untuk "Semua file".
+  Future<void> _pickSource() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.6,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Pilih File',
+                      style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
+                  const SizedBox(height: 8),
+                  RadioListTile<String>(
+                    value: _allSources,
+                    groupValue: _source ?? _allSources,
+                    activeColor: TmColors.accent,
+                    title: const Text('Semua file',
+                        style: TextStyle(color: Colors.white)),
+                    onChanged: (v) => Navigator.pop(ctx, v),
+                  ),
+                  for (final raw in _sources)
+                    RadioListTile<String>(
+                      value: raw,
+                      groupValue: _source ?? _allSources,
+                      activeColor: TmColors.accent,
+                      title: Text(sourceFileLabel(raw),
+                          style: const TextStyle(color: Colors.white)),
+                      onChanged: (v) => Navigator.pop(ctx, v),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      setState(() => _source = chosen == _allSources ? null : chosen);
       _load();
     }
   }
@@ -250,6 +319,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 12),
+              // Revisi C: pemilih berkas asal import.
+              OutlinePillButton(
+                label:
+                    _source == null ? 'Semua file' : sourceFileLabel(_source!),
+                icon: Icons.description_outlined,
+                onPressed: _pickSource,
               ),
               const SizedBox(height: 8),
               Expanded(

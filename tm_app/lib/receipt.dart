@@ -47,7 +47,10 @@ String formatRupiahPlain(int v) => NumberFormat('#,###', 'id_ID').format(v);
 
 /// Merender struk dari template.
 ///
-/// - Tanpa tagihan/nominal (revisi 1): nominal tampil "-".
+/// - Tanpa tagihan/nominal (revisi 1): total tampil "-".
+/// - Revisi A: bila nominal kosong, baris template yang memuat
+///   {{billing_amount}} DIHILANGKAN dari hasil render (pratinjau maupun
+///   cetak); baris lain tidak berubah.
 /// - [periodOverride]/[amountOverride]/[adminFee] dipakai dokumen rincian
 ///   untuk snapshot yang bisa diedit (sheet tombol TM hijau).
 String renderReceipt({
@@ -78,7 +81,15 @@ String renderReceipt({
     '{{total_amount}}':
         amount == null ? '-' : formatRupiah(amount + fee),
   };
-  var out = template;
+  var effectiveTemplate = template;
+  if (amount == null) {
+    // Revisi A: sembunyikan baris Rupiah tagihan selama nominal kosong.
+    effectiveTemplate = template
+        .split('\n')
+        .where((line) => !line.contains('{{billing_amount}}'))
+        .join('\n');
+  }
+  var out = effectiveTemplate;
   values.forEach((k, v) => out = out.replaceAll(k, v));
   return out;
 }

@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 2,
+      version: 3,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -37,6 +37,11 @@ class AppDb {
           await _createTemplates(d);
           await _createPrinters(d);
         }
+        if (oldV < 3) {
+          // Revisi C: penanda berkas Excel asal import per pelanggan.
+          await d.execute(
+              "ALTER TABLE customers ADD COLUMN source_file TEXT DEFAULT ''");
+        }
       },
     );
     return _db!;
@@ -56,7 +61,8 @@ class AppDb {
       note TEXT DEFAULT '',
       archived INTEGER DEFAULT 0,
       created_at TEXT DEFAULT '',
-      updated_at TEXT DEFAULT ''
+      updated_at TEXT DEFAULT '',
+      source_file TEXT DEFAULT ''
     )''');
 
   static Future<void> _createBills(Database d) => d.execute('''
@@ -219,6 +225,17 @@ class AppDb {
         'SELECT COUNT(*) AS c FROM customers WHERE archived = ?',
         [archived ? 1 : 0]);
     return (r.first['c'] as num).toInt();
+  }
+
+  /// Nilai source_file yang ada pada pelanggan (Revisi C), terbaru dulu
+  /// (diurutkan menurut id pelanggan terbesar per sumber).
+  static Future<List<String>> customerSources({bool archived = false}) async {
+    final d = await db;
+    final rows = await d.rawQuery(
+        'SELECT source_file AS s, MAX(id) AS m FROM customers '
+        'WHERE archived = ? GROUP BY source_file ORDER BY m DESC',
+        [archived ? 1 : 0]);
+    return rows.map((r) => (r['s'] ?? '').toString()).toList();
   }
 
   static Future<void> deleteAllData() async {

@@ -2,6 +2,42 @@
 
 Terakhir diperbarui: 2026-12-02 oleh DN
 
+## Revisi pasca-uji user (oleh DN, 2026-12-02 malam, lanjutan)
+
+User memasang build penyelarasan 1:1 dan menyatakan "aplikasinya sudah
+bagus", dengan 3 revisi (revisi pemilihan RBM belum dirinci user —
+TIDAK diubah sama sekali):
+
+- **Revisi A — Rupiah tagihan sembunyi sampai terisi**: kartu ringkasan
+  Rincian Tagihan tidak lagi menampilkan baris "Rupiah tagihan" selama
+  nominal kosong (muncul setelah diisi lewat dialog edit); "Total bayar"
+  tetap tampil ("-" selama kosong). Di struk (pratinjau + cetak),
+  `renderReceipt` kini MENGHILANGKAN baris template yang memuat
+  {{billing_amount}} bila nominal kosong — isi template tersimpan user
+  tidak diubah, ini murni aturan render.
+- **Revisi B — Bulan selalu bulan berjalan**: import tidak lagi memakai
+  kolom bulan dari Excel sama sekali (sebelumnya kolom bulan yang
+  terbaca menimpa bawaan). Periode tagihan = bulan berjalan saat import,
+  atau nilai field manual baru "Bulan tagihan (YYYY-MM)" per berkas di
+  layar import — satu-satunya jalan mengganti bawaan. Dokumen Rincian
+  Tagihan baru (dan Muat ulang) juga bawaan bulan berjalan; nominal tetap
+  dari tagihan terbaru. Dropdown pemetaan "Bulan tagihan" dipertahankan
+  untuk kesetaraan tampilan, tetapi nilainya tidak lagi dipakai.
+- **Revisi C — Pemilih berkas di layar Pelanggan**: DB naik ke versi 3
+  (kolom `customers.source_file`, migrasi onUpgrade). Import menandai
+  pelanggan baru dengan nama berkas; mode Perbarui memindahkan penanda
+  ke berkas terakhir yang mengimport; form manual berpenanda "Input
+  manual"; pelanggan lama tanpa penanda tampil sebagai "Import awal".
+  Layar Pelanggan: pill "Semua file"/nama berkas di bawah baris
+  Import/RBM membuka sheet radio "Pilih File" (Semua file + berkas
+  terbaru dulu + Input manual bila ada). Filter berkas berlaku BERSAMAAN
+  dengan pencarian teks dan RBM; hitungan "<n> pelanggan" ikut tersaring.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (27 info
+deprecated_member_use bawaan fork Flutter, termasuk 4 dari RadioListTile
+sheet baru — pola sama dengan Pilih RBM); `flutter test` 9/9 lulus
+(tes revisi A diperbarui dari perilaku "-" lama + 2 tes baru).
+
 ## Penyelarasan UI 1:1 dengan aplikasi lama (oleh DN, 2026-12-02 malam)
 
 Patokan: `docs/referensi-ui/SPESIFIKASI-VIDEO-2026-12-02.md` (bedah rekaman

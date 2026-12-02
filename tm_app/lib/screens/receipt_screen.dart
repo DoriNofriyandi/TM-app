@@ -47,7 +47,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       number: number,
       customerId: widget.customer.id!,
       customerName: widget.customer.name,
-      period: bill?.period ?? currentPeriod(),
+      // Revisi B: bulan dokumen baru selalu bulan berjalan; nominal
+      // tetap diambil dari tagihan terbaru bila ada.
+      period: currentPeriod(),
       amount: bill?.amount,
       adminFee: fee,
       renderedText: '',
@@ -91,7 +93,8 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final number = await AppDb.newDocumentNumber();
     var next = doc.copyWith(
       number: number,
-      period: bill?.period ?? currentPeriod(),
+      // Revisi B: muat ulang juga kembali ke bulan berjalan.
+      period: currentPeriod(),
       amount: bill?.amount,
       clearAmount: bill == null,
       adminFee: fee,
@@ -330,11 +333,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                       color: Colors.white)),
                               const SizedBox(height: 12),
                               _billRow('Bulan', periodLabel(doc.period)),
-                              _billRow(
-                                  'Rupiah tagihan',
-                                  doc.amount == null
-                                      ? '-'
-                                      : formatRupiah(doc.amount!)),
+                              // Revisi A: baris Rupiah tagihan hanya
+                              // tampil setelah nominal diisi.
+                              if (doc.amount != null)
+                                _billRow('Rupiah tagihan',
+                                    formatRupiah(doc.amount!)),
                               if (doc.adminFee > 0)
                                 _billRow('Admin global',
                                     formatRupiah(doc.adminFee)),

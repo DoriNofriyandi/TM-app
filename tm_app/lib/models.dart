@@ -12,6 +12,11 @@ class Customer {
   final bool archived;
   final String updatedAt;
 
+  /// Penanda sumber (Revisi C): nama berkas Excel asal import; '' untuk
+  /// pelanggan lama tanpa penanda ("Import awal"); [kSourceManual] untuk
+  /// input manual.
+  final String sourceFile;
+
   const Customer({
     this.id,
     required this.idpel,
@@ -25,6 +30,7 @@ class Customer {
     this.note = '',
     this.archived = false,
     this.updatedAt = '',
+    this.sourceFile = '',
   });
 
   factory Customer.fromMap(Map<String, Object?> m) => Customer(
@@ -40,6 +46,7 @@ class Customer {
         note: (m['note'] ?? '').toString(),
         archived: (m['archived'] as num?)?.toInt() == 1,
         updatedAt: (m['updated_at'] ?? '').toString(),
+        sourceFile: (m['source_file'] ?? '').toString(),
       );
 
   Map<String, Object?> toMap() => {
@@ -55,6 +62,7 @@ class Customer {
         'note': note,
         'archived': archived ? 1 : 0,
         'updated_at': updatedAt,
+        'source_file': sourceFile,
       };
 
   Customer copyWith({
@@ -69,6 +77,7 @@ class Customer {
     String? note,
     bool? archived,
     String? updatedAt,
+    String? sourceFile,
   }) =>
       Customer(
         id: id,
@@ -83,6 +92,7 @@ class Customer {
         note: note ?? this.note,
         archived: archived ?? this.archived,
         updatedAt: updatedAt ?? this.updatedAt,
+        sourceFile: sourceFile ?? this.sourceFile,
       );
 }
 
@@ -321,6 +331,17 @@ class PrinterConfig {
 String currentPeriod() {
   final n = DateTime.now();
   return '${n.year}-${n.month.toString().padLeft(2, '0')}';
+}
+
+/// Nilai source_file untuk pelanggan yang ditambahkan manual (Revisi C).
+const String kSourceManual = '__manual__';
+
+/// Label tampil penanda sumber pelanggan (Revisi C): nilai mentah
+/// source_file -> teks pada pemilih berkas di layar Pelanggan.
+String sourceFileLabel(String raw) {
+  if (raw.isEmpty) return 'Import awal';
+  if (raw == kSourceManual) return 'Input manual';
+  return raw;
 }
 
 const List<String> kMonthNamesId = [
