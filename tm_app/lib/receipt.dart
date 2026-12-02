@@ -1,69 +1,151 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'models.dart';
 
-const String kDefaultTemplate = '''
-STRUK TAGIHAN
-{{document_date}} {{document_time}}
-------------------------------
-Nama    : {{customer_name}}
-IDPEL   : {{customer_number}}
-Tarif   : {{tariff_code}}
-Daya    : {{power_va}} VA
-Periode : {{billing_period}}
-Tagihan : {{billing_amount}}
-Admin   : {{global_admin_fee}}
-Total   : {{total_amount}}
-------------------------------
-RINCIAN TAGIHAN - BUKAN BUKTI
-PEMBAYARAN RESMI PLN
-Terima kasih
-''';
+/// Template bawaan PERSIS seperti editor aplikasi lama
+/// (SPESIFIKASI-VIDEO-2026-12-02.md §12).
+const String kDefaultTemplate = '''RINCIAN TAGIHAN LISTRIK
+Tanggal     : {{document_date}}
+----------------------------
+Nama        : {{customer_name}}
+IDPEL       : {{customer_number}}
+Tarif       : {{tariff_code}}
+Daya        : {{power_va}}
+Bulan       : {{billing_period}}
+----------------------------
+Rupiah tagihan  : {{billing_amount}}
+Admin global    : {{global_admin_fee}}
+----------------------------
+TOTAL BAYAR: {{total_amount}}''';
 
+/// Chip placeholder editor template: 9 chip aplikasi lama, lalu revisi 4
+/// ("Jam dokumen") tepat setelah "Tanggal dokumen"... urutan tampil di
+/// editor: chip lama sesuai spesifikasi, "Jam dokumen" sesudah
+/// "Tanggal dokumen".
 const List<Map<String, String>> kPlaceholders = [
-  {'label': 'Tanggal dokumen', 'value': '{{document_date}}'},
-  {'label': 'Jam dokumen', 'value': '{{document_time}}'},
   {'label': 'Nama pelanggan', 'value': '{{customer_name}}'},
-  {'label': 'IDPEL', 'value': '{{customer_number}}'},
+  {'label': 'ID pelanggan', 'value': '{{customer_number}}'},
   {'label': 'Tarif', 'value': '{{tariff_code}}'},
-  {'label': 'Daya (VA)', 'value': '{{power_va}}'},
-  {'label': 'Periode', 'value': '{{billing_period}}'},
-  {'label': 'Tagihan', 'value': '{{billing_amount}}'},
-  {'label': 'Biaya admin', 'value': '{{global_admin_fee}}'},
+  {'label': 'Daya', 'value': '{{power_va}}'},
+  {'label': 'Bulan', 'value': '{{billing_period}}'},
+  {'label': 'Rupiah tagihan', 'value': '{{billing_amount}}'},
+  {'label': 'Admin global', 'value': '{{global_admin_fee}}'},
   {'label': 'Total', 'value': '{{total_amount}}'},
+  {'label': 'Tanggal dokumen', 'value': '{{document_date}}'},
+  // Revisi 4: chip BARU, tidak ada di aplikasi lama.
+  {'label': 'Jam dokumen', 'value': '{{document_time}}'},
 ];
 
 String formatRupiah(int v) =>
-    'Rp${NumberFormat('#,###', 'id_ID').format(v)}';
+    'Rp ${NumberFormat('#,###', 'id_ID').format(v)}';
 
-/// Merender struk dari template. Bila [bill] null (pelanggan belum punya
-/// tagihan), nominal tampil '-' sesuai revisi 1: tombol Cetak Struk selalu
-/// bisa ditekan dan struk dibuat dari data pelanggan saja.
+String formatRupiahPlain(int v) => NumberFormat('#,###', 'id_ID').format(v);
+
+/// Merender struk dari template.
+///
+/// - Tanpa tagihan/nominal (revisi 1): nominal tampil "-".
+/// - [periodOverride]/[amountOverride]/[adminFee] dipakai dokumen rincian
+///   untuk snapshot yang bisa diedit (sheet tombol TM hijau).
 String renderReceipt({
   required String template,
   required Customer customer,
   required Bill? bill,
   DateTime? now,
+  String? periodOverride,
+  int? amountOverride,
+  bool clearAmount = false,
+  int? adminFee,
 }) {
   final n = now ?? DateTime.now();
+  final period = periodOverride ?? bill?.period ?? currentPeriod();
+  final int? amount =
+      clearAmount ? null : (amountOverride ?? bill?.amount);
+  final fee = adminFee ?? bill?.adminFee ?? 0;
   final values = <String, String>{
-    '{{document_date}}': DateFormat('dd-MM-yyyy').format(n),
+    '{{document_date}}': DateFormat('dd/MM/yyyy').format(n),
     '{{document_time}}': DateFormat('HH:mm').format(n),
     '{{customer_name}}': customer.name,
     '{{customer_number}}': customer.idpel,
     '{{tariff_code}}': customer.tariff.isEmpty ? '-' : customer.tariff,
-    '{{power_va}}': customer.powerVa == 0 ? '-' : '${customer.powerVa}',
-    '{{billing_period}}': bill?.period ?? currentPeriod(),
-    '{{billing_amount}}': bill == null ? '-' : formatRupiah(bill.amount),
-    '{{global_admin_fee}}': bill == null ? '-' : formatRupiah(bill.adminFee),
-    '{{total_amount}}': bill == null ? '-' : formatRupiah(bill.total),
+    '{{power_va}}': customer.powerVa == 0 ? '-' : '${customer.powerVa} VA',
+    '{{billing_period}}': periodLabel(period),
+    '{{billing_amount}}': amount == null ? '-' : formatRupiah(amount),
+    '{{global_admin_fee}}': formatRupiah(fee),
+    '{{total_amount}}':
+        amount == null ? '-' : formatRupiah(amount + fee),
   };
   var out = template;
   values.forEach((k, v) => out = out.replaceAll(k, v));
   return out;
+}
+
+/// Pratinjau kertas putih monospace + toggle 58/80 seperti aplikasi lama.
+class ReceiptPaper extends StatelessWidget {
+  final String text;
+  final int widthMm; // 58 | 80
+  const ReceiptPaper({super.key, required this.text, required this.widthMm});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: widthMm == 58 ? 264 : 368,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(4),
+        boxShadow: const [
+          BoxShadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      ),
+      child: SelectableText(
+        text,
+        style: const TextStyle(
+          fontFamily: 'monospace',
+          fontSize: 12.5,
+          height: 1.45,
+          color: Colors.black,
+        ),
+      ),
+    );
+  }
+}
+
+/// Segmented "58 | 80" untuk pratinjau.
+class PaperWidthToggle extends StatelessWidget {
+  final int value;
+  final ValueChanged<int> onChanged;
+  const PaperWidthToggle(
+      {super.key, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text('Pratinjau ${value}mm',
+            style: const TextStyle(color: Colors.white)),
+        const Spacer(),
+        SegmentedButton<int>(
+          segments: const [
+            ButtonSegment(value: 58, label: Text('58')),
+            ButtonSegment(value: 80, label: Text('80')),
+          ],
+          selected: {value},
+          onSelectionChanged: (s) => onChanged(s.first),
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: const Color(0xFF7ED6E8),
+            selectedForegroundColor: const Color(0xFF06222B),
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF3A4A44)),
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class PrinterService {

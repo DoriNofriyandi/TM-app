@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../activation.dart';
+import '../theme.dart';
 
+/// Layar Aktivasi Perangkat — sama persis aplikasi lama (spesifikasi §1).
 class ActivationScreen extends StatefulWidget {
   final VoidCallback onActivated;
   const ActivationScreen({super.key, required this.onActivated});
@@ -23,6 +26,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
     _svc.deviceId().then((id) {
       if (mounted) setState(() => _deviceId = id);
     });
+  }
+
+  Future<void> _copyDeviceId() async {
+    await Clipboard.setData(ClipboardData(text: _deviceId));
+    if (!mounted) return;
+    showTmSnackBar(context, 'Device ID disalin. Kirim ke admin.');
   }
 
   Future<void> _submit() async {
@@ -47,49 +56,107 @@ class _ActivationScreenState extends State<ActivationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Aktivasi TM')),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Icon(Icons.lock_outline, size: 56),
-            const SizedBox(height: 12),
-            const Text(
-              'Perangkat ini belum aktif. Masukkan kode aktivasi yang diberikan admin.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            SelectableText(
-              'ID Perangkat: $_deviceId',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: _code,
-              decoration: const InputDecoration(
-                labelText: 'Kode aktivasi',
-                border: OutlineInputBorder(),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.lock, size: 72, color: TmColors.accent),
+              const SizedBox(height: 16),
+              const Text(
+                'Aktivasi Perangkat',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
-              textCapitalization: TextCapitalization.characters,
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              const SizedBox(height: 10),
+              const Text(
+                'Masukkan kode aktivasi dari aplikasi TM Admin. Kode hanya '
+                'dapat dipakai satu kali pada perangkat ini.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TmColors.textDim),
+              ),
+              const SizedBox(height: 24),
+              // Kartu Device ID + tombol salin.
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: TmColors.card,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.fingerprint,
+                        color: TmColors.accent, size: 30),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Device ID',
+                              style: TextStyle(
+                                  color: TmColors.textDim, fontSize: 12)),
+                          const SizedBox(height: 2),
+                          Text(
+                            _deviceId,
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.copy, color: TmColors.accent),
+                      tooltip: 'Salin Device ID',
+                      onPressed: _deviceId.isEmpty ? null : _copyDeviceId,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: _code,
+                textCapitalization: TextCapitalization.characters,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  letterSpacing: 2,
+                  color: Colors.white,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Kode aktivasi',
+                  suffixIcon: Icon(Icons.key, color: TmColors.textDim),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!,
+                    style: const TextStyle(color: TmColors.dangerText)),
+              ],
+              const SizedBox(height: 24),
+              if (_busy)
+                const Center(child: CircularProgressIndicator())
+              else
+                PillButton(
+                  label: 'Aktifkan Perangkat',
+                  onPressed: _submit,
+                ),
+              const SizedBox(height: 24),
+              const Text(
+                'Setelah aktivasi, perangkat mengirim heartbeat dan lokasi '
+                '(bila diizinkan) ke server agar admin dapat memantau '
+                'statusnya.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: TmColors.textDim, fontSize: 12),
+              ),
             ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Aktifkan'),
-            ),
-          ],
+          ),
         ),
       ),
     );

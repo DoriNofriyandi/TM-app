@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'activation.dart';
+import 'admin_auth.dart';
 import 'screens/activation_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/password_screens.dart';
+import 'theme.dart';
 
 void main() {
   runApp(const TmApp());
@@ -16,17 +19,15 @@ class TmApp extends StatelessWidget {
     return MaterialApp(
       title: 'TM',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.blue,
-        useMaterial3: true,
-      ),
+      theme: buildTmTheme(),
       home: const GateScreen(),
     );
   }
 }
 
-/// Gerbang awal: perangkat yang sudah aktif dan masih dalam masa tenggang
-/// masuk ke Beranda; selain itu ke layar Aktivasi.
+/// Gerbang awal mengikuti alur aplikasi lama:
+/// Aktivasi Perangkat -> Buat Password Administrator (pertama kali) ->
+/// Password Administrator (buka kunci sesi) -> Pelanggan.
 class GateScreen extends StatefulWidget {
   const GateScreen({super.key});
 
@@ -34,9 +35,12 @@ class GateScreen extends StatefulWidget {
   State<GateScreen> createState() => _GateScreenState();
 }
 
+enum _GateStage { loading, activation, createPassword, unlock, home }
+
 class _GateScreenState extends State<GateScreen> {
   final _activation = ActivationService();
-  bool? _hasAccess;
+  final _adminAuth = AdminAuth();
+  _GateStage _stage = _GateStage.loading;
 
   @override
   void initState() {
@@ -46,20 +50,37 @@ class _GateScreenState extends State<GateScreen> {
 
   Future<void> _check() async {
     final ok = await _activation.hasAccess();
-    if (mounted) setState(() => _hasAccess = ok);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _stage = _GateStage.activation);
+      return;
+    }
+    final hasPw = await _adminAuth.hasPassword();
+    if (!mounted) return;
+    if (!hasPw) {
+      setState(() => _stage = _GateStage.createPassword);
+    } else if (!AdminAuth.sessionUnlocked) {
+      setState(() => _stage = _GateStage.unlock);
+    } else {
+      setState(() => _stage = _GateStage.home);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final ok = _hasAccess;
-    if (ok == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+    switch (_stage) {
+      case _GateStage.loading:
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      case _GateStage.activation:
+        return ActivationScreen(onActivated: _check);
+      case _GateStage.createPassword:
+        return CreatePasswordScreen(onDone: _check);
+      case _GateStage.unlock:
+        return UnlockPasswordScreen(onDone: _check);
+      case _GateStage.home:
+        return HomeScreen(onLocked: _check);
     }
-    if (ok) {
-      return HomeScreen(onLocked: _check);
-    }
-    return ActivationScreen(onActivated: _check);
   }
 }

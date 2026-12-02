@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
@@ -10,39 +12,114 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 1,
+      version: 2,
       onCreate: (d, v) async {
-        await d.execute('''
-          CREATE TABLE customers(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            idpel TEXT UNIQUE NOT NULL,
-            name TEXT NOT NULL,
-            address TEXT DEFAULT '',
-            tariff TEXT DEFAULT '',
-            power_va INTEGER DEFAULT 0,
-            phone TEXT DEFAULT '',
-            archived INTEGER DEFAULT 0,
-            created_at TEXT DEFAULT ''
-          )''');
-        await d.execute('''
-          CREATE TABLE bills(
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            customer_id INTEGER NOT NULL,
-            period TEXT NOT NULL,
-            amount INTEGER NOT NULL DEFAULT 0,
-            admin_fee INTEGER NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'unpaid',
-            UNIQUE(customer_id, period)
-          )''');
-        await d.execute('''
-          CREATE TABLE settings(
-            key TEXT PRIMARY KEY,
-            value TEXT DEFAULT ''
-          )''');
+        await _createCustomers(d);
+        await _createBills(d);
+        await _createSettings(d);
+        await _createDocuments(d);
+        await _createImportHistory(d);
+        await _createTemplates(d);
+        await _createPrinters(d);
+      },
+      onUpgrade: (d, oldV, newV) async {
+        if (oldV < 2) {
+          await d.execute(
+              "ALTER TABLE customers ADD COLUMN kddk TEXT DEFAULT ''");
+          await d.execute(
+              "ALTER TABLE customers ADD COLUMN meter_no TEXT DEFAULT ''");
+          await d.execute(
+              "ALTER TABLE customers ADD COLUMN note TEXT DEFAULT ''");
+          await d.execute(
+              "ALTER TABLE customers ADD COLUMN updated_at TEXT DEFAULT ''");
+          await _createDocuments(d);
+          await _createImportHistory(d);
+          await _createTemplates(d);
+          await _createPrinters(d);
+        }
       },
     );
     return _db!;
   }
+
+  static Future<void> _createCustomers(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS customers(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      idpel TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      address TEXT DEFAULT '',
+      tariff TEXT DEFAULT '',
+      power_va INTEGER DEFAULT 0,
+      phone TEXT DEFAULT '',
+      kddk TEXT DEFAULT '',
+      meter_no TEXT DEFAULT '',
+      note TEXT DEFAULT '',
+      archived INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT '',
+      updated_at TEXT DEFAULT ''
+    )''');
+
+  static Future<void> _createBills(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS bills(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id INTEGER NOT NULL,
+      period TEXT NOT NULL,
+      amount INTEGER NOT NULL DEFAULT 0,
+      admin_fee INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'unpaid',
+      UNIQUE(customer_id, period)
+    )''');
+
+  static Future<void> _createSettings(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS settings(
+      key TEXT PRIMARY KEY,
+      value TEXT DEFAULT ''
+    )''');
+
+  static Future<void> _createDocuments(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS documents(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      number TEXT UNIQUE NOT NULL,
+      customer_id INTEGER NOT NULL,
+      customer_name TEXT DEFAULT '',
+      period TEXT DEFAULT '',
+      amount INTEGER,
+      admin_fee INTEGER NOT NULL DEFAULT 0,
+      rendered_text TEXT DEFAULT '',
+      created_at TEXT DEFAULT ''
+    )''');
+
+  static Future<void> _createImportHistory(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS import_history(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file_name TEXT DEFAULT '',
+      sheet_name TEXT DEFAULT '',
+      total INTEGER DEFAULT 0,
+      added INTEGER DEFAULT 0,
+      updated INTEGER DEFAULT 0,
+      skipped INTEGER DEFAULT 0,
+      failed INTEGER DEFAULT 0,
+      detail TEXT DEFAULT '',
+      created_at TEXT DEFAULT ''
+    )''');
+
+  static Future<void> _createTemplates(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS templates(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      content TEXT DEFAULT '',
+      is_default INTEGER DEFAULT 0
+    )''');
+
+  static Future<void> _createPrinters(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS printers(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      device_id TEXT DEFAULT '',
+      connection_type TEXT DEFAULT 'Bluetooth Classic',
+      paper_width INTEGER DEFAULT 58,
+      is_default INTEGER DEFAULT 0
+    )''');
 
   // ---------- settings ----------
   static Future<String?> getSetting(String key) async {
@@ -62,43 +139,94 @@ class AppDb {
     );
   }
 
+  static Future<int> globalAdminFee() async {
+    final v = await getSetting('global_admin_fee');
+    return int.tryParse((v ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+  }
+
   // ---------- customers ----------
-  static Future<List<Customer>> customers({String query = ''}) async {
+  static Future<List<Customer>> customers({
+    String query = '',
+    bool archived = false,
+  }) async {
     final d = await db;
-    final rows = query.isEmpty
-        ? await d.query('customers',
-            where: 'archived = 0', orderBy: 'name COLLATE NOCASE ASC')
-        : await d.query('customers',
-            where: 'archived = 0 AND (name LIKE ? OR idpel LIKE ?)',
-            whereArgs: ['%$query%', '%$query%'],
-            orderBy: 'name COLLATE NOCASE ASC');
+    final where = StringBuffer('archived = ?');
+    final args = <Object?>[archived ? 1 : 0];
+    if (query.isNotEmpty) {
+      where.write(
+          ' AND (name LIKE ? OR idpel LIKE ? OR address LIKE ? OR kddk LIKE ?)');
+      final q = '%$query%';
+      args.addAll([q, q, q, q]);
+    }
+    final rows = await d.query('customers',
+        where: where.toString(),
+        whereArgs: args,
+        orderBy: 'name COLLATE NOCASE ASC');
     return rows.map(Customer.fromMap).toList();
   }
 
-  static Future<int> upsertCustomer(Customer c) async {
+  static Future<Customer?> customerById(int id) async {
     final d = await db;
-    final existing = await d.query('customers',
-        where: 'idpel = ?', whereArgs: [c.idpel], limit: 1);
-    if (existing.isEmpty) {
-      return d.insert('customers', c.toMap());
-    }
-    final id = existing.first['id'] as int;
+    final rows =
+        await d.query('customers', where: 'id = ?', whereArgs: [id], limit: 1);
+    if (rows.isEmpty) return null;
+    return Customer.fromMap(rows.first);
+  }
+
+  static Future<Customer?> customerByIdpel(String idpel) async {
+    final d = await db;
+    final rows = await d.query('customers',
+        where: 'idpel = ?', whereArgs: [idpel], limit: 1);
+    if (rows.isEmpty) return null;
+    return Customer.fromMap(rows.first);
+  }
+
+  static Future<int> insertCustomer(Customer c) async {
+    final d = await db;
     final map = c.toMap()..remove('id');
-    await d.update('customers', map, where: 'id = ?', whereArgs: [id]);
-    return id;
+    map['updated_at'] = DateTime.now().toIso8601String();
+    return d.insert('customers', map);
   }
 
-  static Future<void> archiveCustomer(int id) async {
+  static Future<void> updateCustomer(Customer c) async {
     final d = await db;
-    await d
-        .update('customers', {'archived': 1}, where: 'id = ?', whereArgs: [id]);
+    final map = c.toMap()..remove('id');
+    map['updated_at'] = DateTime.now().toIso8601String();
+    await d.update('customers', map, where: 'id = ?', whereArgs: [c.id]);
   }
 
-  static Future<int> customerCount() async {
+  static Future<int> upsertCustomer(Customer c) async {
+    final existing = await customerByIdpel(c.idpel);
+    if (existing == null) return insertCustomer(c);
+    final d = await db;
+    final map = c.toMap()..remove('id');
+    map['updated_at'] = DateTime.now().toIso8601String();
+    await d.update('customers', map, where: 'id = ?', whereArgs: [existing.id]);
+    return existing.id!;
+  }
+
+  static Future<void> setArchived(int id, bool archived) async {
+    final d = await db;
+    await d.update('customers', {'archived': archived ? 1 : 0},
+        where: 'id = ?', whereArgs: [id]);
+  }
+
+  static Future<void> archiveCustomer(int id) => setArchived(id, true);
+
+  static Future<int> customerCount({bool archived = false}) async {
     final d = await db;
     final r = await d.rawQuery(
-        'SELECT COUNT(*) AS c FROM customers WHERE archived = 0');
+        'SELECT COUNT(*) AS c FROM customers WHERE archived = ?',
+        [archived ? 1 : 0]);
     return (r.first['c'] as num).toInt();
+  }
+
+  static Future<void> deleteAllData() async {
+    final d = await db;
+    await d.delete('customers');
+    await d.delete('bills');
+    await d.delete('documents');
+    await d.delete('import_history');
   }
 
   // ---------- bills ----------
@@ -107,6 +235,17 @@ class AppDb {
     final rows = await d.query('bills',
         where: 'customer_id = ? AND period = ?',
         whereArgs: [customerId, period],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    return Bill.fromMap(rows.first);
+  }
+
+  static Future<Bill?> latestBill(int customerId) async {
+    final d = await db;
+    final rows = await d.query('bills',
+        where: 'customer_id = ?',
+        whereArgs: [customerId],
+        orderBy: 'period DESC',
         limit: 1);
     if (rows.isEmpty) return null;
     return Bill.fromMap(rows.first);
@@ -146,5 +285,133 @@ class AppDb {
       'unpaid_total': (m['unpaid_total'] as num).toInt(),
       'paid_count': (m['paid_count'] as num).toInt(),
     };
+  }
+
+  // ---------- documents ----------
+  static Future<String> newDocumentNumber() async {
+    final d = await db;
+    final now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final prefix =
+        'DOK-${now.year}${two(now.month)}${two(now.day)}-';
+    final rnd = Random();
+    for (var i = 0; i < 50; i++) {
+      final candidate =
+          '$prefix${(1000 + rnd.nextInt(9000)).toString()}';
+      final rows = await d.query('documents',
+          where: 'number = ?', whereArgs: [candidate], limit: 1);
+      if (rows.isEmpty) return candidate;
+    }
+    return '$prefix${now.millisecondsSinceEpoch % 10000}';
+  }
+
+  static Future<int> insertDocument(ReceiptDocument doc) async {
+    final d = await db;
+    final map = doc.toMap()..remove('id');
+    return d.insert('documents', map);
+  }
+
+  static Future<void> updateDocument(ReceiptDocument doc) async {
+    final d = await db;
+    final map = doc.toMap()..remove('id');
+    await d.update('documents', map, where: 'id = ?', whereArgs: [doc.id]);
+  }
+
+  static Future<List<ReceiptDocument>> documentsForCustomer(
+      int customerId) async {
+    final d = await db;
+    final rows = await d.query('documents',
+        where: 'customer_id = ?',
+        whereArgs: [customerId],
+        orderBy: 'created_at DESC, id DESC');
+    return rows.map(ReceiptDocument.fromMap).toList();
+  }
+
+  static Future<List<ReceiptDocument>> searchDocuments(String query) async {
+    final d = await db;
+    final rows = query.isEmpty
+        ? await d.query('documents', orderBy: 'created_at DESC, id DESC')
+        : await d.query('documents',
+            where: 'number LIKE ? OR customer_name LIKE ?',
+            whereArgs: ['%$query%', '%$query%'],
+            orderBy: 'created_at DESC, id DESC');
+    return rows.map(ReceiptDocument.fromMap).toList();
+  }
+
+  // ---------- import history ----------
+  static Future<int> insertImportRecord(ImportRecord r) async {
+    final d = await db;
+    final map = r.toMap()..remove('id');
+    return d.insert('import_history', map);
+  }
+
+  static Future<List<ImportRecord>> importHistory() async {
+    final d = await db;
+    final rows =
+        await d.query('import_history', orderBy: 'created_at DESC, id DESC');
+    return rows.map(ImportRecord.fromMap).toList();
+  }
+
+  // ---------- templates ----------
+  static Future<List<ReceiptTemplate>> templates() async {
+    final d = await db;
+    final rows = await d.query('templates', orderBy: 'is_default DESC, name ASC');
+    return rows.map(ReceiptTemplate.fromMap).toList();
+  }
+
+  static Future<ReceiptTemplate?> defaultTemplate() async {
+    final d = await db;
+    var rows = await d.query('templates',
+        where: 'is_default = 1', limit: 1);
+    if (rows.isEmpty) rows = await d.query('templates', limit: 1);
+    if (rows.isEmpty) return null;
+    return ReceiptTemplate.fromMap(rows.first);
+  }
+
+  static Future<int> saveTemplate(ReceiptTemplate t) async {
+    final d = await db;
+    if (t.isDefault) {
+      await d.update('templates', {'is_default': 0});
+    }
+    final map = t.toMap()..remove('id');
+    if (t.id == null) return d.insert('templates', map);
+    await d.update('templates', map, where: 'id = ?', whereArgs: [t.id]);
+    return t.id!;
+  }
+
+  static Future<void> deleteTemplate(int id) async {
+    final d = await db;
+    await d.delete('templates', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ---------- printers ----------
+  static Future<List<PrinterConfig>> printers() async {
+    final d = await db;
+    final rows = await d.query('printers', orderBy: 'is_default DESC, name ASC');
+    return rows.map(PrinterConfig.fromMap).toList();
+  }
+
+  static Future<PrinterConfig?> defaultPrinter() async {
+    final d = await db;
+    var rows = await d.query('printers', where: 'is_default = 1', limit: 1);
+    if (rows.isEmpty) rows = await d.query('printers', limit: 1);
+    if (rows.isEmpty) return null;
+    return PrinterConfig.fromMap(rows.first);
+  }
+
+  static Future<int> savePrinter(PrinterConfig p) async {
+    final d = await db;
+    if (p.isDefault) {
+      await d.update('printers', {'is_default': 0});
+    }
+    final map = p.toMap()..remove('id');
+    if (p.id == null) return d.insert('printers', map);
+    await d.update('printers', map, where: 'id = ?', whereArgs: [p.id]);
+    return p.id!;
+  }
+
+  static Future<void> deletePrinter(int id) async {
+    final d = await db;
+    await d.delete('printers', where: 'id = ?', whereArgs: [id]);
   }
 }

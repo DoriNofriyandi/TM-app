@@ -6,7 +6,11 @@ class Customer {
   final String tariff;
   final int powerVa;
   final String phone;
+  final String kddk;
+  final String meterNo;
+  final String note;
   final bool archived;
+  final String updatedAt;
 
   const Customer({
     this.id,
@@ -16,7 +20,11 @@ class Customer {
     this.tariff = '',
     this.powerVa = 0,
     this.phone = '',
+    this.kddk = '',
+    this.meterNo = '',
+    this.note = '',
     this.archived = false,
+    this.updatedAt = '',
   });
 
   factory Customer.fromMap(Map<String, Object?> m) => Customer(
@@ -27,7 +35,11 @@ class Customer {
         tariff: (m['tariff'] ?? '').toString(),
         powerVa: (m['power_va'] as num?)?.toInt() ?? 0,
         phone: (m['phone'] ?? '').toString(),
+        kddk: (m['kddk'] ?? '').toString(),
+        meterNo: (m['meter_no'] ?? '').toString(),
+        note: (m['note'] ?? '').toString(),
         archived: (m['archived'] as num?)?.toInt() == 1,
+        updatedAt: (m['updated_at'] ?? '').toString(),
       );
 
   Map<String, Object?> toMap() => {
@@ -38,8 +50,40 @@ class Customer {
         'tariff': tariff,
         'power_va': powerVa,
         'phone': phone,
+        'kddk': kddk,
+        'meter_no': meterNo,
+        'note': note,
         'archived': archived ? 1 : 0,
+        'updated_at': updatedAt,
       };
+
+  Customer copyWith({
+    String? idpel,
+    String? name,
+    String? address,
+    String? tariff,
+    int? powerVa,
+    String? phone,
+    String? kddk,
+    String? meterNo,
+    String? note,
+    bool? archived,
+    String? updatedAt,
+  }) =>
+      Customer(
+        id: id,
+        idpel: idpel ?? this.idpel,
+        name: name ?? this.name,
+        address: address ?? this.address,
+        tariff: tariff ?? this.tariff,
+        powerVa: powerVa ?? this.powerVa,
+        phone: phone ?? this.phone,
+        kddk: kddk ?? this.kddk,
+        meterNo: meterNo ?? this.meterNo,
+        note: note ?? this.note,
+        archived: archived ?? this.archived,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
 }
 
 class Bill {
@@ -81,7 +125,277 @@ class Bill {
       };
 }
 
+/// Dokumen rincian tagihan tersimpan (nomor DOK-YYYYMMDD-XXXX).
+/// Menyimpan snapshot: periode, nominal, admin, dan teks hasil render,
+/// supaya dokumen lama tidak berubah walau data sumber berubah.
+class ReceiptDocument {
+  final int? id;
+  final String number;
+  final int customerId;
+  final String customerName;
+  final String period; // YYYY-MM
+  final int? amount; // null = belum ada nominal (tampil "-")
+  final int adminFee;
+  final String renderedText;
+  final String createdAt; // ISO
+
+  const ReceiptDocument({
+    this.id,
+    required this.number,
+    required this.customerId,
+    required this.customerName,
+    required this.period,
+    required this.amount,
+    required this.adminFee,
+    required this.renderedText,
+    required this.createdAt,
+  });
+
+  int? get total => amount == null ? null : amount! + adminFee;
+
+  factory ReceiptDocument.fromMap(Map<String, Object?> m) => ReceiptDocument(
+        id: m['id'] as int?,
+        number: (m['number'] ?? '').toString(),
+        customerId: (m['customer_id'] as num).toInt(),
+        customerName: (m['customer_name'] ?? '').toString(),
+        period: (m['period'] ?? '').toString(),
+        amount: (m['amount'] as num?)?.toInt(),
+        adminFee: (m['admin_fee'] as num?)?.toInt() ?? 0,
+        renderedText: (m['rendered_text'] ?? '').toString(),
+        createdAt: (m['created_at'] ?? '').toString(),
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'number': number,
+        'customer_id': customerId,
+        'customer_name': customerName,
+        'period': period,
+        'amount': amount,
+        'admin_fee': adminFee,
+        'rendered_text': renderedText,
+        'created_at': createdAt,
+      };
+
+  ReceiptDocument copyWith({
+    String? number,
+    String? period,
+    int? amount,
+    bool clearAmount = false,
+    int? adminFee,
+    String? renderedText,
+  }) =>
+      ReceiptDocument(
+        id: id,
+        number: number ?? this.number,
+        customerId: customerId,
+        customerName: customerName,
+        period: period ?? this.period,
+        amount: clearAmount ? null : (amount ?? this.amount),
+        adminFee: adminFee ?? this.adminFee,
+        renderedText: renderedText ?? this.renderedText,
+        createdAt: createdAt,
+      );
+}
+
+/// Catatan satu kali import Excel (Riwayat Import).
+class ImportRecord {
+  final int? id;
+  final String fileName;
+  final String sheetName;
+  final int total;
+  final int added;
+  final int updated;
+  final int skipped;
+  final int failed;
+  final String detail; // JSON daftar pelanggan yang berhasil diimport
+  final String createdAt;
+
+  const ImportRecord({
+    this.id,
+    required this.fileName,
+    required this.sheetName,
+    required this.total,
+    required this.added,
+    required this.updated,
+    required this.skipped,
+    required this.failed,
+    required this.detail,
+    required this.createdAt,
+  });
+
+  factory ImportRecord.fromMap(Map<String, Object?> m) => ImportRecord(
+        id: m['id'] as int?,
+        fileName: (m['file_name'] ?? '').toString(),
+        sheetName: (m['sheet_name'] ?? '').toString(),
+        total: (m['total'] as num?)?.toInt() ?? 0,
+        added: (m['added'] as num?)?.toInt() ?? 0,
+        updated: (m['updated'] as num?)?.toInt() ?? 0,
+        skipped: (m['skipped'] as num?)?.toInt() ?? 0,
+        failed: (m['failed'] as num?)?.toInt() ?? 0,
+        detail: (m['detail'] ?? '').toString(),
+        createdAt: (m['created_at'] ?? '').toString(),
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'file_name': fileName,
+        'sheet_name': sheetName,
+        'total': total,
+        'added': added,
+        'updated': updated,
+        'skipped': skipped,
+        'failed': failed,
+        'detail': detail,
+        'created_at': createdAt,
+      };
+}
+
+/// Template struk bernama; satu template menjadi default.
+class ReceiptTemplate {
+  final int? id;
+  final String name;
+  final String content;
+  final bool isDefault;
+
+  const ReceiptTemplate({
+    this.id,
+    required this.name,
+    required this.content,
+    this.isDefault = false,
+  });
+
+  factory ReceiptTemplate.fromMap(Map<String, Object?> m) => ReceiptTemplate(
+        id: m['id'] as int?,
+        name: (m['name'] ?? '').toString(),
+        content: (m['content'] ?? '').toString(),
+        isDefault: (m['is_default'] as num?)?.toInt() == 1,
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'name': name,
+        'content': content,
+        'is_default': isDefault ? 1 : 0,
+      };
+}
+
+/// Konfigurasi printer thermal (layar Printer).
+class PrinterConfig {
+  final int? id;
+  final String name;
+  final String deviceId; // alamat MAC / identitas perangkat
+  final String connectionType;
+  final int paperWidth; // 58 | 80
+  final bool isDefault;
+
+  const PrinterConfig({
+    this.id,
+    required this.name,
+    this.deviceId = '',
+    this.connectionType = 'Bluetooth Classic',
+    this.paperWidth = 58,
+    this.isDefault = false,
+  });
+
+  factory PrinterConfig.fromMap(Map<String, Object?> m) => PrinterConfig(
+        id: m['id'] as int?,
+        name: (m['name'] ?? '').toString(),
+        deviceId: (m['device_id'] ?? '').toString(),
+        connectionType:
+            (m['connection_type'] ?? 'Bluetooth Classic').toString(),
+        paperWidth: (m['paper_width'] as num?)?.toInt() ?? 58,
+        isDefault: (m['is_default'] as num?)?.toInt() == 1,
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'name': name,
+        'device_id': deviceId,
+        'connection_type': connectionType,
+        'paper_width': paperWidth,
+        'is_default': isDefault ? 1 : 0,
+      };
+}
+
 String currentPeriod() {
   final n = DateTime.now();
   return '${n.year}-${n.month.toString().padLeft(2, '0')}';
+}
+
+const List<String> kMonthNamesId = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+
+/// '2026-12' -> 'Desember 2026'. Mengembalikan input bila tak terurai.
+String periodLabel(String period) {
+  final m = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(period.trim());
+  if (m == null) return period;
+  final month = int.parse(m.group(2)!);
+  if (month < 1 || month > 12) return period;
+  return '${kMonthNamesId[month - 1]} ${m.group(1)}';
+}
+
+/// Mengurai teks bulan dari Excel: '2026-12', '12/2026', 'Desember 2026',
+/// 'Des 2026', '202612'. Null bila tidak dikenal.
+String? parsePeriodText(String raw) {
+  final s = raw.trim();
+  if (s.isEmpty) return null;
+  var m = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(s);
+  if (m != null) {
+    final mo = int.parse(m.group(2)!);
+    if (mo >= 1 && mo <= 12) {
+      return '${m.group(1)}-${mo.toString().padLeft(2, '0')}';
+    }
+    return null;
+  }
+  m = RegExp(r'^(\d{1,2})[/-](\d{4})$').firstMatch(s);
+  if (m != null) {
+    final mo = int.parse(m.group(1)!);
+    if (mo >= 1 && mo <= 12) {
+      return '${m.group(2)}-${mo.toString().padLeft(2, '0')}';
+    }
+    return null;
+  }
+  m = RegExp(r'^(\d{4})(\d{2})$').firstMatch(s);
+  if (m != null) {
+    final mo = int.parse(m.group(2)!);
+    if (mo >= 1 && mo <= 12) return '${m.group(1)}-${m.group(2)}';
+    return null;
+  }
+  final lower = s.toLowerCase();
+  final yearMatch = RegExp(r'(20\d{2})').firstMatch(lower);
+  if (yearMatch != null) {
+    for (var i = 0; i < 12; i++) {
+      final full = kMonthNamesId[i].toLowerCase();
+      if (lower.contains(full) || lower.contains(full.substring(0, 3))) {
+        return '${yearMatch.group(1)}-${(i + 1).toString().padLeft(2, '0')}';
+      }
+    }
+  }
+  return null;
+}
+
+/// RBM diturunkan dari KDDK. Aturan persis aplikasi lama belum teramati dari
+/// rekaman (hanya satu contoh: KDDK TDCCCHD24600 -> RBM A); sementara dipakai
+/// penurunan deterministik dari seluruh string KDDK agar konsisten.
+/// CATATAN: pertanyaan terbuka di STATUS.md.
+String rbmFromKddk(String kddk) {
+  final s = kddk.trim().toUpperCase();
+  if (s.isEmpty) return '';
+  var sum = 0;
+  for (final u in s.codeUnits) {
+    sum += u;
+  }
+  return 'ABCDE'[sum % 5];
+}
+
+/// '02/12/2026 20:05' dari string ISO; '-' bila kosong.
+String formatUpdatedAt(String iso) {
+  if (iso.isEmpty) return '-';
+  final d = DateTime.tryParse(iso);
+  if (d == null) return '-';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
