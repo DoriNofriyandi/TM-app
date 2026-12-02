@@ -308,12 +308,13 @@ void main() {
     expect(find.text('Daftar kosong'), findsOneWidget);
   });
 
-  test('inisial avatar neon dari nama pelanggan (tema Midnight Neon)', () {
-    expect(initialsForName('A D I'), 'ADI');
-    expect(initialsForName('A SATIBI B IYAS'), 'ASB');
-    expect(initialsForName('AC B RUMIN'), 'ABR');
-    expect(initialsForName('BUDI'), 'BU');
-    expect(initialsForName('  siti  rahayu '), 'SR');
+  test('huruf awal avatar neon: satu huruf pertama nama (revisi O)', () {
+    expect(initialsForName('A D I'), 'A');
+    expect(initialsForName('A SATIBI B IYAS'), 'A');
+    expect(initialsForName('AC B RUMIN'), 'A');
+    expect(initialsForName('KENCONG BINTI MAITAM'), 'K');
+    expect(initialsForName('BUDI'), 'B');
+    expect(initialsForName('  siti  rahayu '), 'S');
     expect(initialsForName(''), '?');
   });
 

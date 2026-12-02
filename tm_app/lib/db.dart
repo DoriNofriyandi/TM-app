@@ -249,11 +249,20 @@ class AppDb {
     });
   }
 
-  static Future<int> customerCount({bool archived = false}) async {
+  /// Jumlah pelanggan; bila [sourceFile] diisi, hanya pelanggan dari
+  /// berkas Excel itu yang dihitung (dipakai statistik kepala layar
+  /// Pelanggan — Revisi N).
+  static Future<int> customerCount(
+      {bool archived = false, String? sourceFile}) async {
     final d = await db;
+    final where = StringBuffer('archived = ?');
+    final args = <Object?>[archived ? 1 : 0];
+    if (sourceFile != null) {
+      where.write(' AND source_file = ?');
+      args.add(sourceFile);
+    }
     final r = await d.rawQuery(
-        'SELECT COUNT(*) AS c FROM customers WHERE archived = ?',
-        [archived ? 1 : 0]);
+        'SELECT COUNT(*) AS c FROM customers WHERE $where', args);
     return (r.first['c'] as num).toInt();
   }
 
@@ -333,23 +342,6 @@ class AppDb {
       'unpaid_total': (m['unpaid_total'] as num).toInt(),
       'paid_count': (m['paid_count'] as num).toInt(),
     };
-  }
-
-  /// Total tagihan (nominal + admin) satu periode untuk sekumpulan
-  /// pelanggan — dipakai statistik kepala layar Pelanggan (tema
-  /// Midnight Neon): total tagihan bulan berjalan dari daftar yang
-  /// sedang ditampilkan.
-  static Future<int> totalBilledForCustomers(
-      List<int> customerIds, String period) async {
-    if (customerIds.isEmpty) return 0;
-    final d = await db;
-    final marks = List.filled(customerIds.length, '?').join(',');
-    final r = await d.rawQuery(
-      'SELECT COALESCE(SUM(amount + admin_fee), 0) AS t FROM bills '
-      'WHERE period = ? AND customer_id IN ($marks)',
-      [period, ...customerIds],
-    );
-    return (r.first['t'] as num).toInt();
   }
 
   // ---------- documents ----------

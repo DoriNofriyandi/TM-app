@@ -7,7 +7,6 @@ import '../activation.dart';
 import '../admin_auth.dart';
 import '../db.dart';
 import '../models.dart';
-import '../receipt.dart';
 import '../theme.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
@@ -89,9 +88,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _rbm; // null = Semua RBM
   String? _source; // null = Semua file (Revisi C)
   List<String> _sources = [];
-  // Total tagihan bulan berjalan dari daftar yang sedang ditampilkan
-  // (statistik kepala layar tema Midnight Neon).
-  int _monthTotal = 0;
+  // Jumlah pelanggan untuk statistik kepala layar (Revisi N): mengikuti
+  // berkas Excel yang sedang dipilih pada pemilih file (dan keadaan
+  // aktif), TIDAK ikut tersaring pencarian teks maupun filter RBM.
+  int _headerCount = 0;
   // Toggle tampil arsip di menu DIHAPUS (keputusan user 2026-12-02,
   // diganti Riwayat Cetak); daftar selalu menampilkan pelanggan aktif.
   bool _loading = true;
@@ -138,13 +138,15 @@ class _HomeScreenState extends State<HomeScreen> {
         return sa.compareTo(sb);
       });
     }
-    final ids = items.where((c) => c.id != null).map((c) => c.id!).toList();
-    final monthTotal =
-        await AppDb.totalBilledForCustomers(ids, currentPeriod());
+    // Revisi N: angka kepala layar = jumlah pelanggan dari berkas yang
+    // dipilih saja (atau semua pelanggan aktif bila "Semua file");
+    // pencarian teks dan RBM hanya menyaring daftar di bawahnya.
+    final headerCount =
+        await AppDb.customerCount(archived: false, sourceFile: _source);
     if (!mounted) return;
     setState(() {
       _items = items;
-      _monthTotal = monthTotal;
+      _headerCount = headerCount;
       _loading = false;
     });
   }
@@ -330,8 +332,8 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               // Kepala layar tema Midnight Neon: judul + strip teks
               // berjalan "TM DESIGN BY DN" (Revisi M) di kiri; statistik
-              // total pelanggan (cyan neon) dan total tagihan bulan
-              // berjalan (amber) di kanan.
+              // total pelanggan (cyan neon) di kanan — mengikuti berkas
+              // Excel yang dipilih (Revisi N; total tagihan dihilangkan).
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
                 child: Row(
@@ -369,35 +371,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${_items.length} pelanggan',
+                          '$_headerCount pelanggan',
                           style: const TextStyle(
                             color: TmColors.accent,
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             shadows: [
                               Shadow(color: Color(0x8000E5FF), blurRadius: 10),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'TOTAL TAGIHAN BULAN INI',
-                          style: TextStyle(
-                            color: TmColors.textDim,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          formatRupiahCompact(_monthTotal),
-                          style: const TextStyle(
-                            color: TmColors.money,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            shadows: [
-                              Shadow(color: Color(0x80FFB020), blurRadius: 10),
                             ],
                           ),
                         ),

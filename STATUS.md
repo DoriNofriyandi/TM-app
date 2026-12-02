@@ -1,6 +1,40 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN
+
+## Revisi lanjutan N & O — Kepala Layar Dirapikan + Avatar Satu Huruf (oleh DN, 2026-12-02 malam, lanjutan)
+
+Dua revisi susulan dari user (23:12) atas tema Midnight Neon:
+
+- **Revisi N — kepala layar Pelanggan**: statistik "TOTAL TAGIHAN
+  BULAN INI" DIHILANGKAN sepenuhnya dari kepala layar. Yang tampil
+  hanya "TOTAL PELANGGAN / <n> pelanggan" (cyan neon) di samping
+  judul + strip teks berjalan (tidak berubah). Angka <n> kini
+  mengikuti BERKAS EXCEL YANG SEDANG DIPILIH pada pemilih file
+  halaman depan: satu berkas dipilih -> hanya pelanggan bersumber
+  berkas itu yang dihitung; "Semua file" -> seluruh pelanggan aktif.
+  Pencarian teks dan filter RBM tetap menyaring DAFTAR di bawahnya
+  seperti sekarang, tetapi TIDAK lagi memengaruhi angka kepala layar
+  (sebelumnya angka mengikuti daftar yang tampil). Implementasi:
+  field `_headerCount` di home_screen diisi dari
+  `AppDb.customerCount(archived: false, sourceFile: _source)` —
+  `customerCount` kini menerima parameter `sourceFile` opsional.
+  Helper `AppDb.totalBilledForCustomers` dihapus (menjadi kode mati;
+  hanya dipakai statistik tagihan yang hilang ini). Angka "<n>
+  pelanggan" di kaki daftar tetap mengikuti daftar yang tampil.
+- **Revisi O — avatar cukup SATU huruf awal**: `initialsForName`
+  kini mengembalikan satu karakter saja — karakter alfabet pertama
+  nama, huruf kapital ("A D I" -> "A", "A SATIBI B IYAS" -> "A",
+  "KENCONG BINTI MAITAM" -> "K"; tanpa huruf -> "?"). Berlaku di
+  daftar Pelanggan dan kartu kepala Detail Pelanggan (keduanya lewat
+  `NeonAvatar`). Warna neon deterministik dari nama TIDAK berubah;
+  ukuran huruf avatar disesuaikan (0.42 x ukuran) agar satu huruf
+  tampil proporsional.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi M);
+`flutter test` **23/23 lulus** (tes inisial avatar ditulis ulang ke
+satu huruf awal).
 
 ## Tema "Midnight Neon" + Revisi M — Teks Berjalan (oleh DN, 2026-12-02 malam, lanjutan)
 

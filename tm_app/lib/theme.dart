@@ -40,18 +40,15 @@ Color neonColorFor(String seed) {
   return TmColors.avatarPalette[h % TmColors.avatarPalette.length];
 }
 
-/// Inisial avatar dari nama pelanggan: huruf pertama hingga tiga kata
-/// pertama ("A SATIBI B IYAS" -> "ASB"); nama satu kata memakai hingga
-/// dua huruf pertamanya ("BUDI" -> "BU").
+/// Huruf awal avatar dari nama pelanggan: SATU karakter saja — karakter
+/// alfabet pertama pada nama, huruf kapital (Revisi O, keputusan user
+/// 2026-12-02: jangan panjang seperti "ASB"/"ACR"). "A D I" -> "A",
+/// "A SATIBI B IYAS" -> "A", "KENCONG BINTI MAITAM" -> "K". Nama tanpa
+/// huruf sama sekali -> "?".
 String initialsForName(String name) {
-  final words =
-      name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-  if (words.isEmpty) return '?';
-  if (words.length == 1) {
-    final w = words.first;
-    return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
-  }
-  return words.take(3).map((w) => w[0]).join().toUpperCase();
+  final m = RegExp(r'[A-Za-z]').firstMatch(name);
+  if (m == null) return '?';
+  return m.group(0)!.toUpperCase();
 }
 
 ThemeData buildTmTheme() {
@@ -331,9 +328,9 @@ class EmptyState extends StatelessWidget {
 }
 
 /// Avatar pelanggan ala Midnight Neon: lingkaran berbingkai neon
-/// berisi INISIAL nama (bukan ikon orang). Warna bingkai + inisial
-/// deterministik dari nama (lihat [neonColorFor] / [initialsForName]),
-/// dengan cahaya (glow) tipis di sekeliling bingkai.
+/// berisi SATU huruf awal nama (bukan ikon orang; Revisi O). Warna
+/// bingkai + huruf deterministik dari nama (lihat [neonColorFor] /
+/// [initialsForName]), dengan cahaya (glow) tipis di sekeliling bingkai.
 class NeonAvatar extends StatelessWidget {
   final String name;
   final double size;
@@ -364,7 +361,7 @@ class NeonAvatar extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontWeight: FontWeight.w800,
-          fontSize: size * (initials.length >= 3 ? 0.30 : 0.36),
+          fontSize: size * 0.42,
           letterSpacing: 0.5,
         ),
       ),
