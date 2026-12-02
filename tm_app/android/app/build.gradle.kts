@@ -7,7 +7,9 @@ plugins {
 android {
     namespace = "com.tm.tm_app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // ndkVersion sengaja tidak dipasang: tidak ada plugin yang membangun kode native
+    // dari sumber, dan memasangnya memaksa CI mengunduh NDK ~2 GB di setiap run
+    // (penyebab build debug/release kehabisan batas waktu di GitHub Actions, terbukti dari log run #4).
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
