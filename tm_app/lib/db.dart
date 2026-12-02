@@ -496,6 +496,38 @@ class AppDb {
     return rows.map(ReceiptDocument.fromMap).toList();
   }
 
+  /// Revisi AB: hapus SATU dokumen rincian tagihan (geser kiri di
+  /// layar Cari Dokumen). Hanya baris documents itu yang dihapus —
+  /// data pelanggan, tagihannya, dan catatan Riwayat Cetak
+  /// (print_log) TIDAK disentuh.
+  static Future<void> deleteDocument(int id) async {
+    final d = await db;
+    await d.delete('documents', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Revisi AB: hapus SEKELOMPOK dokumen berdasarkan id (tombol
+  /// "Hapus semua" di layar Cari Dokumen menghapus dokumen yang
+  /// sedang tampil — seluruhnya bila pencarian kosong, atau hanya
+  /// hasil pencarian yang aktif). Sama seperti [deleteDocument]:
+  /// pelanggan, tagihan, dan print_log tidak disentuh.
+  static Future<void> deleteDocuments(Iterable<int> ids) async {
+    final list = ids.toList();
+    if (list.isEmpty) return;
+    final d = await db;
+    await d.transaction((txn) async {
+      // Potong per 500 id agar tidak menabrak batas variabel SQLite.
+      for (var i = 0; i < list.length; i += 500) {
+        final chunk = list.sublist(i, min(i + 500, list.length));
+        final marks = List.filled(chunk.length, '?').join(',');
+        await txn.delete(
+          'documents',
+          where: 'id IN ($marks)',
+          whereArgs: chunk,
+        );
+      }
+    });
+  }
+
   // ---------- import history ----------
   static Future<int> insertImportRecord(ImportRecord r) async {
     final d = await db;

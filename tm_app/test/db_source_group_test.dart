@@ -4,6 +4,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:tm_app/db.dart';
 import 'package:tm_app/models.dart';
+import 'package:tm_app/screens/documents_screen.dart';
 import 'package:tm_app/screens/home_screen.dart';
 import 'package:tm_app/screens/import_screen.dart';
 
@@ -279,6 +280,141 @@ void main() {
       find.textContaining('Hanya catatan riwayatnya yang dihapus'),
       findsOneWidget,
     );
+    expect(find.textContaining('TIDAK ikut terhapus'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
+  });
+
+  // ---------- Revisi AB: hapus dokumen di Cari Dokumen ----------
+
+  Future<int> addDocument(
+    int customerId,
+    String number,
+    String customerName,
+  ) => AppDb.insertDocument(
+    ReceiptDocument(
+      number: number,
+      customerId: customerId,
+      customerName: customerName,
+      period: '2026-12',
+      amount: 50000,
+      adminFee: 3000,
+      renderedText: 'struk',
+      createdAt: '2026-12-03T01:00:00',
+    ),
+  );
+
+  test('hapus satu dokumen: hanya dokumen itu hilang, dokumen lain + '
+      'pelanggan + tagihan + print_log utuh (revisi AB)', () async {
+    final c1 = await addCustomer('111', 'RBM Diar.xlsx');
+    await addBill(c1);
+    final d1 = await addDocument(c1, 'DOK-20261203-0001', 'Pelanggan 111');
+    await addDocument(c1, 'DOK-20261203-0002', 'Pelanggan 111');
+    await AppDb.insertPrintLog(
+      PrintLogEntry(
+        printedAt: '2026-12-03T01:05:00',
+        documentNumber: 'DOK-20261203-0001',
+        customerName: 'Pelanggan 111',
+        total: 53000,
+      ),
+    );
+
+    await AppDb.deleteDocument(d1);
+
+    final docs = await AppDb.searchDocuments('');
+    expect(docs.map((d) => d.number), ['DOK-20261203-0002']);
+    expect(await AppDb.customerByIdpel('111'), isNotNull);
+    expect(await AppDb.billsForCustomer(c1), hasLength(1));
+    expect(await AppDb.printLog(), hasLength(1));
+  });
+
+  test('hapus sekelompok dokumen by id: hanya id sasaran hilang, '
+      'sisanya utuh; daftar kosong tidak mengubah apa pun (revisi AB)',
+      () async {
+    final c1 = await addCustomer('222', 'Lain.xlsx');
+    final d1 = await addDocument(c1, 'DOK-20261203-0011', 'Pelanggan 222');
+    final d2 = await addDocument(c1, 'DOK-20261203-0012', 'Pelanggan 222');
+    await addDocument(c1, 'DOK-20261203-0013', 'Pelanggan 222');
+
+    await AppDb.deleteDocuments([d1, d2]);
+
+    final docs = await AppDb.searchDocuments('');
+    expect(docs.map((d) => d.number), ['DOK-20261203-0013']);
+
+    await AppDb.deleteDocuments(const []);
+    expect(await AppDb.searchDocuments(''), hasLength(1));
+    expect(await AppDb.customerByIdpel('222'), isNotNull);
+  });
+
+  testWidgets('dialog hapus satu dokumen menyebut nomor dokumen + nama '
+      'pelanggan + penegasan hanya dokumen (revisi AB)', (tester) async {
+    bool? result;
+    const doc = ReceiptDocument(
+      id: 9,
+      number: 'DOK-20261203-3815',
+      customerId: 1,
+      customerName: 'NINING KURNIA NINGSIH',
+      period: '2026-12',
+      amount: 50000,
+      adminFee: 3000,
+      renderedText: 'struk',
+      createdAt: '2026-12-03T01:00:00',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await confirmDeleteDocumentDialog(ctx, doc);
+              },
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus dokumen ini?'), findsOneWidget);
+    expect(find.textContaining('DOK-20261203-3815'), findsOneWidget);
+    expect(find.textContaining('NINING KURNIA NINGSIH'), findsOneWidget);
+    expect(
+      find.textContaining('Hanya dokumennya yang dihapus'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('TIDAK ikut terhapus'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
+  testWidgets('dialog hapus semua dokumen: jumlah terformat + penegasan '
+      'sama, Batal mengembalikan false (revisi AB)', (tester) async {
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await confirmDeleteAllDocumentsDialog(
+                  ctx,
+                  1380,
+                  filtered: false,
+                );
+              },
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus semua dokumen?'), findsOneWidget);
+    expect(find.textContaining('Seluruh 1.380 dokumen'), findsOneWidget);
     expect(find.textContaining('TIDAK ikut terhapus'), findsOneWidget);
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
