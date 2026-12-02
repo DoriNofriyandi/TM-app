@@ -14,6 +14,7 @@ class TmColors {
   static const edge = Color(0xFF175A75); // tepian kartu bercahaya halus
   static const teal = Color(0xFF0D2242); // permukaan aksen navy gelap
   static const textDim = Color(0xFF93A5C7); // abu kebiruan
+  static const textFaint = Color(0xFF71809F); // lebih redup — detail sekunder kartu pelanggan
   static const dangerBg = Color(0xFF33182B);
   static const dangerText = Color(0xFFF2A7B0);
   static const warningText = Color(0xFFFFB020);

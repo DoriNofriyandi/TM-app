@@ -694,9 +694,15 @@ class _HomeScreenState extends State<HomeScreen> {
         margin: const EdgeInsets.symmetric(vertical: 4),
         child: ListTile(
           leading: NeonAvatar(name: c.name, size: 46),
+          // Hierarki teks (Revisi AA, keputusan user 2026-12-03): NAMA
+          // pelanggan paling menonjol (18.5px, bold, putih terang);
+          // alamat dan baris ID/tarif/daya lebih kecil + lebih redup
+          // (TmColors.textFaint) agar mata langsung ke nama.
           title: Text(c.name,
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w600)),
+                  color: Colors.white,
+                  fontSize: 18.5,
+                  fontWeight: FontWeight.w700)),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -704,19 +710,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   children: [
                     const Icon(Icons.location_on,
-                        size: 13, color: TmColors.textDim),
+                        size: 13, color: TmColors.textFaint),
                     const SizedBox(width: 2),
                     Expanded(
                       child: Text(c.address,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: TmColors.textDim)),
+                          style: const TextStyle(
+                              color: TmColors.textFaint, fontSize: 12)),
                     ),
                   ],
                 ),
               Text(
                 'ID: ${c.idpel}${c.tariff.isEmpty ? '' : ' • Tarif: ${c.tariff}'}${c.powerVa == 0 ? '' : ' • Daya: ${c.powerVa} VA'}',
-                style: const TextStyle(color: TmColors.textDim, fontSize: 12),
+                style:
+                    const TextStyle(color: TmColors.textFaint, fontSize: 11.5),
               ),
             ],
           ),
