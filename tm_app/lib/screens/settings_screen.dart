@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../db.dart';
 import '../receipt.dart';
+import '../rupiah_input.dart';
 import '../theme.dart';
 import 'password_screens.dart';
 import 'printer_screen.dart';
@@ -15,22 +15,6 @@ class SettingsScreen extends StatefulWidget {
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-/// Memformat input nominal menjadi "Rp 3.000" saat mengetik.
-class RupiahInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-      TextEditingValue oldValue, TextEditingValue newValue) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return const TextEditingValue(text: '');
-    final v = int.tryParse(digits) ?? 0;
-    final text = 'Rp ${formatRupiahPlain(v)}';
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
@@ -47,7 +31,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final fee = await AppDb.globalAdminFee();
     if (!mounted) return;
     setState(() {
-      _fee.text = fee == 0 ? '' : 'Rp ${formatRupiahPlain(fee)}';
+      // Revisi W: nilai awal tampil sudah terformat ribuan, sama
+      // seperti kolom nominal lain (tanpa awalan "Rp").
+      _fee.text = fee == 0 ? '' : formatRupiahPlain(fee);
       _loading = false;
     });
   }

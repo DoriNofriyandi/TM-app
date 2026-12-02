@@ -1,6 +1,40 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN
+
+## Revisi lanjutan W — Pemisah Ribuan Saat Mengetik Nominal (oleh DN, 2026-12-03 dini hari)
+
+Permintaan user dari screenshot dialog "Rupiah tagihan": ketikan
+masih mentah (2000000) sehingga rawan kelebihan digit. Kini angka
+otomatis diberi titik pemisah ribuan SELAMA mengetik (2000000 →
+2.000.000).
+
+- **Formatter bersama baru** `lib/rupiah_input.dart`:
+  `RupiahInputFormatter` (hanya digit yang diterima; setiap perubahan
+  diformat ulang berkelompok "." gaya Indonesia; kursor selalu di
+  akhir teks; kosong tetap kosong; batas 15 digit) plus fungsi murni
+  `formatRupiahInputText` / `groupThousands` / `parseRupiahInput`
+  untuk uraian kembali ke angka murni saat simpan.
+- **Diterapkan di semua kolom nominal rupiah aplikasi** (hanya dua
+  yang ada): dialog edit "Rupiah tagihan" pada Rincian Tagihan
+  (nilai awal yang sudah ada kini tampil terformat, mis. 680.000;
+  mengosongkan tetap berarti nominal kosong — Revisi R tidak
+  berubah) dan "Biaya admin global" pada Pengaturan. Formatter lokal
+  lama di Pengaturan (yang memberi awalan "Rp ") DIHAPUS dan diganti
+  formatter bersama ini, jadi tampilannya konsisten "3.000" tanpa
+  awalan; uraian saat simpan Pengaturan tidak berubah (buang
+  non-digit). Catatan: lembar menu TM di Rincian Tagihan tidak punya
+  kolom Biaya admin tersendiri — biaya admin dokumen berasal dari
+  biaya admin global Pengaturan.
+- **Tes baru** `test/rupiah_input_test.dart` (11 tes): pengelompokan
+  2000000 → 2.000.000 dan 680000 → 680.000, angka kecil tanpa titik,
+  non-digit disaring, kosong tetap kosong, uraian kembali ke angka
+  murni, dan perilaku formatter (kursor di akhir, hapus semua →
+  kosong).
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+bawaan fork Flutter — sama seperti Revisi V); `flutter test`
+**51/51 lulus** (40 lama + 11 baru).
 
 ## Revisi lanjutan V — Warna Total Bayar & Tombol TM (oleh DN, 2026-12-03 dini hari)
 

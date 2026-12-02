@@ -4,6 +4,7 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
+import '../rupiah_input.dart';
 import '../theme.dart';
 
 /// Rincian Tagihan — dokumen struk bernomor, sama persis aplikasi lama
@@ -147,6 +148,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
+          // Revisi W: ketikan langsung terformat pemisah ribuan
+          // (2000000 → 2.000.000) agar tidak kelebihan digit.
+          inputFormatters: [RupiahInputFormatter()],
           decoration: const InputDecoration(
             labelText: 'Rupiah tagihan',
             helperText: 'Kosongkan bila nominal tidak tersedia.',
@@ -163,10 +167,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       ),
     );
     if (ok != true) return;
-    final digits = ctrl.text.replaceAll(RegExp(r'[^0-9]'), '');
-    var next = digits.isEmpty
+    // Revisi W: teks kolom sudah terformat ribuan; uraikan kembali ke
+    // angka murni. Kosong → nominal tetap tidak tersedia (Revisi R).
+    final amount = parseRupiahInput(ctrl.text);
+    var next = amount == null
         ? doc.copyWith(clearAmount: true)
-        : doc.copyWith(amount: int.tryParse(digits) ?? 0);
+        : doc.copyWith(amount: amount);
     next = next.copyWith(renderedText: _render(next));
     await AppDb.updateDocument(next);
     if (mounted) setState(() => _doc = next);
