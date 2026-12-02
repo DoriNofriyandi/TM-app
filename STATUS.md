@@ -1,6 +1,49 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN
+
+## Revisi lanjutan D/E/F (oleh DN, 2026-12-02 malam, lanjutan)
+
+Dari screenshot user atas layar import (build hasil Revisi A/B/C):
+
+- **Revisi D — Pemetaan kolom ringkas**: bagian "3. Pemetaan kolom" tidak
+  lagi 11 DropdownButtonFormField bertumpuk tinggi. Sekarang satu kartu
+  gelap berisi 11 baris ramping: label field di kiri (13px, maks 2 baris)
+  + DropdownButton ramping (isDense, tanpa garis bawah) di kanan; nilai
+  terpetakan tampil cyan, belum terpetakan tampil redup. Tinggi per baris
+  ±38px sehingga seluruh pemetaan ±420px (±satu tinggi layar). Semua 11
+  field tetap ada; auto-pemetaan, peringatan merah kolom mirip ganda,
+  teks penjelasan RP TAG, catatan mode perbarui, dan field manual "Bulan
+  tagihan (YYYY-MM)" (kini isDense) tidak berubah. Tidak ada scroll
+  bersarang — tetap di ListView utama layar.
+- **Revisi E — Pratinjau import DIHILANGKAN**: chip statistik
+  Total/Valid/Duplikat/Bermasalah dan daftar "Contoh 20 baris pertama"
+  beserta peringatan per barisnya (termasuk peringatan "ID terbaca
+  sebagai angka" — field `idNumeric` ikut dihapus sebagai kode mati)
+  tidak lagi ditampilkan; langkah "4. Pratinjau dan import" hilang dari
+  layar. Yang DIPERTAHANKAN: "Kebijakan duplikat" (Lewati/Perbarui)
+  DIPINDAH ke panel bawah, tepat di atas tombol "Import <n> baris"
+  (n = total baris terurai semua berkas), dan dialog konfirmasi
+  "Jalankan import?" tetap menampilkan hitungan baris
+  diproses/valid/bermasalah dari hasil uraian saat itu juga. Layar Hasil
+  Import tidak berubah. **Ini MEMBATALKAN keputusan sebelumnya**
+  (pertanyaan terbuka #2) yang mempertahankan pratinjau demi kesamaan
+  dengan aplikasi lama — keputusan user terbaru yang berlaku: pratinjau
+  dihapus karena isinya tergantung pemetaan yang dipilih.
+- **Revisi F — Pemilih file halaman depan (penegasan user)**: implementasi
+  Revisi C diverifikasi sudah sesuai — pill pemilih berkas memang berada
+  di halaman depan Pelanggan sebagai pemilih berkas aktif ("Semua file"
+  / nama berkas / "Input manual"). Diperjelas TANPA mengubah perilaku:
+  keterangan "File Excel yang ditampilkan" di atas tombol + ikon panah
+  pemilih (expand_more) di ujung kanan tombol (OutlinePillButton kini
+  mendukung `trailingIcon` opsional; label panjang kini terpotong
+  ellipsis agar tidak meluap).
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (26 info
+deprecated_member_use bawaan fork Flutter — satu berkurang dari
+sebelumnya karena field pemetaan lama hilang); `flutter test` 10/10
+lulus (tidak ada tes yang terdampak — tes hanya mencakup logika
+model/struk).
 
 ## Aturan RBM asli diterapkan (oleh DN, 2026-12-02 malam, lanjutan)
 
@@ -149,11 +192,11 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
    sudah diketahui dari user dan terverifikasi (lihat seksi "Aturan RBM
    asli diterapkan" di atas). Catatan lama di sini yang menyebut
    TDCCCHD24600 -> RBM A adalah SALAH; yang benar RBM D.
-2. **"Contoh 20 baris pertama"**: spesifikasi revisi 2 lama (KOLABORASI.md)
-   menyebut pratinjau 20 baris DIHAPUS, tetapi aplikasi lama sendiri
-   MENAMPILKANNYA (spesifikasi video §6) dan patokan user adalah aplikasi
-   lama — jadi pratinjau dipertahankan mengikuti aplikasi lama. Konfirmasi
-   bila tetap ingin dihapus.
+2. ~~**"Contoh 20 baris pertama"**~~ — **TERTUTUP (2026-12-02)**: user
+   memutuskan pratinjau DIHAPUS (Revisi E) karena isinya tergantung
+   pemetaan yang dipilih. Keputusan lama "pertahankan pratinjau demi
+   kesamaan dengan aplikasi lama" DIBATALKAN; lihat seksi "Revisi
+   lanjutan D/E/F" di atas.
 3. **"Muat ulang" di Rincian Tagihan**: diasumsikan memperbarui dokumen
    yang sama (nomor diganti baru + isi dari tagihan terbaru), bukan
    membuat dokumen tambahan. Perilaku asli belum teramati.
@@ -197,5 +240,5 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
 3. Jawab pertanyaan terbuka yang tersisa di atas lalu sesuaikan
-   (aturan RBM sudah tertutup — lihat seksi teratas).
+   (aturan RBM dan pratinjau sudah tertutup — lihat seksi teratas).
 4. Menyusul: ekspor Excel; pembangunan ulang TM Admin (spesifikasi §14).

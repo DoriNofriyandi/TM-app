@@ -155,11 +155,16 @@ class OutlinePillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// Ikon opsional di ujung kanan — penanda bahwa tombol ini pemilih
+  /// (mis. pemilih berkas di halaman depan, Revisi F).
+  final IconData? trailingIcon;
   const OutlinePillButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
+    this.trailingIcon,
   });
 
   @override
@@ -181,7 +186,13 @@ class OutlinePillButton extends StatelessWidget {
               Icon(icon, size: 20),
               const SizedBox(width: 8),
             ],
-            Text(label),
+            Flexible(
+              child: Text(label, overflow: TextOverflow.ellipsis),
+            ),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: 4),
+              Icon(trailingIcon, size: 20, color: TmColors.textDim),
+            ],
           ],
         ),
       ),

@@ -17,7 +17,9 @@ class _Column {
   const _Column(this.index, this.letter, this.name);
 }
 
-/// Satu baris data hasil uraian pratinjau.
+/// Satu baris data hasil uraian berkas — dipakai untuk hitungan pada
+/// dialog konfirmasi dan untuk proses import itu sendiri. (Pratinjau
+/// baris di layar sudah dihapus — Revisi E.)
 class _PreviewRow {
   final int rowNumber;
   final String name;
@@ -31,7 +33,6 @@ class _PreviewRow {
   final String note;
   final int amount;
   final String period;
-  final bool idNumeric;
   final bool valid;
   final bool duplicate;
   const _PreviewRow({
@@ -47,7 +48,6 @@ class _PreviewRow {
     required this.note,
     required this.amount,
     required this.period,
-    required this.idNumeric,
     required this.valid,
     required this.duplicate,
   });
@@ -314,12 +314,6 @@ class _ImportScreenState extends State<ImportScreen> {
       if (joined.isEmpty) continue;
       final name = _at(row, job.mapping['name']);
       final idpel = _at(row, job.mapping['idpel']);
-      final idIdx = job.mapping['idpel'];
-      var idNumeric = false;
-      if (idIdx != null && idIdx < row.length) {
-        final v = row[idIdx]?.value;
-        idNumeric = v is IntCellValue || v is DoubleCellValue;
-      }
       final tariffRaw = _at(row, job.mapping['tariff']);
       var tariff = tariffRaw;
       var power = _parseAmount(_at(row, job.mapping['power']));
@@ -348,7 +342,6 @@ class _ImportScreenState extends State<ImportScreen> {
         note: _at(row, job.mapping['note']),
         amount: _parseAmount(_at(row, job.mapping['amount'])),
         period: period,
-        idNumeric: idNumeric,
         valid: name.isNotEmpty && idpel.isNotEmpty,
         duplicate: duplicate,
       ));
@@ -539,11 +532,25 @@ class _ImportScreenState extends State<ImportScreen> {
             if (_jobs.any((j) => j.error == null))
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: PillButton(
-                  label: 'Import $_totalRows baris',
-                  icon: Icons.upload_file,
-                  busy: _busy,
-                  onPressed: _totalRows == 0 ? null : _runImport,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Revisi E: kebijakan duplikat dipindah ke sini —
+                    // tepat di atas tombol Import — karena langkah
+                    // pratinjau dihapus.
+                    const Text('Kebijakan duplikat',
+                        style: TextStyle(color: Colors.white)),
+                    const SizedBox(height: 8),
+                    _policySelector(),
+                    const SizedBox(height: 12),
+                    PillButton(
+                      label: 'Import $_totalRows baris',
+                      icon: Icons.upload_file,
+                      busy: _busy,
+                      onPressed: _totalRows == 0 ? null : _runImport,
+                    ),
+                  ],
                 ),
               ),
           ],
@@ -586,9 +593,6 @@ class _ImportScreenState extends State<ImportScreen> {
         headerOptions.add(i);
       }
     }
-    final valid = job.rows.where((r) => r.valid).length;
-    final dup = job.rows.where((r) => r.duplicate).length;
-    final problem = job.rows.where((r) => !r.valid).length;
     return Padding(
       padding: const EdgeInsets.only(top: 20),
       child: Column(
@@ -676,32 +680,29 @@ class _ImportScreenState extends State<ImportScreen> {
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: Colors.white)),
-          const SizedBox(height: 6),
-          for (final field in _kFieldLabels.keys) ...[
-            const SizedBox(height: 8),
-            DropdownButtonFormField<int>(
-              value: job.mapping[field],
-              decoration: InputDecoration(labelText: _kFieldLabels[field]),
-              dropdownColor: TmColors.card,
-              items: [
-                const DropdownMenuItem<int>(
-                  value: null,
-                  child: Text('Tidak dipetakan'),
-                ),
-                for (final c in job.columns)
-                  DropdownMenuItem<int>(
-                    value: c.index,
-                    child: Text('${c.letter} — ${c.name}'),
-                  ),
-              ],
-              onChanged: (v) {
-                setState(() {
-                  job.mapping[field] = v;
-                  _parseRows(job);
-                });
-              },
+          const SizedBox(height: 10),
+          // Revisi D: pemetaan ringkas — 11 baris ramping dalam satu
+          // kartu gelap (label kiri + dropdown kanan), bukan 11 field
+          // bertumpuk tinggi, agar minim gulir.
+          Container(
+            decoration: BoxDecoration(
+              color: TmColors.card,
+              borderRadius: BorderRadius.circular(16),
             ),
-          ],
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            child: Column(
+              children: [
+                for (var i = 0; i < _kFieldLabels.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child:
+                        _mappingRow(job, _kFieldLabels.keys.elementAt(i)),
+                  ),
+                ],
+              ],
+            ),
+          ),
           const SizedBox(height: 8),
           const Text(
             'Field kosong pada file tidak menghapus data lama saat mode '
@@ -716,6 +717,7 @@ class _ImportScreenState extends State<ImportScreen> {
               labelText: 'Bulan tagihan (YYYY-MM)',
               helperText: 'Bawaan bulan berjalan; bulan dari file tidak '
                   'dipakai.',
+              isDense: true,
             ),
             onChanged: (v) {
               final p = parsePeriodText(v);
@@ -727,121 +729,85 @@ class _ImportScreenState extends State<ImportScreen> {
               }
             },
           ),
-          const SizedBox(height: 20),
-          const Text('4. Pratinjau dan import',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _statChip('Total', job.rows.length),
-              _statChip('Valid', valid),
-              _statChip('Duplikat', dup),
-              _statChip('Bermasalah', problem),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Text('Kebijakan duplikat',
-              style: TextStyle(color: Colors.white)),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'skip', label: Text('Lewati')),
-              ButtonSegment(value: 'update', label: Text('Perbarui')),
-            ],
-            selected: {_policy},
-            onSelectionChanged: (s) => setState(() => _policy = s.first),
-            style: SegmentedButton.styleFrom(
-              selectedBackgroundColor: TmColors.accent,
-              selectedForegroundColor: const Color(0xFF06222B),
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFF3A4A44)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          const Text('Contoh 20 baris pertama',
-              style: TextStyle(color: Colors.white)),
-          const SizedBox(height: 8),
-          for (final r in job.rows.take(20)) _previewRowCard(r),
-          if (job.rows.length > 20)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text('…dan ${job.rows.length - 20} baris lainnya.',
-                  style: const TextStyle(color: TmColors.textDim)),
-            ),
+          // Revisi E: langkah "4. Pratinjau dan import" DIHAPUS — chip
+          // statistik dan daftar contoh baris tidak lagi ditampilkan
+          // karena isinya tergantung pemetaan. Kebijakan duplikat kini
+          // berada tepat di atas tombol Import (lihat build()).
         ],
       ),
     );
   }
 
-  Widget _statChip(String label, int value) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: TmColors.card,
-          borderRadius: BorderRadius.circular(10),
+  /// Revisi D: satu baris pemetaan ramping — label field di kiri,
+  /// dropdown kolom terpilih di kanan (cyan bila terpetakan, redup bila
+  /// tidak). Mengubah pilihan langsung menguraikan ulang baris.
+  Widget _mappingRow(_ImportJob job, String field) {
+    final mapped = job.mapping[field] != null;
+    return Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: Text(
+            _kFieldLabels[field]!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 13),
+          ),
         ),
-        child: Column(
-          children: [
-            Text('$value',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16)),
-            Text(label,
-                style:
-                    const TextStyle(color: TmColors.textDim, fontSize: 11)),
-          ],
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 6,
+          child: DropdownButton<int>(
+            value: job.mapping[field],
+            isExpanded: true,
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            dropdownColor: TmColors.card,
+            icon: const Icon(Icons.arrow_drop_down,
+                color: TmColors.textDim, size: 20),
+            style: TextStyle(
+              fontSize: 13,
+              color: mapped ? TmColors.accent : TmColors.textDim,
+            ),
+            items: [
+              const DropdownMenuItem<int>(
+                value: null,
+                child: Text('Tidak dipetakan'),
+              ),
+              for (final c in job.columns)
+                DropdownMenuItem<int>(
+                  value: c.index,
+                  child: Text('${c.letter} — ${c.name}',
+                      overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (v) {
+              setState(() {
+                job.mapping[field] = v;
+                _parseRows(job);
+              });
+            },
+          ),
         ),
-      ),
+      ],
     );
   }
 
-  Widget _previewRowCard(_PreviewRow r) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                if (r.idNumeric || !r.valid)
-                  const Icon(Icons.warning_amber,
-                      color: TmColors.warningText, size: 18),
-                if (r.idNumeric || !r.valid) const SizedBox(width: 6),
-                Expanded(
-                  child: Text('Baris ${r.rowNumber} • ${r.name}',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text('ID: ${r.idpel} • Daya: ${r.power} VA',
-                style: const TextStyle(color: TmColors.textDim)),
-            Text(
-              'Tagihan: ${r.amount == 0 ? '-' : formatRupiah(r.amount)} • '
-              '${periodLabel(r.period)}',
-              style: const TextStyle(color: TmColors.textDim),
-            ),
-            if (r.idNumeric) ...[
-              const SizedBox(height: 4),
-              const Text(
-                'ID pelanggan terbaca sebagai angka. Periksa apakah angka '
-                'nol di depan sudah hilang; aplikasi tidak menebak panjang '
-                'ID.',
-                style: TextStyle(color: TmColors.textDim, fontSize: 12),
-              ),
-            ],
-          ],
-        ),
+  /// Pilihan kebijakan duplikat (Lewati/Perbarui) — kini di atas tombol
+  /// Import pada build(), bukan lagi di langkah pratinjau (Revisi E).
+  Widget _policySelector() {
+    return SegmentedButton<String>(
+      segments: const [
+        ButtonSegment(value: 'skip', label: Text('Lewati')),
+        ButtonSegment(value: 'update', label: Text('Perbarui')),
+      ],
+      selected: {_policy},
+      onSelectionChanged: (s) => setState(() => _policy = s.first),
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: TmColors.accent,
+        selectedForegroundColor: const Color(0xFF06222B),
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0xFF3A4A44)),
       ),
     );
   }

@@ -330,11 +330,23 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              // Revisi C: pemilih berkas asal import.
+              // Revisi C + F: pemilih berkas di halaman depan — memilih
+              // file Excel mana yang datanya sedang dipakai/ditampilkan.
+              // Keterangan di atas tombol + panah pemilih di ujung kanan
+              // memperjelas fungsinya (perilaku tidak berubah).
+              const Padding(
+                padding: EdgeInsets.only(left: 4),
+                child: Text(
+                  'File Excel yang ditampilkan',
+                  style: TextStyle(color: TmColors.textDim, fontSize: 12),
+                ),
+              ),
+              const SizedBox(height: 6),
               OutlinePillButton(
                 label:
                     _source == null ? 'Semua file' : sourceFileLabel(_source!),
                 icon: Icons.description_outlined,
+                trailingIcon: Icons.expand_more,
                 onPressed: _pickSource,
               ),
               const SizedBox(height: 8),
