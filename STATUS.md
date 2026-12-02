@@ -1,6 +1,36 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN
+
+## Revisi lanjutan L — Detail Pelanggan Dibersihkan (oleh DN, 2026-12-02 malam, lanjutan)
+
+Revisi SUSULAN dari user (22:40, setelah menyatakan rangkaian revisi
+selesai): di layar Detail Pelanggan, dua seksi dihilangkan dari
+tampilan.
+
+- **Seksi "Riwayat Dokumen" DIHAPUS** dari Detail Pelanggan (judul,
+  keadaan kosong, dan daftar kartu dokumen). Dokumen tetap tersimpan
+  di database dan tetap bisa dicari/dibuka lewat menu **Cari Dokumen**
+  — yang hilang hanya daftarnya di layar ini.
+- **Seksi "Tagihan" DIHAPUS** dari Detail Pelanggan: daftar tagihan,
+  tombol "Tambah Tagihan", dan tombol "Tandai Lunas"/"Batalkan Lunas"
+  (kelola tagihan warisan rebuild v1) tidak lagi tampil; metode
+  `_addBill` dan pemuatan `_docs`/`_bills` di layar ini dibersihkan
+  sebagai kode mati.
+- **Yang TETAP di Detail Pelanggan**: kartu kepala (avatar, nama,
+  status aktif/arsip, tombol pensil "Ubah data pelanggan", ikon
+  arsip), baris data (ID pelanggan + ikon salin, KDDK, Tarif, Daya,
+  Alamat, Terakhir diperbarui), tombol "Cetak Struk Tagihan" + catatan
+  "Rincian dibuat dari data tagihan terbaru."
+- **Data TIDAK berubah perilakunya**: tagihan tetap terbentuk dari
+  import Excel dan nominal struk tetap diambil dari tagihan terbaru
+  (Rincian Tagihan membaca `latestBill` seperti sebelumnya) — yang
+  dihapus murni seksi tampilan/pengelolaannya di layar ini.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info bawaan
+fork Flutter — sama seperti Revisi K; impor receipt.dart yang menjadi
+yatim ikut dibersihkan); `flutter test` **20/20 lulus** (tidak ada tes
+yang terdampak).
 
 ## Revisi lanjutan K — Hapus Pelanggan dengan Geser Kiri (oleh DN, 2026-12-02 malam, lanjutan)
 

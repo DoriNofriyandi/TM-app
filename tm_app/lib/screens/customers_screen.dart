@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../db.dart';
 import '../models.dart';
-import '../receipt.dart';
 import '../theme.dart';
 import 'receipt_screen.dart';
 
@@ -127,8 +126,15 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   }
 }
 
-/// Detail Pelanggan — sama persis aplikasi lama (spesifikasi §7),
-/// ditambah kelola tagihan di bawah Riwayat Dokumen (fungsi rebuild v1).
+/// Detail Pelanggan — sama persis aplikasi lama (spesifikasi §7).
+///
+/// Seksi "Riwayat Dokumen" dan seksi "Tagihan" (kelola tagihan warisan
+/// rebuild v1, termasuk tombol Tambah Tagihan dan Tandai Lunas)
+/// DIHILANGKAN dari tampilan atas keputusan user (Revisi L, 2026-12-02):
+/// layar ini kini hanya data pelanggan + tombol Cetak Struk Tagihan.
+/// Data tagihan di database TIDAK berubah perilakunya — tetap terbentuk
+/// dari import dan nominal struk tetap dari tagihan terbaru; dokumen
+/// tetap tersimpan dan bisa dicari lewat Cari Dokumen.
 class CustomerDetailScreen extends StatefulWidget {
   final Customer customer;
   const CustomerDetailScreen({super.key, required this.customer});
@@ -139,8 +145,6 @@ class CustomerDetailScreen extends StatefulWidget {
 
 class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   late Customer _customer;
-  List<ReceiptDocument> _docs = [];
-  List<Bill> _bills = [];
 
   @override
   void initState() {
@@ -151,13 +155,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
 
   Future<void> _load() async {
     final fresh = await AppDb.customerById(_customer.id!);
-    final docs = await AppDb.documentsForCustomer(_customer.id!);
-    final bills = await AppDb.billsForCustomer(_customer.id!);
     if (!mounted) return;
     setState(() {
       if (fresh != null) _customer = fresh;
-      _docs = docs;
-      _bills = bills;
     });
   }
 
@@ -178,51 +178,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     await Clipboard.setData(ClipboardData(text: _customer.idpel));
     if (!mounted) return;
     showTmSnackBar(context, 'ID pelanggan disalin.');
-  }
-
-  Future<void> _addBill() async {
-    final periodCtrl = TextEditingController(text: currentPeriod());
-    final amountCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Tambah Tagihan'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-                controller: periodCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Periode (YYYY-MM)')),
-            const SizedBox(height: 12),
-            TextField(
-                controller: amountCtrl,
-                decoration:
-                    const InputDecoration(labelText: 'Nominal tagihan (Rp)'),
-                keyboardType: TextInputType.number),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Simpan')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final amount =
-        int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-    if (amount <= 0) return;
-    await AppDb.upsertBill(Bill(
-      customerId: _customer.id!,
-      period: periodCtrl.text.trim(),
-      amount: amount,
-      adminFee: 0,
-    ));
-    _load();
   }
 
   @override
@@ -328,103 +283,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(color: TmColors.textDim, fontSize: 12),
             ),
-            const SizedBox(height: 24),
-            const Text('Riwayat Dokumen',
-                style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white)),
-            const SizedBox(height: 8),
-            if (_docs.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Column(
-                  children: [
-                    Icon(Icons.description_outlined,
-                        size: 40, color: TmColors.textDim),
-                    SizedBox(height: 8),
-                    Text('Belum ada dokumen.',
-                        style: TextStyle(color: Colors.white)),
-                    SizedBox(height: 4),
-                    Text(
-                      'Riwayat rincian tagihan tampil di sini setelah '
-                      'dokumen disimpan.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: TmColors.textDim),
-                    ),
-                  ],
-                ),
-              ),
-            for (final doc in _docs)
-              Card(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                child: ListTile(
-                  leading: const Icon(Icons.description,
-                      color: TmColors.accent),
-                  title: Text(doc.number,
-                      style: const TextStyle(
-                          fontFamily: 'monospace', color: Colors.white)),
-                  subtitle: Text(
-                    '${periodLabel(doc.period)} • '
-                    '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
-                    style: const TextStyle(color: TmColors.textDim),
-                  ),
-                  trailing:
-                      const Icon(Icons.chevron_right, color: TmColors.textDim),
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ReceiptScreen(
-                            customer: _customer, document: doc),
-                      ),
-                    );
-                    _load();
-                  },
-                ),
-              ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text('Tagihan',
-                      style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
-                ),
-                TextButton.icon(
-                  onPressed: _addBill,
-                  icon: const Icon(Icons.add, color: TmColors.accent),
-                  label: const Text('Tambah Tagihan',
-                      style: TextStyle(color: TmColors.accent)),
-                ),
-              ],
-            ),
-            if (_bills.isEmpty)
-              const Text('Belum ada tagihan.',
-                  style: TextStyle(color: TmColors.textDim)),
-            for (final b in _bills)
-              Card(
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                child: ListTile(
-                  title: Text(periodLabel(b.period),
-                      style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(
-                    '${formatRupiah(b.amount)} • ${b.isPaid ? 'LUNAS' : 'BELUM LUNAS'}',
-                    style: const TextStyle(color: TmColors.textDim),
-                  ),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      await AppDb.setBillStatus(
-                          b.id!, b.isPaid ? 'unpaid' : 'paid');
-                      _load();
-                    },
-                    child: Text(b.isPaid ? 'Batalkan Lunas' : 'Tandai Lunas',
-                        style: const TextStyle(color: TmColors.accent)),
-                  ),
-                ),
-              ),
             const SizedBox(height: 24),
           ],
         ),
