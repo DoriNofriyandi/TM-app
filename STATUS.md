@@ -2,6 +2,33 @@
 
 Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode
 
+## Aturan RBM asli diterapkan (oleh DN, 2026-12-02 malam, lanjutan)
+
+User menjelaskan aturan RBM yang sebenarnya dan DN memverifikasinya
+terhadap berkas asli user `Buku__26.xlsx` (25 baris data — cocok
+sempurna, distribusi A=2, B=4, C=13, D=3, E=3):
+
+- **RBM = huruf TERAKHIR dari rangkaian huruf sebelum angka di ujung
+  KDDK.** Format KDDK: awalan huruf + satu huruf A–E + angka urut.
+  Contoh nyata: TDCCCHA12700 -> A, TDCCCHB08000 -> B, TDCCCHC01100 -> C,
+  TDCCCHD24600 -> D, TDCCCHE05200 -> E.
+- **Angka di ujung KDDK adalah nomor urut pelanggan di dalam RBM-nya**
+  (makin kecil makin awal); daftar tersaring satu RBM kini diurutkan
+  berdasarkan nomor urut ini menaik.
+- KDDK kosong / tidak berakhiran huruf+angka / huruf di luar A–E ->
+  tidak masuk RBM mana pun (hanya tampil di "Semua RBM").
+
+Penurunan sementara (mod 5) di `rbmFromKddk` DIGANTI aturan ini;
+ditambah `kddkSeqNo` untuk pengurutan dan tes unit memakai contoh nyata
+di atas. Pertanyaan terbuka #1 (aturan RBM) TERTUTUP. **KOREKSI catatan
+lama: TDCCCHD24600 adalah RBM D — catatan sebelumnya yang menyebutnya
+RBM A itu SALAH** (berasal dari tebakan saat bedah video).
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (27 info
+deprecated_member_use bawaan fork Flutter, sama seperti sebelumnya);
+`flutter test` 10/10 lulus (tes RBM lama diganti tes aturan asli +
+tes nomor urut baru).
+
 ## Revisi pasca-uji user (oleh DN, 2026-12-02 malam, lanjutan)
 
 User memasang build penyelarasan 1:1 dan menyatakan "aplikasinya sudah
@@ -65,7 +92,8 @@ label, tombol pill):
   Riwayat Import, Tampilkan Pelanggan Arsip [toggle aktif/arsip],
   Pengaturan) lengkap dengan subjudulnya.
 - **Pilih RBM**: bottom sheet radio Semua RBM + RBM A–E; RBM diturunkan
-  dari KDDK (lihat pertanyaan terbuka #1).
+  dari KDDK dengan aturan asli (huruf sebelum angka ujung; lihat seksi
+  "Aturan RBM asli diterapkan").
 - **Import 4 langkah** per berkas (multi-berkas revisi 2 tetap): teks format
   .xlsx, daftar berkas terlihat + hapus per berkas, dropdown Sheet + Baris
   header, teks hijau "Header terdeteksi pada baris N.", daftar kolom asli
@@ -117,11 +145,10 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
 
 ## Pertanyaan terbuka (perlu konfirmasi dari perilaku aplikasi lama)
 
-1. **Aturan RBM dari KDDK**: rekaman hanya memberi satu contoh (KDDK
-   TDCCCHD24600 -> RBM A; RBM C berisi 12 dari 21 pelanggan). Sementara
-   dipakai penurunan deterministik (jumlah code unit KDDK mod 5 -> A–E)
-   agar konsisten, tapi hampir pasti BUKAN aturan aslinya. Perlu contoh
-   KDDK->RBM lain dari aplikasi lama untuk menemukan polanya.
+1. ~~**Aturan RBM dari KDDK**~~ — **TERTUTUP (2026-12-02)**: aturan asli
+   sudah diketahui dari user dan terverifikasi (lihat seksi "Aturan RBM
+   asli diterapkan" di atas). Catatan lama di sini yang menyebut
+   TDCCCHD24600 -> RBM A adalah SALAH; yang benar RBM D.
 2. **"Contoh 20 baris pertama"**: spesifikasi revisi 2 lama (KOLABORASI.md)
    menyebut pratinjau 20 baris DIHAPUS, tetapi aplikasi lama sendiri
    MENAMPILKANNYA (spesifikasi video §6) dan patokan user adalah aplikasi
@@ -169,5 +196,6 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
    bandingkan layar per layar dengan aplikasi lama.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
-3. Jawab pertanyaan terbuka di atas (terutama aturan RBM) lalu sesuaikan.
+3. Jawab pertanyaan terbuka yang tersisa di atas lalu sesuaikan
+   (aturan RBM sudah tertutup — lihat seksi teratas).
 4. Menyusul: ekspor Excel; pembangunan ulang TM Admin (spesifikasi §14).

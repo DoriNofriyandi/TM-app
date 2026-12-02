@@ -79,11 +79,29 @@ void main() {
     expect(parsePeriodText('acak'), isNull);
   });
 
-  test('RBM dari KDDK deterministik A-E', () {
-    final r = rbmFromKddk('TDCCCHD24600');
-    expect('ABCDE'.contains(r), isTrue);
-    expect(rbmFromKddk('TDCCCHD24600'), r);
+  test('RBM dari KDDK: huruf sebelum angka ujung (aturan asli)', () {
+    // Contoh nyata dari berkas user Buku__26.xlsx.
+    expect(rbmFromKddk('TDCCCHA12700'), 'A');
+    expect(rbmFromKddk('TDCCCHB08000'), 'B');
+    expect(rbmFromKddk('TDCCCHC01100'), 'C');
+    // Koreksi asumsi lama: TDCCCHD24600 adalah RBM D, BUKAN A.
+    expect(rbmFromKddk('TDCCCHD24600'), 'D');
+    expect(rbmFromKddk('TDCCCHE05200'), 'E');
+    // Huruf kecil dan spasi pinggir ditoleransi.
+    expect(rbmFromKddk(' tdccha12700 '), 'A');
+    // Di luar pola -> tidak masuk RBM mana pun.
+    expect(rbmFromKddk('TDCCCHF12300'), ''); // huruf di luar A–E
+    expect(rbmFromKddk('TDCCCHD'), ''); // tanpa angka ujung
+    expect(rbmFromKddk('24600'), ''); // tanpa huruf
     expect(rbmFromKddk(''), '');
+  });
+
+  test('nomor urut dari angka ujung KDDK', () {
+    expect(kddkSeqNo('TDCCCHA12700'), 12700);
+    expect(kddkSeqNo('TDCCCHC01100'), 1100);
+    expect(kddkSeqNo('TDCCCHE05200'), 5200);
+    expect(kddkSeqNo('TDCCCHD'), isNull);
+    expect(kddkSeqNo(''), isNull);
   });
 
   test('label penanda sumber pelanggan (revisi C)', () {

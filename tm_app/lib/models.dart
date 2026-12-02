@@ -398,18 +398,29 @@ String? parsePeriodText(String raw) {
   return null;
 }
 
-/// RBM diturunkan dari KDDK. Aturan persis aplikasi lama belum teramati dari
-/// rekaman (hanya satu contoh: KDDK TDCCCHD24600 -> RBM A); sementara dipakai
-/// penurunan deterministik dari seluruh string KDDK agar konsisten.
-/// CATATAN: pertanyaan terbuka di STATUS.md.
+/// RBM diturunkan dari KDDK — aturan ASLI (dijelaskan user 2026-12-02 dan
+/// terverifikasi terhadap berkas Buku__26.xlsx, 25 baris, cocok sempurna):
+/// RBM adalah huruf TERAKHIR dari rangkaian huruf sebelum angka di ujung
+/// KDDK. Format KDDK: awalan huruf + satu huruf A–E + angka urut.
+/// Contoh: TDCCCHA12700 -> A, TDCCCHB08000 -> B, TDCCCHC01100 -> C,
+/// TDCCCHD24600 -> D, TDCCCHE05200 -> E.
+/// KDDK kosong / tidak berakhiran huruf+angka / hurufnya di luar A–E
+/// menghasilkan '' (tidak masuk RBM mana pun).
 String rbmFromKddk(String kddk) {
   final s = kddk.trim().toUpperCase();
-  if (s.isEmpty) return '';
-  var sum = 0;
-  for (final u in s.codeUnits) {
-    sum += u;
-  }
-  return 'ABCDE'[sum % 5];
+  final m = RegExp(r'([A-Z])(\d+)$').firstMatch(s);
+  if (m == null) return '';
+  final letter = m.group(1)!;
+  return 'ABCDE'.contains(letter) ? letter : '';
+}
+
+/// Nomor urut pelanggan di dalam RBM-nya = angka di ujung KDDK
+/// (makin kecil makin awal). null bila KDDK tidak berakhiran angka.
+int? kddkSeqNo(String kddk) {
+  final s = kddk.trim().toUpperCase();
+  final m = RegExp(r'(\d+)$').firstMatch(s);
+  if (m == null) return null;
+  return int.tryParse(m.group(1)!);
 }
 
 /// '02/12/2026 20:05' dari string ISO; '-' bila kosong.

@@ -70,6 +70,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_rbm != null) {
       items = items.where((c) => rbmFromKddk(c.kddk) == _rbm).toList();
+      // Dalam satu RBM, urutan = nomor urut KDDK (angka ujung) menaik.
+      items.sort((a, b) {
+        final sa = kddkSeqNo(a.kddk);
+        final sb = kddkSeqNo(b.kddk);
+        if (sa == null && sb == null) return 0;
+        if (sa == null) return 1;
+        if (sb == null) return -1;
+        return sa.compareTo(sb);
+      });
     }
     if (!mounted) return;
     setState(() {
