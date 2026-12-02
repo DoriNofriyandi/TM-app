@@ -805,9 +805,9 @@ class _ImportScreenState extends State<ImportScreen> {
       onSelectionChanged: (s) => setState(() => _policy = s.first),
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: TmColors.accent,
-        selectedForegroundColor: const Color(0xFF06222B),
+        selectedForegroundColor: TmColors.onAccent,
         foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF3A4A44)),
+        side: const BorderSide(color: Color(0xFF2A3D66)),
       ),
     );
   }
@@ -866,7 +866,7 @@ class ImportResultScreen extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.check,
-                  size: 44, color: Color(0xFF06222B)),
+                  size: 44, color: TmColors.onAccent),
             ),
           ),
           const SizedBox(height: 12),

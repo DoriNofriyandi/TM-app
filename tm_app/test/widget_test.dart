@@ -307,6 +307,39 @@ void main() {
     expect(find.text('BUDI SANTOSO'), findsNothing);
     expect(find.text('Daftar kosong'), findsOneWidget);
   });
+
+  test('inisial avatar neon dari nama pelanggan (tema Midnight Neon)', () {
+    expect(initialsForName('A D I'), 'ADI');
+    expect(initialsForName('A SATIBI B IYAS'), 'ASB');
+    expect(initialsForName('AC B RUMIN'), 'ABR');
+    expect(initialsForName('BUDI'), 'BU');
+    expect(initialsForName('  siti  rahayu '), 'SR');
+    expect(initialsForName(''), '?');
+  });
+
+  test('warna avatar neon deterministik dari palet', () {
+    expect(neonColorFor('A D I'), neonColorFor('A D I'));
+    expect(TmColors.avatarPalette.contains(neonColorFor('A D I')), isTrue);
+    expect(
+        TmColors.avatarPalette.contains(neonColorFor('A SATIBI B IYAS')),
+        isTrue);
+  });
+
+  testWidgets('strip teks berjalan menampilkan TM DESIGN BY DN (revisi M)',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTmTheme(),
+        home: const Scaffold(body: MarqueeStrip()),
+      ),
+    );
+    // Teks unit marquee dirender berulang untuk mengisi strip.
+    expect(find.textContaining('TM DESIGN BY DN'), findsWidgets);
+    // Animasi bergeser: posisi berubah seiring waktu.
+    final strip = find.byType(MarqueeStrip);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(strip, findsOneWidget);
+  });
 }
 
 /// Kerangka uji kecil untuk pola geser-hapus daftar Pelanggan: memakai

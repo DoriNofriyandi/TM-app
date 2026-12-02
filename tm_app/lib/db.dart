@@ -335,6 +335,23 @@ class AppDb {
     };
   }
 
+  /// Total tagihan (nominal + admin) satu periode untuk sekumpulan
+  /// pelanggan — dipakai statistik kepala layar Pelanggan (tema
+  /// Midnight Neon): total tagihan bulan berjalan dari daftar yang
+  /// sedang ditampilkan.
+  static Future<int> totalBilledForCustomers(
+      List<int> customerIds, String period) async {
+    if (customerIds.isEmpty) return 0;
+    final d = await db;
+    final marks = List.filled(customerIds.length, '?').join(',');
+    final r = await d.rawQuery(
+      'SELECT COALESCE(SUM(amount + admin_fee), 0) AS t FROM bills '
+      'WHERE period = ? AND customer_id IN ($marks)',
+      [period, ...customerIds],
+    );
+    return (r.first['t'] as num).toInt();
+  }
+
   // ---------- documents ----------
   static Future<String> newDocumentNumber() async {
     final d = await db;

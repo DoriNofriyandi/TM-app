@@ -190,14 +190,17 @@ class _TodaySummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: TmColors.card,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TmColors.edge),
       ),
       child: Row(
         children: [
           Expanded(
+            // Angka uang memakai amber ala Midnight Neon.
             child: _stat('Total rupiah hari ini',
-                formatRupiah(summary.totalRupiah)),
+                formatRupiah(summary.totalRupiah),
+                valueColor: TmColors.money),
           ),
-          Container(width: 1, height: 44, color: const Color(0xFF2A3A34)),
+          Container(width: 1, height: 44, color: const Color(0xFF1C2B4D)),
           Expanded(
             child: _stat('Lembar hari ini', '${summary.sheets} lembar'),
           ),
@@ -206,7 +209,7 @@ class _TodaySummaryCard extends StatelessWidget {
     );
   }
 
-  Widget _stat(String label, String value) {
+  Widget _stat(String label, String value, {Color? valueColor}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -216,8 +219,8 @@ class _TodaySummaryCard extends StatelessWidget {
         const SizedBox(height: 6),
         Text(value,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: valueColor ?? Colors.white,
                 fontSize: 17,
                 fontWeight: FontWeight.w700)),
       ],
@@ -250,6 +253,7 @@ class MonthlyPrintBarChart extends StatelessWidget {
       decoration: BoxDecoration(
         color: TmColors.card,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TmColors.edge),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,

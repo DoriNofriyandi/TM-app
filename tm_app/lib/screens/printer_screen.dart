@@ -166,7 +166,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showForm(),
         backgroundColor: TmColors.accent,
-        foregroundColor: const Color(0xFF06222B),
+        foregroundColor: TmColors.onAccent,
         icon: const Icon(Icons.add),
         label: const Text('Tambah printer'),
       ),

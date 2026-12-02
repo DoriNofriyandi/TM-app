@@ -7,6 +7,7 @@ import '../activation.dart';
 import '../admin_auth.dart';
 import '../db.dart';
 import '../models.dart';
+import '../receipt.dart';
 import '../theme.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
@@ -88,6 +89,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _rbm; // null = Semua RBM
   String? _source; // null = Semua file (Revisi C)
   List<String> _sources = [];
+  // Total tagihan bulan berjalan dari daftar yang sedang ditampilkan
+  // (statistik kepala layar tema Midnight Neon).
+  int _monthTotal = 0;
   // Toggle tampil arsip di menu DIHAPUS (keputusan user 2026-12-02,
   // diganti Riwayat Cetak); daftar selalu menampilkan pelanggan aktif.
   bool _loading = true;
@@ -134,9 +138,13 @@ class _HomeScreenState extends State<HomeScreen> {
         return sa.compareTo(sb);
       });
     }
+    final ids = items.where((c) => c.id != null).map((c) => c.id!).toList();
+    final monthTotal =
+        await AppDb.totalBilledForCustomers(ids, currentPeriod());
     if (!mounted) return;
     setState(() {
       _items = items;
+      _monthTotal = monthTotal;
       _loading = false;
     });
   }
@@ -320,15 +328,82 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 16, 4, 12),
-                child: Text(
-                  'Pelanggan',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+              // Kepala layar tema Midnight Neon: judul + strip teks
+              // berjalan "TM DESIGN BY DN" (Revisi M) di kiri; statistik
+              // total pelanggan (cyan neon) dan total tagihan bulan
+              // berjalan (amber) di kanan.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 16, 4, 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pelanggan',
+                            style: TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 10),
+                          MarqueeStrip(),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        const Text(
+                          'TOTAL PELANGGAN',
+                          style: TextStyle(
+                            color: TmColors.textDim,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_items.length} pelanggan',
+                          style: const TextStyle(
+                            color: TmColors.accent,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            shadows: [
+                              Shadow(color: Color(0x8000E5FF), blurRadius: 10),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'TOTAL TAGIHAN BULAN INI',
+                          style: TextStyle(
+                            color: TmColors.textDim,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          formatRupiahCompact(_monthTotal),
+                          style: const TextStyle(
+                            color: TmColors.money,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            shadows: [
+                              Shadow(color: Color(0x80FFB020), blurRadius: 10),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
               TextField(
@@ -430,10 +505,15 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showMenu,
-        backgroundColor: TmColors.teal,
-        foregroundColor: Colors.white,
+        // Pill navy gelap bertepian cyan neon ala Midnight Neon.
+        backgroundColor: TmColors.card,
+        foregroundColor: TmColors.accent,
+        shape: const StadiumBorder(
+          side: BorderSide(color: TmColors.accent, width: 1.4),
+        ),
         icon: const Icon(Icons.grid_view),
-        label: const Text('Menu'),
+        label: const Text('Menu',
+            style: TextStyle(fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -453,15 +533,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Card(
         margin: const EdgeInsets.symmetric(vertical: 4),
         child: ListTile(
-          leading: Container(
-            width: 46,
-            height: 46,
-            decoration: const BoxDecoration(
-              color: TmColors.teal,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person, color: Colors.white),
-          ),
+          leading: NeonAvatar(name: c.name, size: 46),
           title: Text(c.name,
               style: const TextStyle(
                   color: Colors.white, fontWeight: FontWeight.w600)),

@@ -307,7 +307,7 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
                         horizontal: 3, vertical: 0),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
-                    side: const BorderSide(color: Color(0xFF3A4A44)),
+                    side: const BorderSide(color: Color(0xFF2A3D66)),
                     onPressed: () => _insert(p['value']!),
                   ),
               ],

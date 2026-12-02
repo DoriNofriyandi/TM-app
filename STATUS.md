@@ -1,6 +1,59 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN
+
+## Tema "Midnight Neon" + Revisi M — Teks Berjalan (oleh DN, 2026-12-02 malam, lanjutan)
+
+Keputusan user: dari 6 mockup gaya yang dibuat DN, user memilih
+**gaya 3 "Midnight Neon"** dan meminta grafik batang mini di kepala
+layar mockup DIGANTI strip teks berjalan bertuliskan "TM design by DN".
+**Ini MURNI ganti kulit** — keputusan user yang MENYIMPANG dari tampang
+aplikasi lama (pengganti setia 1:1 secara visual); semua fungsi, alur,
+teks, dan perilaku spesifikasi video + Revisi A–L TIDAK berubah.
+
+- **Palet baru** (`TmColors` di theme.dart): background navy-hitam
+  #050914; kartu navy gelap #0B1226 dengan tepian cyan tipis
+  (TmColors.edge, kini juga di CardTheme global + kartu-kartu
+  Container di Detail Pelanggan dan Riwayat Cetak); aksen cyan neon
+  #00E5FF; **amber #FFB020 (TmColors.money) khusus angka uang**;
+  textDim abu kebiruan #93A5C7; onAccent #02202B. Warna literal lama
+  yang tersisa (toggle 58/80, segmented import, chip template, FAB
+  printer) diselaraskan ke konstanta baru.
+- **Avatar pelanggan = inisial berbingkai neon** (widget `NeonAvatar`):
+  lingkaran berbingkai 2px + glow tipis, berisi inisial nama (hingga
+  huruf pertama 3 kata; "A SATIBI B IYAS" -> "ASB") — menggantikan
+  lingkaran teal berisi ikon orang. Warna bingkai deterministik dari
+  nama, bergantian dari palet neon (cyan, amber, magenta, hijau neon)
+  lewat helper `neonColorFor` / `initialsForName`. Dipakai di daftar
+  Pelanggan (46px) dan kartu kepala Detail Pelanggan (54px).
+- **Kepala layar Pelanggan**: di kanan judul kini ada baris statistik
+  — "TOTAL PELANGGAN" + "<n> pelanggan" (cyan neon) dan "TOTAL
+  TAGIHAN BULAN INI" + total ringkas (amber, `formatRupiahCompact`).
+  Angka mengikuti daftar yang sedang ditampilkan (filter berkas/RBM/
+  pencarian berlaku); total dihitung dari tagihan periode berjalan
+  milik pelanggan yang tampil (helper baru
+  `AppDb.totalBilledForCustomers`, SUM nominal + admin). Grafik batang
+  mini di kepala layar mockup TIDAK dipakai (diganti teks berjalan).
+- **Revisi M — teks berjalan**: widget `MarqueeStrip` di theme.dart
+  (AnimationController bawaan, tanpa dependensi baru): strip ramping
+  berbingkai cyan bercahaya halus di bawah judul Pelanggan, berisi
+  "TM DESIGN BY DN • " yang bergeser terus-menerus (±42 px/detik,
+  berulang mulus per unit teks). Animasi berhenti saat layar tertutup
+  rute lain (ticker dibisukan TickerMode; dicek eksplisit).
+- **Tombol Menu (FAB)**: pill navy gelap bertepian cyan neon dengan
+  teks/ikon cyan (sebelumnya teal polos).
+- **Riwayat Cetak diselaraskan**: batang grafik kini cyan neon
+  (TmColors.accent baru), kartu ringkasan + grafik bertepian neon,
+  dan "Total rupiah hari ini" tampil amber. Grafik batang DATA tetap
+  ada dan berfungsi sama.
+- Font tidak berubah (sans bawaan; monospace tetap untuk ID/kode/
+  struk/angka dokumen); cahaya neon dibuat tipis agar kontras teks
+  utama tetap tinggi.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi L);
+`flutter test` **23/23 lulus** (20 lama + 3 baru: inisial avatar,
+warna neon deterministik, widget strip teks berjalan).
 
 ## Revisi lanjutan L — Detail Pelanggan Dibersihkan (oleh DN, 2026-12-02 malam, lanjutan)
 

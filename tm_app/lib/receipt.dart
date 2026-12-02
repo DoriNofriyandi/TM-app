@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'models.dart';
+import 'theme.dart';
 
 /// Template bawaan PERSIS seperti editor aplikasi lama
 /// (SPESIFIKASI-VIDEO-2026-12-02.md §12).
@@ -163,10 +164,10 @@ class PaperWidthToggle extends StatelessWidget {
           selected: {value},
           onSelectionChanged: (s) => onChanged(s.first),
           style: SegmentedButton.styleFrom(
-            selectedBackgroundColor: const Color(0xFF7ED6E8),
-            selectedForegroundColor: const Color(0xFF06222B),
+            selectedBackgroundColor: TmColors.accent,
+            selectedForegroundColor: TmColors.onAccent,
             foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFF3A4A44)),
+            side: const BorderSide(color: Color(0xFF2A3D66)),
             visualDensity: VisualDensity.compact,
           ),
         ),

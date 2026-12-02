@@ -1,19 +1,57 @@
 import 'package:flutter/material.dart';
 
-/// Palet aplikasi TM lama (hasil bedah rekaman layar 2026-12-02):
-/// tema GELAP — background hitam kehijauan, aksen cyan muda, teal gelap.
+/// Palet "Midnight Neon" (keputusan user 2026-12-02 malam, menggantikan
+/// tampang aplikasi lama secara visual; fungsi tetap setia spesifikasi):
+/// background navy-hitam sangat gelap, aksen cyan neon menyala, amber
+/// khusus angka uang, kartu navy gelap bertepian cyan tipis.
 class TmColors {
-  static const background = Color(0xFF0B1512);
-  static const card = Color(0xFF182420);
-  static const cardSoft = Color(0xFF1E2D28);
-  static const accent = Color(0xFF7ED6E8); // cyan muda
-  static const teal = Color(0xFF0E4D4A); // teal gelap (avatar, Menu, total)
-  static const textDim = Color(0xFF9DB4AB);
-  static const dangerBg = Color(0xFF3A2326);
+  static const background = Color(0xFF050914); // navy-hitam
+  static const card = Color(0xFF0B1226); // navy gelap
+  static const cardSoft = Color(0xFF131F3E);
+  static const accent = Color(0xFF00E5FF); // cyan neon
+  static const money = Color(0xFFFFB020); // amber — angka uang/total
+  static const onAccent = Color(0xFF02202B); // teks di atas aksen cyan
+  static const edge = Color(0xFF175A75); // tepian kartu bercahaya halus
+  static const teal = Color(0xFF0D2242); // permukaan aksen navy gelap
+  static const textDim = Color(0xFF93A5C7); // abu kebiruan
+  static const dangerBg = Color(0xFF33182B);
   static const dangerText = Color(0xFFF2A7B0);
-  static const warningText = Color(0xFFF5C86B);
-  static const infoBg = Color(0xFF1D2F45);
-  static const green = Color(0xFF35C759);
+  static const warningText = Color(0xFFFFB020);
+  static const infoBg = Color(0xFF0E2145);
+  static const green = Color(0xFF2FD65F);
+
+  /// Palet neon untuk bingkai avatar inisial — bergantian secara
+  /// deterministik berdasarkan nama pelanggan.
+  static const avatarPalette = <Color>[
+    Color(0xFF00E5FF), // cyan neon
+    Color(0xFFFFB020), // amber
+    Color(0xFFFF4DFF), // magenta neon
+    Color(0xFF4DFF88), // hijau neon
+  ];
+}
+
+/// Warna neon deterministik untuk sebuah nama (avatar pelanggan):
+/// nama yang sama selalu mendapat warna yang sama.
+Color neonColorFor(String seed) {
+  var h = 0;
+  for (final u in seed.codeUnits) {
+    h = (h * 31 + u) & 0x7fffffff;
+  }
+  return TmColors.avatarPalette[h % TmColors.avatarPalette.length];
+}
+
+/// Inisial avatar dari nama pelanggan: huruf pertama hingga tiga kata
+/// pertama ("A SATIBI B IYAS" -> "ASB"); nama satu kata memakai hingga
+/// dua huruf pertamanya ("BUDI" -> "BU").
+String initialsForName(String name) {
+  final words =
+      name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  if (words.isEmpty) return '?';
+  if (words.length == 1) {
+    final w = words.first;
+    return (w.length >= 2 ? w.substring(0, 2) : w).toUpperCase();
+  }
+  return words.take(3).map((w) => w[0]).join().toUpperCase();
 }
 
 ThemeData buildTmTheme() {
@@ -23,7 +61,7 @@ ThemeData buildTmTheme() {
   ).copyWith(
     surface: TmColors.background,
     primary: TmColors.accent,
-    onPrimary: const Color(0xFF06222B),
+    onPrimary: TmColors.onAccent,
     error: TmColors.dangerText,
   );
   return ThemeData(
@@ -39,7 +77,7 @@ ThemeData buildTmTheme() {
       helperStyle: const TextStyle(color: TmColors.textDim, fontSize: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF3A4A44)),
+        borderSide: const BorderSide(color: Color(0xFF26355A)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
@@ -64,9 +102,11 @@ ThemeData buildTmTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
+        // Tepian cyan tipis bercahaya halus ala Midnight Neon.
+        side: BorderSide(color: TmColors.edge),
       ),
     ),
-    dividerColor: const Color(0xFF2A3A34),
+    dividerColor: const Color(0xFF1C2B4D),
   );
 }
 
@@ -125,7 +165,7 @@ class PillButton extends StatelessWidget {
         onPressed: busy ? null : onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: TmColors.accent,
-          foregroundColor: const Color(0xFF06222B),
+          foregroundColor: TmColors.onAccent,
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
@@ -174,8 +214,8 @@ class OutlinePillButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.white,
-          side: const BorderSide(color: Color(0xFF3A4A44)),
+          foregroundColor: TmColors.accent,
+          side: const BorderSide(color: Color(0xFF2A3D66)),
           shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
@@ -266,9 +306,10 @@ class EmptyState extends StatelessWidget {
             Container(
               width: 96,
               height: 96,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: TmColors.card,
                 shape: BoxShape.circle,
+                border: Border.all(color: TmColors.edge),
               ),
               child: Icon(icon, size: 44, color: TmColors.textDim),
             ),
@@ -283,6 +324,164 @@ class EmptyState extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: TmColors.textDim)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Avatar pelanggan ala Midnight Neon: lingkaran berbingkai neon
+/// berisi INISIAL nama (bukan ikon orang). Warna bingkai + inisial
+/// deterministik dari nama (lihat [neonColorFor] / [initialsForName]),
+/// dengan cahaya (glow) tipis di sekeliling bingkai.
+class NeonAvatar extends StatelessWidget {
+  final String name;
+  final double size;
+  const NeonAvatar({super.key, required this.name, this.size = 46});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = neonColorFor(name);
+    final initials = initialsForName(name);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.08),
+        border: Border.all(color: color, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.35),
+            blurRadius: 10,
+            spreadRadius: 0.5,
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        initials,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.w800,
+          fontSize: size * (initials.length >= 3 ? 0.30 : 0.36),
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+}
+
+/// Strip teks berjalan (marquee) "TM DESIGN BY DN" di kepala layar
+/// Pelanggan — Revisi M, keputusan user 2026-12-02 malam. Teks bergeser
+/// terus-menerus dan berulang dengan pemisah " • ", warna cyan neon,
+/// di dalam strip ramping berbingkai cyan bercahaya halus. Murni widget
+/// Flutter bawaan (AnimationController), tanpa dependensi baru.
+/// Animasi berhenti otomatis saat layar tertutup rute lain karena
+/// ticker dibisukan oleh TickerMode (dan dicek eksplisit di
+/// [didChangeDependencies]).
+class MarqueeStrip extends StatefulWidget {
+  final String text;
+  const MarqueeStrip({super.key, this.text = 'TM DESIGN BY DN'});
+
+  @override
+  State<MarqueeStrip> createState() => _MarqueeStripState();
+}
+
+class _MarqueeStripState extends State<MarqueeStrip>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _unitWidth = 0;
+
+  static const _style = TextStyle(
+    color: TmColors.accent,
+    fontSize: 12.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.8,
+    shadows: [Shadow(color: Color(0x8000E5FF), blurRadius: 8)],
+  );
+
+  String get _unitText => '${widget.text} • ';
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this);
+    // Animasi dimulai di didChangeDependencies, setelah duration
+    // dihitung dari lebar unit teks (repeat() butuh duration).
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Ukur lebar satu unit teks untuk menentukan kecepatan geser
+    // (±42 px/detik) dan mengulang animasi secara mulus per unit.
+    final painter = TextPainter(
+      text: TextSpan(text: _unitText, style: _style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    if (painter.width > 0 && (painter.width - _unitWidth).abs() > 0.5) {
+      _unitWidth = painter.width;
+      _controller.duration =
+          Duration(milliseconds: (_unitWidth / 42 * 1000).round());
+    }
+    // Hentikan animasi saat layar tidak aktif (tertutup rute lain).
+    if (TickerMode.valuesOf(context).enabled) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 30,
+      decoration: BoxDecoration(
+        color: TmColors.card,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: TmColors.accent, width: 1),
+        boxShadow: [
+          BoxShadow(
+            color: TmColors.accent.withValues(alpha: 0.22),
+            blurRadius: 10,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final copies = _unitWidth <= 0
+                ? 3
+                : (constraints.maxWidth / _unitWidth).ceil() + 1;
+            return AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return Transform.translate(
+                  offset: Offset(-_unitWidth * _controller.value, 0),
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    maxWidth: double.infinity,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < copies; i++)
+                          Text(_unitText, style: _style, softWrap: false),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );

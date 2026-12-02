@@ -195,20 +195,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               decoration: BoxDecoration(
                 color: TmColors.card,
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: TmColors.edge),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: const BoxDecoration(
-                      color: TmColors.teal,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.person,
-                        color: Colors.white, size: 30),
-                  ),
+                  NeonAvatar(name: c.name, size: 54),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
