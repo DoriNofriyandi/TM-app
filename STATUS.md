@@ -1,6 +1,34 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release gagal + cadangan debug oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release gagal + cadangan debug oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN
+
+## Perbaikan Build Release — R8 Gagal karena Kelas ML Kit (oleh DN, 2026-12-03 dini hari)
+
+Latar: build `flutter build apk --release --split-per-abi` oleh
+Aluna GAGAL di `:app:minifyReleaseWithR8` — R8 mengeluh kelas
+hilang `com.google.mlkit.vision.text.chinese/devanagari/
+japanese/korean.*` (TextRecognizerOptions$Builder dsb.) yang
+dirujuk plugin `google_mlkit_text_recognition`. Itu kelas opsi
+skrip OCR opsional yang memang tidak dibundel (yang dipakai
+hanya skrip Latin); cadangan debug terpasang sebagai gantinya.
+
+- **Berkas baru `android/app/proguard-rules.pro`**: aturan
+  `-dontwarn` untuk keempat paket skrip tersebut
+  (`com.google.mlkit.vision.text.chinese.**`, `.devanagari.**`,
+  `.japanese.**`, `.korean.**`) — perbaikan baku ML Kit untuk
+  keluhan missing-class ini.
+- **`android/app/build.gradle.kts`** (buildTypes.release):
+  `proguardFiles` kini merujuk proguard-android-optimize.txt
+  bawaan + `proguard-rules.pro`; `isMinifyEnabled = true`
+  ditegaskan (minify TETAP aktif — masalah BUKAN diatasi dengan
+  mematikan minify); `isShrinkResources = false` ditegaskan
+  (menjaga aset model ML Kit yang dimuat dinamis). Signing
+  TIDAK diubah sama sekali (tetap debug, seperti sebelumnya).
+- **Verifikasi di sini**: analyze 0 error/0 warning (29 info
+  bawaan fork), test 58/58 lulus. Build release-nya sendiri
+  TIDAK dijalankan di VM DN (batasan RAM Gradle) — verifikasi
+  lolos/tidaknya R8 dilakukan Aluna pada build release
+  berikutnya di HP.
 
 ## Ikon Launcher TM — Konsep 6B Final (oleh DN, 2026-12-03 dini hari)
 

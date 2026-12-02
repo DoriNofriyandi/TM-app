@@ -38,6 +38,19 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Minify/R8 TETAP aktif. proguard-rules.pro berisi -dontwarn
+            // untuk kelas skrip OCR ML Kit opsional (chinese/devanagari/
+            // japanese/korean) yang tidak dibundel — tanpa itu build
+            // release gagal di :app:minifyReleaseWithR8 (terbukti pada
+            // build release Aluna 2026-12-03).
+            isMinifyEnabled = true
+            // shrinkResources WAJIB nonaktif: berisiko membuang aset
+            // model ML Kit yang dimuat secara dinamis.
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }
