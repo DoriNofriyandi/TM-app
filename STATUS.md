@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode
 
 ## Revisi pasca-uji user (oleh DN, 2026-12-02 malam, lanjutan)
 
@@ -151,13 +151,22 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
   SHA-256 ef7ffc3f…a6. Workaround ARM64 (qemu aapt2, CMake/Ninja native,
   shim clang) hanya di mesin HP, TIDAK di repo. Merge d934155 menyinkronkan
   repo dengan konfigurasi HP (compileSdk 37, tanpa pin plugin).
+- Build APK debug BERHASIL di HP user (OpenCode, build #10, commit 7e218ec):
+  `flutter build apk --debug` selesai dalam 331,3 s (log `~/tm-build10.log`).
+  Hasil: 228.506.320 byte, package `com.tm.customermanager` versi 1.0.0
+  (versionCode 1), minSdk 24/targetSdk 36/compileSdk 37, SHA-256
+  `8fa871da34863d13c5e31453368fa44ff811875ab1b484eab99a8373231f1350`.
+  Disalin ke `/sdcard/Download/TM-debug.apk` (SHA-256 identik). Catatan mesin:
+  `flutter` tidak ada di PATH, build memakai biner absolut
+  `/root/toolchain/flutter-3.50.1/bin/flutter`; tidak ada perubahan kode.
 - Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
   jalur build = HP user.
 
 ## Berikutnya
 
-1. Build APK debug baru di HP (OpenCode) dari commit terakhir, instal di
-   samping aplikasi lama, bandingkan layar per layar dengan aplikasi lama.
+1. APK debug build #10 dari commit 7e218ec sudah tersedia di
+   `/sdcard/Download/TM-debug.apk`; instal di samping aplikasi lama, lalu
+   bandingkan layar per layar dengan aplikasi lama.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
 3. Jawab pertanyaan terbuka di atas (terutama aturan RBM) lalu sesuaikan.
