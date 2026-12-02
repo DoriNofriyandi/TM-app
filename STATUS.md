@@ -1,6 +1,41 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN
+
+## Revisi lanjutan R — Rincian Tagihan: Nominal Tidak Otomatis dari Tagihan (oleh DN, 2026-12-02 malam, lanjutan)
+
+Temuan user dari screenshot Rincian Tagihan pelanggan KENCONG:
+"rupiah tagihan langsung ada" — dokumen menampilkan Rp 13.330 (dari
+RPTAG Excel) padahal belum pernah diisi lewat menu TM. Akar masalah:
+pembuatan dokumen menyalin nominal dari tagihan terbaru pelanggan.
+Perilaku yang benar menurut user:
+
+- **Dokumen baru (termasuk hasil "Muat ulang") TIDAK PERNAH mengisi
+  nominal dari data tagihan/Excel.** Nominal mulai kosong (null) dan
+  HANYA terisi bila user memasukkannya lewat edit "Rupiah tagihan"
+  pada menu TM (tombol hijau); mengosongkan isian mengembalikan
+  dokumen ke keadaan kosong. Pembuatan dokumen kini lewat helper
+  `blankReceiptDocument` (models.dart); `_init` dan `_reload` di
+  receipt_screen.dart tidak lagi memanggil `AppDb.latestBill` untuk
+  nominal. Dokumen lama yang sudah terlanjur punya nominal TIDAK
+  diubah; print_log tetap mencatat total null untuk dokumen tanpa
+  nominal.
+- **Kartu ringkasan**: baris "Rupiah tagihan" SELALU tampil —
+  nilainya "-" selama kosong, nominal Rp setelah diisi. "Admin
+  global" tampil dengan nilainya sejak awal seperti sebelumnya.
+  "Total bayar" "-" selama rupiah kosong; setelah terisi = rupiah +
+  admin global.
+- **Render struk**: {{billing_amount}} dirender "-" selama nominal
+  kosong dan barisnya TETAP tampil; {{total_amount}} juga "-". Ini
+  **MENGGANTIKAN aturan sembunyi-baris Revisi A** untuk nominal
+  kosong (blok penyaring baris di renderReceipt dihapus).
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi Q);
+`flutter test` **26/26 lulus** (25 sebelumnya dengan 2 tes Revisi A
+ditulis ulang ke perilaku "-", + 1 tes baru: dokumen baru dari
+pelanggan bertagihan Rp 13.330 tetap ber-nominal null, rendernya
+menampilkan "-" dan bukan nominal tagihannya).
 
 ## Revisi lanjutan P — Ganti Nama Kelompok Sumber dari Sheet Pilih File (oleh DN, 2026-12-02 malam, lanjutan)
 

@@ -10,7 +10,7 @@ import 'package:tm_app/screens/templates_screen.dart';
 import 'package:tm_app/theme.dart';
 
 void main() {
-  test('struk tanpa tagihan: baris Rupiah tagihan hilang (revisi A)', () {
+  test('struk tanpa tagihan: Rupiah tagihan tampil "-" (revisi R)', () {
     const c = Customer(idpel: '12345', name: 'Budi', tariff: 'R1', powerVa: 900);
     final out = renderReceipt(
       template: kDefaultTemplate,
@@ -19,14 +19,15 @@ void main() {
       now: DateTime(2026, 12, 2, 18, 5),
     );
     expect(out.contains('Budi'), isTrue);
-    // Revisi A: baris {{billing_amount}} dihilangkan selama nominal kosong.
-    expect(out.contains('Rupiah tagihan'), isFalse);
+    // Revisi R (menggantikan sembunyi-baris Revisi A): baris
+    // {{billing_amount}} TETAP tampil, nilainya "-".
+    expect(out.contains('Rupiah tagihan  : -'), isTrue);
     expect(out.contains('TOTAL BAYAR: -'), isTrue);
     expect(out.contains('Tanggal     : 02/12/2026'), isTrue);
     expect(out.contains('Daya        : 900 VA'), isTrue);
   });
 
-  test('baris berisi {{billing_amount}} utuh hilang bila nominal kosong',
+  test('baris berisi {{billing_amount}} tetap tampil "-" bila kosong',
       () {
     const c = Customer(idpel: '12345', name: 'Budi');
     final out = renderReceipt(
@@ -36,7 +37,44 @@ void main() {
       bill: null,
       now: DateTime(2026, 12, 2, 18, 5),
     );
-    expect(out, 'Halo Budi\nSelesai');
+    expect(out, 'Halo Budi\nTagihan: - per bulan\nSelesai');
+  });
+
+  test('dokumen baru tidak menyalin nominal tagihan (revisi R)', () {
+    // Kasus user: pelanggan punya tagihan RPTAG Rp 13.330 dari Excel,
+    // tetapi dokumen barunya harus mulai TANPA nominal.
+    const c = Customer(
+        id: 9, idpel: '534680061341', name: 'KENCONG BINTI MAITAM');
+    const bill = Bill(
+        customerId: 9, period: '2026-12', amount: 13330, adminFee: 5000);
+    final doc = blankReceiptDocument(
+      number: 'DOK-20261202-7249',
+      customer: c,
+      adminFee: 5000,
+      now: DateTime(2026, 12, 2, 23, 18),
+    );
+    expect(doc.amount, isNull);
+    expect(doc.total, isNull);
+    expect(doc.period, '2026-12'); // bulan berjalan (Revisi B)
+    expect(doc.adminFee, 5000); // admin global tetap dari pengaturan
+    // Render seperti layar Rincian Tagihan (override dari dokumen):
+    // nominal tagihan TIDAK muncul; Rupiah tagihan dan total "-".
+    final out = renderReceipt(
+      template: kDefaultTemplate,
+      customer: c,
+      bill: null,
+      periodOverride: doc.period,
+      amountOverride: doc.amount,
+      clearAmount: doc.amount == null,
+      adminFee: doc.adminFee,
+      now: DateTime(2026, 12, 2, 23, 18),
+    );
+    expect(out.contains('13.330'), isFalse);
+    expect(out.contains('Rupiah tagihan  : -'), isTrue);
+    expect(out.contains('Admin global    : Rp 5.000'), isTrue);
+    expect(out.contains('TOTAL BAYAR: -'), isTrue);
+    // Tagihan aslinya sendiri tidak berubah (dokumen lama/bill utuh).
+    expect(bill.amount, 13330);
   });
 
   test('placeholder jam dokumen terisi format HH:mm (revisi 4)', () {
@@ -118,7 +156,7 @@ void main() {
       now: DateTime(2026, 12, 2, 9, 30),
     );
     expect(out.contains('Rp 52.500'), isTrue);
-    // Revisi A: baris Rupiah tagihan tampil setelah nominal terisi.
+    // Revisi R: baris Rupiah tagihan tampil dengan nominal setelah terisi.
     expect(out.contains('Rupiah tagihan  : Rp 50.000'), isTrue);
     expect(out.contains('Bulan       : Desember 2026'), isTrue);
   });

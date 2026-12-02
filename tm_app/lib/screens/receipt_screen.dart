@@ -7,9 +7,10 @@ import '../receipt.dart';
 import '../theme.dart';
 
 /// Rincian Tagihan — dokumen struk bernomor, sama persis aplikasi lama
-/// (spesifikasi §8). Membuka layar ini membuat dokumen baru dari tagihan
-/// terbaru (atau dari data pelanggan saja bila belum ada tagihan —
-/// revisi 1); dokumen tersimpan dan muncul di Riwayat Dokumen.
+/// (spesifikasi §8). Membuka layar ini membuat dokumen baru; dokumen
+/// tersimpan dan muncul di Riwayat Dokumen. Revisi R: nominal dokumen
+/// TIDAK PERNAH diambil dari tagihan pelanggan — selalu mulai kosong
+/// dan hanya terisi lewat edit "Rupiah tagihan" pada menu TM.
 class ReceiptScreen extends StatefulWidget {
   final Customer customer;
   final ReceiptDocument? document;
@@ -40,20 +41,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       if (mounted) setState(() => _doc = widget.document);
       return;
     }
-    final bill = await AppDb.latestBill(widget.customer.id!);
     final fee = await AppDb.globalAdminFee();
     final number = await AppDb.newDocumentNumber();
-    final doc = ReceiptDocument(
+    // Revisi R: dokumen baru mulai TANPA nominal (blankReceiptDocument)
+    // — nominal tidak disalin dari tagihan terbaru; bulan berjalan
+    // (Revisi B).
+    final doc = blankReceiptDocument(
       number: number,
-      customerId: widget.customer.id!,
-      customerName: widget.customer.name,
-      // Revisi B: bulan dokumen baru selalu bulan berjalan; nominal
-      // tetap diambil dari tagihan terbaru bila ada.
-      period: currentPeriod(),
-      amount: bill?.amount,
+      customer: widget.customer,
       adminFee: fee,
-      renderedText: '',
-      createdAt: DateTime.now().toIso8601String(),
     );
     final rendered = _render(doc);
     final id = await AppDb.insertDocument(
@@ -90,15 +86,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   Future<void> _reload() async {
     final doc = _doc;
     if (doc == null) return;
-    final bill = await AppDb.latestBill(widget.customer.id!);
     final fee = await AppDb.globalAdminFee();
     final number = await AppDb.newDocumentNumber();
     var next = doc.copyWith(
       number: number,
       // Revisi B: muat ulang juga kembali ke bulan berjalan.
       period: currentPeriod(),
-      amount: bill?.amount,
-      clearAmount: bill == null,
+      // Revisi R: muat ulang juga mengosongkan nominal — tidak pernah
+      // diisi dari tagihan; user mengisi sendiri lewat menu TM.
+      clearAmount: true,
       adminFee: fee,
     );
     next = next.copyWith(renderedText: _render(next));
@@ -352,11 +348,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                       color: Colors.white)),
                               const SizedBox(height: 12),
                               _billRow('Bulan', periodLabel(doc.period)),
-                              // Revisi A: baris Rupiah tagihan hanya
-                              // tampil setelah nominal diisi.
-                              if (doc.amount != null)
-                                _billRow('Rupiah tagihan',
-                                    formatRupiah(doc.amount!)),
+                              // Revisi R: baris Rupiah tagihan SELALU
+                              // tampil; "-" selama nominal belum diisi
+                              // lewat menu TM.
+                              _billRow(
+                                  'Rupiah tagihan',
+                                  doc.amount == null
+                                      ? '-'
+                                      : formatRupiah(doc.amount!)),
                               if (doc.adminFee > 0)
                                 _billRow('Admin global',
                                     formatRupiah(doc.adminFee)),

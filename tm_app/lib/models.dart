@@ -208,6 +208,30 @@ class ReceiptDocument {
       );
 }
 
+/// Dokumen Rincian Tagihan BARU (Revisi R): nominal SELALU mulai kosong
+/// (null) — TIDAK PERNAH disalin dari tagihan terbaru pelanggan/data
+/// Excel. Nominal hanya terisi bila user memasukkannya lewat edit
+/// "Rupiah tagihan" pada menu TM di layar Rincian Tagihan. Bulan selalu
+/// bulan berjalan (Revisi B); admin global diambil dari pengaturan.
+ReceiptDocument blankReceiptDocument({
+  required String number,
+  required Customer customer,
+  required int adminFee,
+  DateTime? now,
+}) {
+  final n = now ?? DateTime.now();
+  return ReceiptDocument(
+    number: number,
+    customerId: customer.id ?? 0,
+    customerName: customer.name,
+    period: '${n.year}-${n.month.toString().padLeft(2, '0')}',
+    amount: null,
+    adminFee: adminFee,
+    renderedText: '',
+    createdAt: n.toIso8601String(),
+  );
+}
+
 /// Catatan satu kali import Excel (Riwayat Import).
 class ImportRecord {
   final int? id;
