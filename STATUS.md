@@ -1,6 +1,40 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN
+
+## Revisi lanjutan K — Hapus Pelanggan dengan Geser Kiri (oleh DN, 2026-12-02 malam, lanjutan)
+
+Keputusan user (verbatim intinya): "untuk pelanggan yang tampil dari
+hasil import bisa dihapus dari list-nya dengan cara slide ke kiri dan
+akan timbul pop up konfirmasi hapus pelanggan." User menyebut ini
+revisi TERAKHIR dari rangkaian revisi malam ini.
+
+- **Geser kiri = hapus**: setiap baris di daftar Pelanggan kini
+  `Dismissible` arah endToStart (geser ke kiri) dengan latar merah
+  ikon tempat sampah (`CustomerDeleteBackground`) yang tersingkap
+  selama menggeser. Melekat per baris, jadi bekerja apa pun filter
+  yang aktif (pemilih berkas, RBM, pencarian teks).
+- **Dialog konfirmasi** (`confirmDeleteCustomerDialog`, pola sama
+  dengan dialog "Hapus semua pelanggan" di Pengaturan): judul "Hapus
+  pelanggan?", isi menyebut nama pelanggan ("Pelanggan <nama> akan
+  dihapus beserta seluruh tagihannya. Tindakan ini tidak dapat
+  dibatalkan."), tombol "Batal" (teks) dan "Hapus" (merah). Terhubung
+  lewat `confirmDismiss`: Batal / menutup dialog mengembalikan baris
+  ke posisi semula — tidak terhapus, tidak hilang dari daftar.
+- **Cakupan hapus** (`AppDb.deleteCustomer`, satu transaksi): baris
+  pelanggan + seluruh tagihannya di `bills`. Dokumen struk tersimpan
+  (`documents`) dan `print_log` TIDAK ikut dihapus — keduanya catatan
+  historis berbentuk snapshot teks (nama/nomor/total tersimpan sebagai
+  teks), mengikuti pola integritas data yang sudah ada. Setelah
+  terhapus, daftar dimuat ulang (hitungan jumlah pelanggan dan daftar
+  pemilih berkas ikut segar).
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi J);
+`flutter test` **20/20 lulus** (19 lama + 1 tes widget baru: kerangka
+uji kecil memakai latar + dialog ASLI — geser memunculkan dialog
+berisi nama, Batal mempertahankan baris, Hapus menghilangkan baris;
+HomeScreen utuh tidak dipompa karena butuh database/izin).
 
 ## Revisi lanjutan J — Tambah Pelanggan Manual DIHAPUS (oleh DN, 2026-12-02 malam, lanjutan)
 

@@ -236,6 +236,19 @@ class AppDb {
 
   static Future<void> archiveCustomer(int id) => setArchived(id, true);
 
+  /// Hapus SATU pelanggan beserta seluruh tagihannya (geser kiri di
+  /// daftar Pelanggan — keputusan user 2026-12-02). Dokumen struk dan
+  /// print_log TIDAK ikut dihapus: keduanya catatan historis berbentuk
+  /// snapshot teks (nama pelanggan, nomor dokumen, dan total tersimpan
+  /// sebagai teks), jadi riwayat tetap utuh walau pelanggannya hilang.
+  static Future<void> deleteCustomer(int id) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      await txn.delete('bills', where: 'customer_id = ?', whereArgs: [id]);
+      await txn.delete('customers', where: 'id = ?', whereArgs: [id]);
+    });
+  }
+
   static Future<int> customerCount({bool archived = false}) async {
     final d = await db;
     final r = await d.rawQuery(

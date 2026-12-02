@@ -14,6 +14,58 @@ import 'import_screen.dart';
 import 'print_history_screen.dart';
 import 'settings_screen.dart';
 
+/// Dialog konfirmasi hapus pelanggan (geser kiri di daftar Pelanggan —
+/// keputusan user 2026-12-02). Pola sama dengan dialog "Hapus semua
+/// pelanggan" di Pengaturan: Batal berupa tombol teks, Hapus merah.
+/// Mengembalikan true HANYA bila user menekan Hapus; Batal / tutup
+/// dialog mengembalikan false sehingga baris kembali ke tempatnya.
+Future<bool> confirmDeleteCustomerDialog(
+    BuildContext context, Customer c) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus pelanggan?'),
+      content: Text(
+        'Pelanggan ${c.name} akan dihapus beserta seluruh tagihannya. '
+        'Tindakan ini tidak dapat dibatalkan.',
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Latar merah ikon tempat sampah yang tersingkap di belakang baris
+/// pelanggan selama baris digeser ke kiri.
+class CustomerDeleteBackground extends StatelessWidget {
+  const CustomerDeleteBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.redAccent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 22),
+      child: const Icon(Icons.delete, color: Colors.white),
+    );
+  }
+}
+
 /// Layar utama = "Pelanggan" persis aplikasi lama (spesifikasi §3–§5),
 /// sekaligus menjalankan heartbeat 2 menit (kontrak backend, tak berubah).
 class HomeScreen extends StatefulWidget {
@@ -91,6 +143,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _open(Widget screen) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    _load();
+  }
+
+  /// Hapus pelanggan setelah geseran dikonfirmasi user: keluarkan baris
+  /// dari daftar lebih dulu (syarat Dismissible), lalu hapus pelanggan +
+  /// tagihannya dari database dan muat ulang agar hitungan jumlah
+  /// pelanggan dan daftar pemilih berkas ikut segar. Dokumen struk dan
+  /// print_log adalah snapshot historis — tidak ikut terhapus.
+  Future<void> _deleteCustomer(Customer c) async {
+    setState(() => _items.removeWhere((e) => e.id == c.id));
+    if (c.id != null) await AppDb.deleteCustomer(c.id!);
     _load();
   }
 
@@ -376,54 +439,66 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _customerRow(Customer c) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: Container(
-          width: 46,
-          height: 46,
-          decoration: const BoxDecoration(
-            color: TmColors.teal,
-            shape: BoxShape.circle,
+    // Geser ke kiri = hapus (keputusan user 2026-12-02): latar merah
+    // ikon tempat sampah tersingkap selama menggeser; dialog konfirmasi
+    // (confirmDismiss) menentukan jadi/tidak — Batal mengembalikan
+    // baris ke posisi semula. Melekat per baris, jadi tetap bekerja
+    // apa pun filter yang aktif (berkas, RBM, pencarian).
+    return Dismissible(
+      key: ValueKey('customer-${c.id}'),
+      direction: DismissDirection.endToStart,
+      background: const CustomerDeleteBackground(),
+      confirmDismiss: (_) => confirmDeleteCustomerDialog(context, c),
+      onDismissed: (_) => _deleteCustomer(c),
+      child: Card(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: ListTile(
+          leading: Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(
+              color: TmColors.teal,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.person, color: Colors.white),
           ),
-          child: const Icon(Icons.person, color: Colors.white),
-        ),
-        title: Text(c.name,
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w600)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (c.address.isNotEmpty)
-              Row(
-                children: [
-                  const Icon(Icons.location_on,
-                      size: 13, color: TmColors.textDim),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: Text(c.address,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: TmColors.textDim)),
-                  ),
-                ],
+          title: Text(c.name,
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w600)),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (c.address.isNotEmpty)
+                Row(
+                  children: [
+                    const Icon(Icons.location_on,
+                        size: 13, color: TmColors.textDim),
+                    const SizedBox(width: 2),
+                    Expanded(
+                      child: Text(c.address,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: TmColors.textDim)),
+                    ),
+                  ],
+                ),
+              Text(
+                'ID: ${c.idpel}${c.tariff.isEmpty ? '' : ' • Tarif: ${c.tariff}'}${c.powerVa == 0 ? '' : ' • Daya: ${c.powerVa} VA'}',
+                style: const TextStyle(color: TmColors.textDim, fontSize: 12),
               ),
-            Text(
-              'ID: ${c.idpel}${c.tariff.isEmpty ? '' : ' • Tarif: ${c.tariff}'}${c.powerVa == 0 ? '' : ' • Daya: ${c.powerVa} VA'}',
-              style: const TextStyle(color: TmColors.textDim, fontSize: 12),
-            ),
-          ],
+            ],
+          ),
+          trailing: const Icon(Icons.chevron_right, color: TmColors.textDim),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CustomerDetailScreen(customer: c),
+              ),
+            );
+            _load();
+          },
         ),
-        trailing: const Icon(Icons.chevron_right, color: TmColors.textDim),
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => CustomerDetailScreen(customer: c),
-            ),
-          );
-          _load();
-        },
       ),
     );
   }

@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tm_app/models.dart';
 import 'package:tm_app/receipt.dart';
+import 'package:tm_app/screens/home_screen.dart';
 import 'package:tm_app/screens/print_history_screen.dart';
 import 'package:tm_app/screens/templates_screen.dart';
+import 'package:tm_app/theme.dart';
 
 void main() {
   test('struk tanpa tagihan: baris Rupiah tagihan hilang (revisi A)', () {
@@ -278,4 +280,73 @@ void main() {
     expect(sourceFileLabel(kSourceManual), 'Input manual');
     expect(sourceFileLabel('WO_KHUSUS.xlsx'), 'WO_KHUSUS.xlsx');
   });
+
+  testWidgets('geser kiri pelanggan: dialog konfirmasi — Batal menahan, '
+      'Hapus menghilangkan (revisi geser-hapus)', (tester) async {
+    const c = Customer(id: 7, idpel: '12345', name: 'BUDI SANTOSO');
+    await tester.pumpWidget(const _SwipeDeleteHarness(customer: c));
+    expect(find.text('BUDI SANTOSO'), findsOneWidget);
+
+    // Geser ke kiri -> dialog konfirmasi berisi nama pelanggan.
+    await tester.drag(find.text('BUDI SANTOSO'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus pelanggan?'), findsOneWidget);
+    expect(find.textContaining('BUDI SANTOSO'), findsWidgets);
+
+    // Batal -> dialog tertutup, baris kembali dan tidak terhapus.
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus pelanggan?'), findsNothing);
+    expect(find.text('BUDI SANTOSO'), findsOneWidget);
+
+    // Geser lagi -> Hapus -> baris hilang dari daftar.
+    await tester.drag(find.text('BUDI SANTOSO'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(find.text('BUDI SANTOSO'), findsNothing);
+    expect(find.text('Daftar kosong'), findsOneWidget);
+  });
+}
+
+/// Kerangka uji kecil untuk pola geser-hapus daftar Pelanggan: memakai
+/// latar + dialog ASLI dari home_screen.dart, tanpa memompa HomeScreen
+/// utuh (yang butuh database/izin) agar tesnya tidak rapuh.
+class _SwipeDeleteHarness extends StatefulWidget {
+  final Customer customer;
+  const _SwipeDeleteHarness({required this.customer});
+
+  @override
+  State<_SwipeDeleteHarness> createState() => _SwipeDeleteHarnessState();
+}
+
+class _SwipeDeleteHarnessState extends State<_SwipeDeleteHarness> {
+  bool _gone = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      theme: buildTmTheme(),
+      home: Scaffold(
+        body: _gone
+            ? const Center(child: Text('Daftar kosong'))
+            // Builder memberi context DI BAWAH MaterialApp — context
+            // State harness sendiri berada di atasnya dan tidak punya
+            // MaterialLocalizations untuk showDialog.
+            : Builder(
+                builder: (innerCtx) => Dismissible(
+                  key: ValueKey('customer-${widget.customer.id}'),
+                  direction: DismissDirection.endToStart,
+                  background: const CustomerDeleteBackground(),
+                  confirmDismiss: (_) =>
+                      confirmDeleteCustomerDialog(innerCtx, widget.customer),
+                  onDismissed: (_) => setState(() => _gone = true),
+                  child: Card(
+                    child: ListTile(title: Text(widget.customer.name)),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
 }
