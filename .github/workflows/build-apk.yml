@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Ambil kode
         uses: actions/checkout@v4
@@ -17,6 +18,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Terima lisensi Android SDK
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Pasang Flutter
         uses: subosito/flutter-action@v2
