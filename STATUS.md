@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN
+Terakhir diperbarui: 2026-12-02 oleh OpenCode
 
 ## Sudah selesai
 
@@ -28,6 +28,16 @@ Terakhir diperbarui: 2026-12-02 oleh DN
   (revisi 4); cetak Bluetooth (print_bluetooth_thermal).
 - `flutter analyze`: 0 error. Tes unit logika struk/periode ada di
   `tm_app/test/widget_test.dart`.
+
+## Pemeriksaan OpenCode (2026-12-02)
+
+- Toolchain Flutter 3.50.1 (Dart 3.14.0) ARM64 dipasang di
+  `/root/toolchain/flutter-3.50.1`; `flutter pub get` berhasil.
+- `flutter analyze`: **0 error, 0 warning**, 7 `info` — semuanya
+  `deprecated_member_use` untuk `package:flutter/material.dart`
+  (disarankan `package:material_ui/material_ui.dart` oleh Flutter 3.50).
+  Tidak ada perubahan kode/fitur.
+- Berikutnya: audit 4 revisi di `tm_app`, lalu build APK debug di HP.
 
 ## Sedang / hambatan
 
