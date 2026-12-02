@@ -1,6 +1,50 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN; revisi AC (perbaikan printer Bluetooth: aplikasi kini meminta izin Bluetooth runtime sendiri — akar masalah "tidak mau cari" adalah izin BLUETOOTH_CONNECT yang belum diberikan dan error yang ditelan diam-diam) oleh DN; revisi AD (form printer: daftar perangkat Bluetooth menjadi kotak kecil rapi sejajar kolom isian + penanda terpilih yang jelas, tombol Pilih perangkat Bluetooth ikut berkotak) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN; revisi AC (perbaikan printer Bluetooth: aplikasi kini meminta izin Bluetooth runtime sendiri — akar masalah "tidak mau cari" adalah izin BLUETOOTH_CONNECT yang belum diberikan dan error yang ditelan diam-diam) oleh DN; revisi AD (form printer: daftar perangkat Bluetooth menjadi kotak kecil rapi sejajar kolom isian + penanda terpilih yang jelas, tombol Pilih perangkat Bluetooth ikut berkotak) oleh DN; revisi AE (pustaka printer diganti ke bluetooth_classic — pustaka yang sama dengan aplikasi lama menurut bedah APK; print_bluetooth_thermal terbukti gagal mengirim data ke RPP02N — plus pemindaian perangkat baru di pemilih printer) oleh DN
+
+## Revisi AE — Pustaka Printer Diganti ke bluetooth_classic (oleh DN, 2026-12-03 dini hari)
+
+Laporan user: uji cetak selalu gagal di kedua MAC "RPP02N",
+dengan keterangan **"Gagal mengirim cetak uji"** (tahap B) —
+sambungan terbuka, pengiriman data yang gagal. Bedah string APK
+lama (`libapp.so`) membuktikan aplikasi lama TIDAK memakai
+print_bluetooth_thermal sama sekali: jalur Classic-nya memakai
+plugin **bluetooth_classic** (channel
+`com.matteogassend/bluetooth_classic`, metode initPermissions/
+getDevices/scan/connect) dan jalur LE memakai flutter_blue_plus;
+string error lamanya pun khas ("Koneksi Bluetooth Classic
+gagal.", "Data gagal dikirim ke printer Bluetooth Classic.",
+"Pemindaian Bluetooth gagal. Coba lagi."). UUID SPP tetap
+00001101 standar — yang berbeda adalah pustaka pengelola
+sambungannya, dan pustaka rebuild (print_bluetooth_thermal)
+terbukti tidak bisa mengirim ke RPP02N user.
+
+- **PrinterService ditulis ulang** (`receipt.dart`) di atas
+  `bluetooth_classic: ^0.0.4` (SDK >=3.0.6 — aman untuk Flutter
+  3.50.1 HP): connect(address, UUID SPP), writeBytes, getPairedDevices,
+  initPermissions (izin runtime Revisi AC kini lewat plugin),
+  startScan/stopScan + aliran temuan yang dibungkus broadcast
+  (`deviceDiscoveries`). Model lokal baru `PrinterDevice`
+  (name/address) menggantikan `BluetoothInfo` milik plugin lama
+  di semua layar. `print_bluetooth_thermal` DIHAPUS dari
+  dependensi. Gerbang `isEnabled()` lama dibuang (plugin Classic
+  tidak menyediakan status adaptor; pesan gagal sambung kini
+  menyebut semua kemungkinannya: Bluetooth mati/printer
+  mati/sedang tersambung ke aplikasi lain).
+- **Pemilih printer kini memindai** (`printer_screen.dart`):
+  setelah daftar terpasang tampil, pemindaian berjalan dan
+  temuan baru mengalir masuk ke daftar yang sama (digabung,
+  deduplikasi per alamat) — menepati janji teks InfoCard dan
+  perilaku aplikasi lama; langganan dibatalkan + scan dihentikan
+  saat dialog ditutup (dispose baru). Tile Revisi AD tidak
+  berubah selain tipe datanya.
+- Jalur LE (flutter_blue_plus di aplikasi lama) TIDAK ikut
+  diganti ronde ini: dropdown "Bluetooth LE" tetap label
+  tersimpan seperti sebelumnya; printer user adalah Classic SPP.
+- **Verifikasi**: analyze 0 error/0 warning, test **64/64**
+  lulus (tes yang ada disesuaikan tipenya; tidak ada tes yang
+  hilang). Bukti akhir tetap uji fisik setelah build: uji cetak
+  RPP02N harus keluar kertas.
 
 ## Revisi AD — Form Printer: Kotak Perangkat Rapi + Penanda Terpilih (oleh DN, 2026-12-03 dini hari)
 

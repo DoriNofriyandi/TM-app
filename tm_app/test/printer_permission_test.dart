@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'package:tm_app/receipt.dart';
 import 'package:tm_app/screens/printer_screen.dart';
@@ -24,7 +23,7 @@ void main() {
   testWidgets('BondedDeviceTile terpilih: ada centang; tidak terpilih: '
       'tanpa centang; ketuk memanggil onTap (revisi AD)', (tester) async {
     var taps = 0;
-    final device = BluetoothInfo(name: 'RPP02N', macAdress: '86:67:7A:D2:CC:84');
+    final device = PrinterDevice(name: 'RPP02N', address: '86:67:7A:D2:CC:84');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(

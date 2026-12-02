@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:bluetooth_classic/bluetooth_classic.dart';
+import 'package:bluetooth_classic/models/device.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'models.dart';
 import 'theme.dart';
@@ -172,44 +174,111 @@ class PaperWidthToggle extends StatelessWidget {
   }
 }
 
-class PrinterService {
-  static Future<bool> isEnabled() => PrintBluetoothThermal.bluetoothEnabled;
+/// Satu perangkat Bluetooth yang terlihat aplikasi (sudah terpasang
+/// atau ditemukan saat memindai) — model lokal agar layar-layar
+/// tidak bergantung pada tipe data milik plugin (Revisi AE).
+class PrinterDevice {
+  final String name;
+  final String address;
 
-  /// Revisi AC: minta izin Bluetooth runtime. Di Android 12+,
-  /// BLUETOOTH_CONNECT dan BLUETOOTH_SCAN adalah izin berbahaya yang
-  /// WAJIB diminta saat aplikasi berjalan — deklarasi di manifest
-  /// (sudah disediakan plugin print_bluetooth_thermal) saja tidak
-  /// cukup: tanpa izin runtime, daftar perangkat terpasang melempar
-  /// SecurityException dan menyambung ke printer gagal. Aplikasi
-  /// lama meminta izin ini; rebuild sempat tidak, sehingga tombol
-  /// "Pilih perangkat Bluetooth" tampak tidak menemukan apa pun.
-  /// Best-effort: hasil permintaan tidak menghalangi percobaan
-  /// berikutnya — kegagalan nyata dilaporkan pemanggil sebagai pesan
-  /// error, bukan diam-diam kosong.
+  const PrinterDevice({required this.name, required this.address});
+}
+
+/// Layanan printer Bluetooth Classic (Revisi AE: memakai plugin
+/// bluetooth_classic — pustaka yang SAMA PERSIS dengan aplikasi
+/// lama, terbukti dari bedah string APK lama 2026-12-03 (channel
+/// com.matteogassend/bluetooth_classic). Rebuild sebelumnya memakai
+/// print_bluetooth_thermal: di RPP02N user sambungan tampak
+/// berhasil tetapi pengiriman datanya selalu gagal (uji cetak
+/// selalu berakhir "Gagal mengirim cetak uji"), jadi pustakanya
+/// diganti menyamai aplikasi asli yang terbukti mencetak di
+/// printer yang sama. UUID layanan SPP standar, sama seperti
+/// aplikasi lama.)
+class PrinterService {
+  static const String _sppUuid = '00001101-0000-1000-8000-00805F9B34FB';
+  static final BluetoothClassic _classic = BluetoothClassic();
+
+  static StreamController<PrinterDevice>? _scanController;
+
+  static PrinterDevice _toDevice(Device d) => PrinterDevice(
+        name: (d.name == null || d.name!.isEmpty) ? d.address : d.name!,
+        address: d.address,
+      );
+
+  /// Aliran perangkat yang ditemukan selagi pemindaian berjalan.
+  /// Dibungkus broadcast satu kali untuk selamanya karena aliran
+  /// bawaan plugin hanya boleh didengarkan satu kali; daftar di
+  /// layar boleh membuka-menutup langganannya berkali-kali.
+  static Stream<PrinterDevice> get deviceDiscoveries {
+    var controller = _scanController;
+    if (controller == null) {
+      controller = StreamController<PrinterDevice>.broadcast();
+      _scanController = controller;
+      _classic.onDeviceDiscovered().listen((d) {
+        controller!.add(_toDevice(d));
+      });
+    }
+    return controller.stream;
+  }
+
+  /// Minta izin Bluetooth runtime lewat plugin (Android 12+:
+  /// BLUETOOTH_CONNECT dan BLUETOOTH_SCAN adalah izin berbahaya
+  /// yang WAJIB diminta saat aplikasi berjalan — deklarasi di
+  /// manifest saja tidak cukup; tanpa izin runtime daftar
+  /// perangkat terpasang melempar SecurityException). Pelajaran
+  /// Revisi AC. Best-effort: hasil permintaan tidak menghalangi
+  /// percobaan berikutnya — kegagalan nyata dilaporkan pemanggil
+  /// sebagai pesan error, bukan diam-diam kosong.
   static Future<void> ensurePermissions() async {
     try {
-      await [
-        Permission.bluetoothConnect,
-        Permission.bluetoothScan,
-      ].request();
+      await _classic.initPermissions();
     } catch (_) {
       // Abaikan: platform lama tidak mengenal izin ini; pemanggilan
       // Bluetooth di bawah yang menentukan berhasil/tidaknya.
     }
   }
 
-  static Future<List<BluetoothInfo>> bondedDevices() async {
+  static Future<List<PrinterDevice>> bondedDevices() async {
     await ensurePermissions();
-    return PrintBluetoothThermal.pairedBluetooths;
+    final paired = await _classic.getPairedDevices();
+    return paired.map(_toDevice).toList();
   }
 
-  static Future<bool> connect(String mac) async {
+  /// Mulai pemindaian perangkat baru (seperti aplikasi lama);
+  /// hasilnya mengalir lewat [deviceDiscoveries].
+  static Future<bool> startScan() async {
     await ensurePermissions();
-    return PrintBluetoothThermal.connect(macPrinterAddress: mac);
+    try {
+      return await _classic.startScan();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> stopScan() async {
+    try {
+      await _classic.stopScan();
+    } catch (_) {
+      // Abaikan: pemindaian berhenti sendiri di sisi sistem.
+    }
+  }
+
+  static Future<bool> connect(String address) async {
+    await ensurePermissions();
+    try {
+      return await _classic.connect(address, _sppUuid);
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<bool> printText(String text) async {
-    final bytes = utf8.encode('$text\n\n\n');
-    return PrintBluetoothThermal.writeBytes(bytes);
+    try {
+      return await _classic.writeBytes(
+        Uint8List.fromList(utf8.encode('$text\n\n\n')),
+      );
+    } catch (_) {
+      return false;
+    }
   }
 }

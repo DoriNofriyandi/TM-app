@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../db.dart';
 import '../models.dart';
@@ -38,12 +39,12 @@ class _PrinterScreenState extends State<PrinterScreen> {
     try {
       if (p.deviceId.isEmpty) {
         msg = 'ID perangkat kosong — isi alamat MAC printer dulu.';
-      } else if (!await PrinterService.isEnabled()) {
-        msg = 'Bluetooth tidak aktif. Nyalakan dulu, lalu coba lagi.';
       } else {
         final okConnect = await PrinterService.connect(p.deviceId);
         if (!okConnect) {
-          msg = 'Gagal tersambung ke printer ${p.name}.';
+          msg = 'Gagal tersambung ke printer ${p.name}. Pastikan '
+              'Bluetooth aktif, printer menyala, dan tidak sedang '
+              'tersambung ke aplikasi lain.';
         } else {
           final ok = await PrinterService.printText(
               'UJI CETAK TM\nPrinter: ${p.name}\nLebar: ${p.paperWidth} mm');
@@ -183,7 +184,7 @@ class _PrinterScreenState extends State<PrinterScreen> {
 /// bila ada dua perangkat bernama sama (mis. dua entri RPP02N
 /// dengan MAC berbeda).
 class BondedDeviceTile extends StatelessWidget {
-  final BluetoothInfo device;
+  final PrinterDevice device;
   final bool selected;
   final VoidCallback onTap;
 
@@ -226,7 +227,7 @@ class BondedDeviceTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      device.macAdress,
+                      device.address,
                       style: const TextStyle(
                         color: TmColors.textDim,
                         fontSize: 12,
@@ -264,8 +265,10 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
   String _connection = 'Bluetooth Classic';
   int _paper = 58;
   bool _isDefault = false;
-  List<BluetoothInfo> _devices = [];
+  List<PrinterDevice> _devices = [];
   bool _loadingDevices = false;
+  bool _scanning = false;
+  StreamSubscription<PrinterDevice>? _scanSub;
 
   @override
   void initState() {
@@ -278,27 +281,60 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
     _isDefault = e?.isDefault ?? false;
   }
 
+  @override
+  void dispose() {
+    _scanSub?.cancel();
+    PrinterService.stopScan();
+    _name.dispose();
+    _deviceId.dispose();
+    super.dispose();
+  }
+
+  /// Gabung perangkat ke daftar tanpa menggandakan alamat yang
+  /// sama (daftar terpasang dan hasil pemindaian bisa tumpang
+  /// tindih).
+  void _mergeDevices(Iterable<PrinterDevice> incoming) {
+    for (final d in incoming) {
+      final exists = _devices.any(
+        (e) => e.address.toUpperCase() == d.address.toUpperCase(),
+      );
+      if (!exists) _devices.add(d);
+    }
+  }
+
   /// Revisi AC: kegagalan membaca perangkat TIDAK lagi ditelan
   /// diam-diam (dulu catch kosong membuat tombol ini tampak "tidak
   /// mau mencari"). Daftar kosong dan error kini sama-sama memberi
   /// pesan yang bisa ditindaklanjuti user.
+  /// Revisi AE: setelah daftar terpasang tampil, pemindaian
+  /// perangkat baru berjalan (seperti aplikasi lama) dan
+  /// temuannya mengalir masuk ke daftar yang sama.
   Future<void> _loadDevices() async {
     setState(() => _loadingDevices = true);
     String? note;
     try {
-      _devices = await PrinterService.bondedDevices();
+      _mergeDevices(await PrinterService.bondedDevices());
       if (_devices.isEmpty) {
         note = 'Tidak ada perangkat Bluetooth yang terpasang. '
             'Pasangkan printer di Pengaturan Bluetooth HP dulu, '
-            'lalu coba lagi.';
+            'atau tunggu hasil pemindaian.';
       }
     } catch (e) {
-      _devices = [];
       note = 'Gagal membaca perangkat Bluetooth: $e';
     }
     if (!mounted) return;
     setState(() => _loadingDevices = false);
     if (note != null) showTmSnackBar(context, note);
+    _startScan();
+  }
+
+  Future<void> _startScan() async {
+    _scanSub ??= PrinterService.deviceDiscoveries.listen((d) {
+      if (!mounted) return;
+      setState(() => _mergeDevices([d]));
+    });
+    final ok = await PrinterService.startScan();
+    if (mounted) setState(() => _scanning = ok);
   }
 
   Future<void> _save() async {
@@ -367,7 +403,7 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
                             TextStyle(color: TmColors.accent, fontSize: 14),
                       ),
                     ),
-                    if (_loadingDevices)
+                    if (_loadingDevices || _scanning)
                       const SizedBox(
                         width: 18,
                         height: 18,
@@ -384,9 +420,9 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
             for (final d in _devices)
               BondedDeviceTile(
                 device: d,
-                selected: _deviceId.text == d.macAdress,
+                selected: _deviceId.text == d.address,
                 onTap: () => setState(() {
-                  _deviceId.text = d.macAdress;
+                  _deviceId.text = d.address;
                   if (_name.text.trim().isEmpty) _name.text = d.name;
                 }),
               ),

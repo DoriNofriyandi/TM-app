@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import '../db.dart';
 import '../models.dart';
@@ -236,9 +235,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     setState(() => _busy = true);
     String msg;
     try {
-      if (!await PrinterService.isEnabled()) {
-        msg = 'Bluetooth tidak aktif. Nyalakan dulu, lalu coba lagi.';
-      } else {
+      {
         String? mac = (await AppDb.defaultPrinter())?.deviceId;
         if (mac == null || mac.isEmpty) {
           final devices = await PrinterService.bondedDevices();
@@ -250,14 +247,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             showTmSnackBar(context, msg);
             return;
           }
-          final chosen = await showDialog<BluetoothInfo>(
+          final chosen = await showDialog<PrinterDevice>(
             context: context,
             builder: (ctx) => SimpleDialog(
               title: const Text('Pilih printer'),
               children: devices
                   .map((d) => SimpleDialogOption(
                         onPressed: () => Navigator.pop(ctx, d),
-                        child: Text('${d.name} (${d.macAdress})'),
+                        child: Text('${d.name} (${d.address})'),
                       ))
                   .toList(),
             ),
@@ -266,11 +263,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             setState(() => _busy = false);
             return;
           }
-          mac = chosen.macAdress;
+          mac = chosen.address;
         }
         final okConnect = await PrinterService.connect(mac);
         if (!okConnect) {
-          msg = 'Gagal tersambung ke printer.';
+          msg = 'Gagal tersambung ke printer. Pastikan Bluetooth '
+              'aktif, printer menyala, dan tidak sedang tersambung '
+              'ke aplikasi lain.';
         } else {
           // Revisi G: render ulang tepat sebelum mencetak supaya tanggal
           // dan jam pada struk adalah saat mencetak, bukan saat dokumen
