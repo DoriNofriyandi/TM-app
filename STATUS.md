@@ -37,16 +37,30 @@ Terakhir diperbarui: 2026-12-02 oleh OpenCode
   `deprecated_member_use` untuk `package:flutter/material.dart`
   (disarankan `package:material_ui/material_ui.dart` oleh Flutter 3.50).
   Tidak ada perubahan kode/fitur.
-- Berikutnya: audit 4 revisi di `tm_app`, lalu build APK debug di HP.
+- **Build APK debug berhasil** (2 Des 2026, 12:37):
+  `tm_app/build/app/outputs/flutter-apk/app-debug.apk`, 157 MB (universal),
+  SHA-256 `ef7ffc3f5fe4915ed9dc84f9212e35b86d8d9e1645ef8ff1998a72a4fb5f8ba6`.
+  Hasil verifikasi `aapt2 dump badging`: package `com.tm.customermanager`,
+  versionName 1.0.0, minSdk 24, targetSdk 36, compileSdk 37.
+- Perbaikan khusus mesin ARM64 (tanpa mengubah kode/fitur):
+  - `qemu-user` + `libc6-amd64-cross`; aapt2 x86_64 SDK dijalankan lewat
+    wrapper `/root/toolchain/qemu-aapt2/aapt2`. Override disimpan di
+    `~/.gradle/gradle.properties` (lokal, tidak di-commit) agar build
+    x86_64/GitHub Actions tetap memakai aapt2 bawaan.
+  - CMake/Ninja ARM64 native dipasang; `cmake.dir=/usr` ditulis di
+    `android/local.properties` (lokal, tidak di-commit).
+  - Biner x86_64 NDK 28 diganti shim clang ARM64 dari Termux; binari asli
+    disimpan di `toolchains/llvm/prebuilt/linux-x86_64/bin.x86_64`.
+- Audit perilaku 4 revisi di perangkat belum dilakukan; implementasinya sudah
+  ada di kode dan tes unit logika struk/periode tersedia.
 
 ## Sedang / hambatan
 
-- **Build APK di mesin DN masih gagal**: proses Gradle dibunuh paksa sistem
-  (RAM server fisik penuh oleh pemakai lain; sisa bebas ±900 MB dari 8 GB).
-  Sudah dibuktikan bukan salah konfigurasi/jaringan/sistem berkas. Lingkaran
-  12x percobaan otomatis (heap 512 MB) pada 2026-12-02 habis tanpa hasil.
-  Jalur utama sekarang: **GitHub Actions** (build di server GitHub) dan/atau
-  build di HP lewat OpenCode.
+- Build lokal sudah selesai. APK debug universal 157 MB melebihi batas kirim
+  Telegram 50 MB; perlu build `--target-platform android-arm64` atau pecahan
+  bila akan dikirim lewat bridge.
+- Push dari mesin ini membutuhkan kredensial GitHub; error asli dicatat saat
+  percobaan push.
 
 ## Berikutnya (siapa pun yang mulai duluan)
 
