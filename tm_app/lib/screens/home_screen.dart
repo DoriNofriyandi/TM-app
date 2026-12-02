@@ -580,47 +580,60 @@ class _HomeScreenState extends State<HomeScreen> {
                   _load();
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
+              // Revisi Y: baris tombol dibuat ringkas (tinggi 44, teks
+              // 15.5) agar kepala layar rapi dan daftar dapat ruang
+              // lebih; fungsi tidak berubah.
               Row(
                 children: [
                   Expanded(
                     child: PillButton(
                       label: 'Import Excel',
                       icon: Icons.upload_file,
+                      height: 44,
+                      fontSize: 15.5,
+                      iconSize: 18,
                       onPressed: () => _open(const ImportScreen()),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: OutlinePillButton(
                       label: _rbm == null ? 'Pilih RBM' : 'RBM $_rbm',
                       icon: Icons.filter_alt_outlined,
+                      height: 44,
+                      fontSize: 15.5,
+                      iconSize: 18,
                       onPressed: _pickRbm,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               // Revisi C + F: pemilih berkas di halaman depan — memilih
               // file Excel mana yang datanya sedang dipakai/ditampilkan.
               // Keterangan di atas tombol + panah pemilih di ujung kanan
               // memperjelas fungsinya (perilaku tidak berubah).
+              // Revisi Y: pill ikut diringkas (tinggi 44, teks 14.5).
               const Padding(
                 padding: EdgeInsets.only(left: 4),
                 child: Text(
                   'File Excel yang ditampilkan',
-                  style: TextStyle(color: TmColors.textDim, fontSize: 12),
+                  style: TextStyle(color: TmColors.textDim, fontSize: 11.5),
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 5),
               OutlinePillButton(
                 label:
                     _source == null ? 'Semua file' : sourceFileLabel(_source!),
                 icon: Icons.description_outlined,
                 trailingIcon: Icons.expand_more,
+                height: 44,
+                fontSize: 14.5,
+                iconSize: 18,
                 onPressed: _pickSource,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())

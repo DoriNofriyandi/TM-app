@@ -146,30 +146,41 @@ class ScreenTitle extends StatelessWidget {
 }
 
 /// Tombol pill primer cyan full-width ala aplikasi lama.
+///
+/// [height]/[fontSize]/[iconSize] bawaan mempertahankan tampang lama;
+/// halaman Pelanggan memakai varian ringkas (Revisi Y) tanpa mengubah
+/// layar lain yang memakai widget ini.
 class PillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
+  final double height;
+  final double fontSize;
+  final double iconSize;
   const PillButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
     this.busy = false,
+    this.height = 52,
+    this.fontSize = 16,
+    this.iconSize = 20,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: height,
       child: FilledButton(
         onPressed: busy ? null : onPressed,
         style: FilledButton.styleFrom(
           backgroundColor: TmColors.accent,
           foregroundColor: TmColors.onAccent,
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle:
+              TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
         ),
         child: busy
             ? const SizedBox(
@@ -181,7 +192,7 @@ class PillButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 20),
+                    Icon(icon, size: iconSize),
                     const SizedBox(width: 8),
                   ],
                   Text(label),
@@ -193,6 +204,10 @@ class PillButton extends StatelessWidget {
 }
 
 /// Tombol pill outline (sekunder) ala aplikasi lama.
+///
+/// [height]/[fontSize]/[iconSize] bawaan mempertahankan tampang lama;
+/// halaman Pelanggan memakai varian ringkas (Revisi Y) tanpa mengubah
+/// layar lain yang memakai widget ini.
 class OutlinePillButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -201,31 +216,38 @@ class OutlinePillButton extends StatelessWidget {
   /// Ikon opsional di ujung kanan — penanda bahwa tombol ini pemilih
   /// (mis. pemilih berkas di halaman depan, Revisi F).
   final IconData? trailingIcon;
+  final double height;
+  final double fontSize;
+  final double iconSize;
   const OutlinePillButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.icon,
     this.trailingIcon,
+    this.height = 52,
+    this.fontSize = 16,
+    this.iconSize = 20,
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: height,
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: TmColors.accent,
           side: const BorderSide(color: Color(0xFF2A3D66)),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle:
+              TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 20),
+              Icon(icon, size: iconSize),
               const SizedBox(width: 8),
             ],
             Flexible(
@@ -233,7 +255,7 @@ class OutlinePillButton extends StatelessWidget {
             ),
             if (trailingIcon != null) ...[
               const SizedBox(width: 4),
-              Icon(trailingIcon, size: 20, color: TmColors.textDim),
+              Icon(trailingIcon, size: iconSize, color: TmColors.textDim),
             ],
           ],
         ),

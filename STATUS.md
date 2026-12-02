@@ -1,6 +1,38 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN
+
+## Revisi lanjutan Y — Tombol Import/RBM + Pill File Lebih Kecil (oleh DN, 2026-12-03 dini hari)
+
+Permintaan user dari screenshot halaman Pelanggan: tombol
+"Import Excel", tombol "Pilih RBM", dan pill pemilih "File Excel
+yang ditampilkan" terlihat terlalu besar; dibuat lebih
+kecil/ringkas agar kepala layar rapi dan daftar pelanggan
+mendapat ruang lebih. Fungsi tidak berubah sama sekali.
+
+- **Mekanisme**: `PillButton` dan `OutlinePillButton` di
+  theme.dart kini menerima parameter opsional `height`,
+  `fontSize`, `iconSize` yang nilai bawaannya mempertahankan
+  tampang lama (52 / 16 / 20) — layar lain yang memakai kedua
+  widget ini (aktivasi, struk, import, pengaturan, dsb.) TIDAK
+  berubah. Hanya tiga kontrol di halaman Pelanggan yang memakai
+  varian ringkas.
+- **Baris tombol Import Excel + Pilih RBM**: tinggi 52 → 44,
+  teks 16 → 15.5, ikon 20 → 18; jarak antar tombol 12 → 10 dan
+  jarak ke kolom pencarian 12 → 10.
+- **Pill pemilih berkas**: tinggi 52 → 44, teks nama berkas
+  16 → 14.5, ikon berkas + panah 20 → 18; keterangan "File Excel
+  yang ditampilkan" 12 → 11.5 dan jarak-jarak di sekitarnya
+  dirapatkan (12 → 10 di atas keterangan, 6 → 5 ke pill, 8 → 6
+  ke daftar).
+- Sasaran sentuh tetap 44px (nyaman untuk lapangan, di atas
+  batas ±40 yang diminta). Kolom pencarian dan elemen lain tidak
+  diubah; tema Midnight Neon tetap.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (29 info
+deprecated_member_use bawaan fork Flutter — sama persis baseline
+Revisi X); `flutter test` **54/54 lulus** (tidak ada tes yang
+mengunci ukuran tombol, jadi tidak ada tes yang disesuaikan).
 
 ## Revisi lanjutan X — Hapus Data Per Berkas Excel (oleh DN, 2026-12-03 dini hari)
 
