@@ -1,10 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
+import '../template_share.dart';
 import '../theme.dart';
 
 /// Template Struk — daftar template bernama (spesifikasi §11).
@@ -43,6 +50,59 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
       ),
     );
     if (saved == true) _load();
+  }
+
+  /// Bagikan template (Revisi T): ekspor ke berkas JSON lalu buka
+  /// share sheet Android. Berkas ditulis ke folder sementara;
+  /// share_plus sudah terbundel (tanpa unduhan runtime).
+  Future<void> _share(ReceiptTemplate t) async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/${templateShareFileName(t.name)}');
+      await file.writeAsString(encodeTemplateShare(t));
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        subject: 'Template Struk TM — ${t.name}',
+        text: 'Template struk TM "${t.name}". '
+            'Impor lewat menu Template Struk → Import Template.',
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      showTmSnackBar(context, 'Gagal membagikan template: $e');
+    }
+  }
+
+  /// Impor template (Revisi T): pilih berkas .json hasil Bagikan
+  /// (atau .txt polos), validasi, simpan sebagai template BARU.
+  Future<void> _import() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['json', 'txt'],
+    );
+    if (picked.isEmpty) return;
+    final f = picked.first;
+    try {
+      final bytes = await f.readAsBytes();
+      final parsed =
+          decodeTemplateFile(fileName: f.name, text: utf8.decode(bytes));
+      final existing = await AppDb.templates();
+      final name =
+          uniqueTemplateName(parsed.name, existing.map((e) => e.name));
+      await AppDb.saveTemplate(ReceiptTemplate(
+        name: name,
+        content: parsed.content,
+        isDefault: false,
+      ));
+      if (!mounted) return;
+      showTmSnackBar(context, 'Template "$name" berhasil diimpor.');
+      _load();
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      showTmSnackBar(context, 'Gagal mengimpor template: ${e.message}');
+    } catch (e) {
+      if (!mounted) return;
+      showTmSnackBar(context, 'Gagal mengimpor template: $e');
+    }
   }
 
   /// Buat template dari foto struk: OCR lokal (ML Kit) menjadi saran teks.
@@ -96,6 +156,12 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                 label: 'Buat Template Manual',
                 onPressed: () => _openEditor(),
               ),
+              const SizedBox(height: 10),
+              OutlinePillButton(
+                label: 'Import Template',
+                icon: Icons.file_download_outlined,
+                onPressed: _import,
+              ),
               const SizedBox(height: 14),
               const InfoCard(
                 'Hasil OCR hanya saran teks; koreksi dulu sebelum disimpan. '
@@ -148,13 +214,26 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                     style: const TextStyle(
                                         color: TmColors.textDim),
                                   ),
-                                  trailing: IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        color: TmColors.textDim),
-                                    onPressed: () async {
-                                      await AppDb.deleteTemplate(t.id!);
-                                      _load();
-                                    },
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        icon: const Icon(
+                                            Icons.share_outlined,
+                                            color: TmColors.textDim),
+                                        tooltip: 'Bagikan template',
+                                        onPressed: () => _share(t),
+                                      ),
+                                      IconButton(
+                                        icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: TmColors.textDim),
+                                        onPressed: () async {
+                                          await AppDb.deleteTemplate(t.id!);
+                                          _load();
+                                        },
+                                      ),
+                                    ],
                                   ),
                                   onTap: () => _openEditor(t),
                                 ),

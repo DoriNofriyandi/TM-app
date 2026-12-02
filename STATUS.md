@@ -1,6 +1,44 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN
+
+## Revisi lanjutan T — Template Struk Bisa Dibagikan & Diimpor (oleh DN, 2026-12-02 malam, revisi susulan terakhir user)
+
+User meminta template yang sudah dibuat bisa dibagikan ke
+perangkat/install lain dan diimpor di sana, supaya tidak perlu
+menyusun/menyesuaikan ulang template dari nol.
+
+- **Tombol Bagikan** (ikon share) di setiap kartu template pada
+  layar Template Struk, di samping chip Default dan ikon hapus.
+  Template diekspor menjadi satu berkas JSON kecil
+  (`template-tm-<slug>.json`; skema: penanda `app`/`kind`, `version`,
+  `name`, `content` — logika murni di `lib/template_share.dart`),
+  ditulis ke folder sementara, lalu dibagikan lewat share sheet
+  Android memakai **share_plus yang SUDAH ada di pubspec**
+  (`SharePlus.instance.share(ShareParams(files: [XFile(...)]))`) —
+  terbundel, bekerja luring, tanpa dependensi baru dan tanpa
+  unduhan runtime.
+- **Tombol "Import Template"** sejajar tombol Buat Template dari
+  Foto/Manual: membuka pemilih berkas `file_picker` (mekanisme yang
+  sama dengan import Excel; ekstensi `json`/`txt`), membaca berkas,
+  memvalidasi penanda/skema/versi/nama/isi, lalu menyimpan sebagai
+  template BARU (tidak pernah menimpa; tidak otomatis menjadi
+  Default). Nama yang bentrok diberi akhiran otomatis " (2)",
+  " (3)", ... (helper `uniqueTemplateName`). Snackbar sukses/gagal
+  berbahasa Indonesia.
+- **Ketahanan tambahan**: berkas `.txt` polos diterima — isinya
+  menjadi isi template, namanya diambil dari nama berkas. Berkas
+  JSON rusak, tanpa penanda TM, versi format lebih baru, atau
+  nama/isi kosong DITOLAK dengan pesan jelas.
+- Template hasil impor adalah template biasa: bisa dijadikan
+  Default, disunting, dihapus, dan dipakai mencetak.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi S);
+`flutter test` **40/40 lulus** (27 lama + 13 baru di
+`test/template_share_test.dart`: roundtrip encode/decode, validasi
+penanda/versi/nama/isi, penolakan berkas rusak & ekstensi asing,
+fallback .txt, slug nama berkas, nama unik).
 
 ## Revisi lanjutan S — Font Tampilan Gaya iPhone: Inter (oleh DN, 2026-12-02 malam, revisi terakhir user)
 
