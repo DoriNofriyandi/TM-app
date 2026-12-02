@@ -46,6 +46,67 @@ Future<bool> confirmDeleteCustomerDialog(
   return ok ?? false;
 }
 
+/// Dialog ganti nama kelompok sumber pada sheet Pilih File (Revisi P —
+/// keputusan user 2026-12-02: nama kelompok yang tampil harus nama
+/// berkas Excel asalnya, termasuk kelompok lama "Import awal").
+/// Mengembalikan nama baru yang sudah dinormalisasi, atau null bila
+/// dibatalkan. Nama kosong tidak diterima (tombol Simpan nonaktif).
+Future<String?> renameSourceDialog(BuildContext context, String raw) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => RenameSourceDialog(raw: raw),
+  );
+}
+
+/// Isi dialog "Ganti nama file": field teks terisi nama kelompok saat
+/// ini (label tampil [raw] menurut [sourceFileLabel]).
+class RenameSourceDialog extends StatefulWidget {
+  final String raw;
+  const RenameSourceDialog({super.key, required this.raw});
+
+  @override
+  State<RenameSourceDialog> createState() => _RenameSourceDialogState();
+}
+
+class _RenameSourceDialogState extends State<RenameSourceDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: sourceFileLabel(widget.raw));
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = normalizedSourceName(_ctrl.text);
+    return AlertDialog(
+      title: const Text('Ganti nama file'),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: 'Nama file'),
+        onChanged: (_) => setState(() {}),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal')),
+        FilledButton(
+          onPressed: name == null ? null : () => Navigator.pop(context, name),
+          child: const Text('Simpan'),
+        ),
+      ],
+    );
+  }
+}
+
 /// Latar merah ikon tempat sampah yang tersingkap di belakang baris
 /// pelanggan selama baris digeser ke kiri.
 class CustomerDeleteBackground extends StatelessWidget {
@@ -218,45 +279,71 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Pemilih berkas asal import (Revisi C) — pola sheet radio seperti
   /// Pilih RBM. Nilai yang dikembalikan adalah source_file mentah, atau
   /// [_allSources] untuk "Semua file".
+  ///
+  /// Revisi P: setiap baris kelompok sumber (selain "Semua file")
+  /// punya ikon pensil di kanan untuk mengganti nama kelompok; sheet
+  /// memakai StatefulBuilder agar daftarnya bisa dimuat ulang di tempat
+  /// setelah nama diganti.
   Future<void> _pickSource() async {
+    var sheetSources = List<String>.from(_sources);
     final chosen = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.of(ctx).size.height * 0.6,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Pilih File',
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
-                  const SizedBox(height: 8),
-                  RadioListTile<String>(
-                    value: _allSources,
-                    groupValue: _source ?? _allSources,
-                    activeColor: TmColors.accent,
-                    title: const Text('Semua file',
-                        style: TextStyle(color: Colors.white)),
-                    onChanged: (v) => Navigator.pop(ctx, v),
-                  ),
-                  for (final raw in _sources)
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.6,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Pilih File',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white)),
+                    const SizedBox(height: 8),
                     RadioListTile<String>(
-                      value: raw,
+                      value: _allSources,
                       groupValue: _source ?? _allSources,
                       activeColor: TmColors.accent,
-                      title: Text(sourceFileLabel(raw),
-                          style: const TextStyle(color: Colors.white)),
+                      title: const Text('Semua file',
+                          style: TextStyle(color: Colors.white)),
                       onChanged: (v) => Navigator.pop(ctx, v),
                     ),
-                ],
+                    for (final raw in sheetSources)
+                      RadioListTile<String>(
+                        value: raw,
+                        groupValue: _source ?? _allSources,
+                        activeColor: TmColors.accent,
+                        title: Text(sourceFileLabel(raw),
+                            style: const TextStyle(color: Colors.white)),
+                        secondary: IconButton(
+                          icon: const Icon(Icons.edit_outlined,
+                              color: TmColors.accent),
+                          tooltip: 'Ganti nama file',
+                          onPressed: () async {
+                            final newName =
+                                await renameSourceDialog(ctx, raw);
+                            if (newName == null || newName == raw) return;
+                            await AppDb.renameSourceGroup(raw, newName);
+                            // Kelompok yang sedang menjadi filter aktif:
+                            // filter mengikuti nama baru.
+                            if (_source == raw) _source = newName;
+                            final fresh = await AppDb.customerSources(
+                                archived: false);
+                            setSheetState(() => sheetSources = fresh);
+                            _load();
+                          },
+                        ),
+                        onChanged: (v) => Navigator.pop(ctx, v),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

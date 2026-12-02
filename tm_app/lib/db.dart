@@ -277,6 +277,24 @@ class AppDb {
     return rows.map((r) => (r['s'] ?? '').toString()).toList();
   }
 
+  /// Ganti nama kelompok sumber (Revisi P): SEMUA pelanggan dengan
+  /// source_file = [oldRaw] diubah menjadi [newName], satu transaksi.
+  /// Kelompok '' ("Import awal") dan [kSourceManual] ("Input manual")
+  /// diperlakukan sama seperti nama berkas biasa. Bila [newName] sudah
+  /// dipakai kelompok lain, kedua kelompok bergabung (diterima apa
+  /// adanya — keputusan user 2026-12-02).
+  static Future<void> renameSourceGroup(String oldRaw, String newName) async {
+    final d = await db;
+    await d.transaction((txn) async {
+      await txn.update(
+        'customers',
+        {'source_file': newName},
+        where: 'source_file = ?',
+        whereArgs: [oldRaw],
+      );
+    });
+  }
+
   static Future<void> deleteAllData() async {
     final d = await db;
     await d.delete('customers');

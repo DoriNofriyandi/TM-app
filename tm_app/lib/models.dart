@@ -455,6 +455,14 @@ String sourceFileLabel(String raw) {
   return raw;
 }
 
+/// Normalisasi nama kelompok sumber hasil ketikan user pada dialog
+/// ganti nama (Revisi P): spasi pinggir dipangkas; nama kosong TIDAK
+/// diterima (hasil null).
+String? normalizedSourceName(String input) {
+  final t = input.trim();
+  return t.isEmpty ? null : t;
+}
+
 const List<String> kMonthNamesId = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',

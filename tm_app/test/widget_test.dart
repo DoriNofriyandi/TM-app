@@ -281,6 +281,56 @@ void main() {
     expect(sourceFileLabel('WO_KHUSUS.xlsx'), 'WO_KHUSUS.xlsx');
   });
 
+  test('normalisasi nama kelompok sumber (revisi P)', () {
+    expect(normalizedSourceName('Buku (26).xlsx'), 'Buku (26).xlsx');
+    expect(normalizedSourceName('  RBM Diar.xlsx  '), 'RBM Diar.xlsx');
+    expect(normalizedSourceName(''), isNull);
+    expect(normalizedSourceName('   '), isNull);
+  });
+
+  testWidgets('dialog ganti nama file: terisi nama kelompok, kosong '
+      'nonaktif, Simpan mengembalikan nama baru (revisi P)',
+      (tester) async {
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTmTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => Center(
+              child: FilledButton(
+                onPressed: () async {
+                  result = await renameSourceDialog(ctx, '');
+                },
+                child: const Text('Buka'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ganti nama file'), findsOneWidget);
+    // Field terisi nama kelompok saat ini ("Import awal" untuk raw '').
+    expect(find.text('Import awal'), findsOneWidget);
+
+    // Kosongkan field -> tombol Simpan nonaktif.
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    final simpan = tester
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Simpan'));
+    expect(simpan.onPressed, isNull);
+
+    // Isi nama berkas asli -> Simpan -> nama baru dikembalikan.
+    await tester.enterText(find.byType(TextField), 'Buku (26).xlsx');
+    await tester.pump();
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ganti nama file'), findsNothing);
+    expect(result, 'Buku (26).xlsx');
+  });
+
   testWidgets('geser kiri pelanggan: dialog konfirmasi — Batal menahan, '
       'Hapus menghilangkan (revisi geser-hapus)', (tester) async {
     const c = Customer(id: 7, idpel: '12345', name: 'BUDI SANTOSO');
