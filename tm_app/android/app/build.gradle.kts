@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.tm.tm_app"
-    compileSdk = flutter.compileSdkVersion
+    // compileSdk dipatok 37: permission_handler_android mewajibkan compileSdk >= 37
+    // (metadata AAR-nya menolak 36). Platformnya ada sebagai paket platforms;android-37.0.
+    compileSdk = 37
     // ndkVersion sengaja tidak dipasang: tidak ada plugin yang membangun kode native
     // dari sumber, dan memasangnya memaksa CI mengunduh NDK ~2 GB di setiap run
     // (penyebab build debug/release kehabisan batas waktu di GitHub Actions, terbukti dari log run #4).
