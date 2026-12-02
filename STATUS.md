@@ -1,75 +1,128 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh OpenCode
+Terakhir diperbarui: 2026-12-02 oleh DN
 
-## Sudah selesai
+## Penyelarasan UI 1:1 dengan aplikasi lama (oleh DN, 2026-12-02 malam)
 
-- Toolchain di mesin DN: JDK 17 + Flutter + Android SDK (di `~/toolchain`, lokal).
-- Proyek `tm_app` dibuat: package `com.tm.customermanager`, nama aplikasi "TM".
-- Dependensi ditambahkan: sqflite, excel, file_picker, flutter_secure_storage,
-  http, geolocator, print_bluetooth_thermal, permission_handler, intl, uuid,
-  path_provider, share_plus, shared_preferences, crypto.
-- Kontrak aktivasi Supabase dipulihkan dari APK lama dan terverifikasi hidup
-  (lihat `KOLABORASI.md`).
-- Repo git disiapkan + protokol kolaborasi DN ↔ OpenCode ditulis.
+Patokan: `docs/referensi-ui/SPESIFIKASI-VIDEO-2026-12-02.md` (bedah rekaman
+layar aplikasi lama v1.0.2) + CATATAN.md + screenshot 01–12. Standar user:
+"harus sama persis". Mesin lama TIDAK diubah (aktivasi Supabase + heartbeat,
+SQLite, parser Excel, logika struk, Bluetooth printing).
 
-## Kode v1 selesai (oleh DN, 2026-12-02)
+Sudah diselaraskan (tema gelap global: bg hitam kehijauan ±#0B1512, aksen
+cyan muda ±#7ED6E8, teal gelap ±#0E4D4A, kartu gelap, field outline floating
+label, tombol pill):
 
-- Fondasi: gerbang Aktivasi → Beranda; heartbeat tiap 2 menit.
-- Aktivasi Supabase sesuai kontrak di `KOLABORASI.md`
-  (CATATAN: bentuk balikan RPC tm_activate_device belum teramati langsung —
-  parsing dibuat fleksibel; verifikasi saat aktivasi pertama di perangkat nyata).
-- SQLite: pelanggan, tagihan (YYYY-MM), pengaturan/template.
-- Pelanggan: cari, tambah/ubah, detail, tambah tagihan, tandai lunas.
-- Impor Excel multi-berkas + daftar berkas (revisi 2), periode bawaan bulan
-  berjalan (revisi 3), RPTAG membentuk tagihan.
-- Struk: Cetak Struk selalu aktif, nominal "-" tanpa tagihan (revisi 1);
-  template bisa diedit + tombol sisip "Jam dokumen" `{{document_time}}`
-  (revisi 4); cetak Bluetooth (print_bluetooth_thermal).
-- `flutter analyze`: 0 error. Tes unit logika struk/periode ada di
-  `tm_app/test/widget_test.dart`.
+- **Aktivasi Perangkat**: ikon gembok cyan, kartu Device ID (fingerprint +
+  UUID monospace + tombol salin), snackbar persis "Device ID disalin. Kirim
+  ke admin.", field Kode aktivasi (ikon kunci, monospace berjarak), tombol
+  "Aktifkan Perangkat", catatan kaki heartbeat.
+- **Password admin lokal (BARU)**: Buat Password Administrator (min 3
+  karakter, 2 field + ikon mata, teks persis spesifikasi), layar buka kunci
+  sesi, Ganti Password (3 field, spesifikasi §13), "Keluar" mengunci sesi.
+  Hash SHA-256 di secure storage.
+- **Pelanggan**: judul besar, cari pill ("Cari nama, ID, alamat, atau KDDK"),
+  pill cyan "Import Excel" + outline "Pilih RBM", baris pelanggan (avatar
+  teal, pin alamat, "ID: … • Tarif: … • Daya: … VA", chevron), kaki
+  "<n> pelanggan", tombol floating teal "Menu", keadaan kosong persis.
+- **Menu bottom sheet** 5 item persis (Tambah Pelanggan, Cari Dokumen,
+  Riwayat Import, Tampilkan Pelanggan Arsip [toggle aktif/arsip],
+  Pengaturan) lengkap dengan subjudulnya.
+- **Pilih RBM**: bottom sheet radio Semua RBM + RBM A–E; RBM diturunkan
+  dari KDDK (lihat pertanyaan terbuka #1).
+- **Import 4 langkah** per berkas (multi-berkas revisi 2 tetap): teks format
+  .xlsx, daftar berkas terlihat + hapus per berkas, dropdown Sheet + Baris
+  header, teks hijau "Header terdeteksi pada baris N.", daftar kolom asli
+  "A = IDPEL, …", peringatan merah kolom mirip (teks persis untuk
+  RPTAG ganda), penjelasan RP TAG/RPTAG, pemetaan dropdown 11 field,
+  catatan mode perbarui, chip Total/Valid/Duplikat/Bermasalah, kebijakan
+  duplikat Lewati|Perbarui, "Contoh 20 baris pertama" + peringatan ID angka
+  (teks persis), dialog konfirmasi "Jalankan import?", layar Hasil Import
+  (centang cyan, statistik 5 baris, daftar berhasil) + Riwayat Import.
+  Revisi 3: bulan bawaan selalu bulan berjalan.
+- **Detail Pelanggan**: kartu kepala (avatar, "Pelanggan aktif", ikon
+  arsip), baris ID pelanggan + ikon salin, KDDK, Tarif, Daya, Alamat,
+  Terakhir diperbarui; tombol "Cetak Struk Tagihan" selalu aktif (revisi 1)
+  + catatan "Rincian dibuat dari data tagihan terbaru."; Riwayat Dokumen
+  (keadaan kosong persis). Di bawahnya tetap ada kelola Tagihan rebuild
+  (tambah tagihan manual + tandai lunas) — fungsi v1 yang dipertahankan.
+- **Rincian Tagihan**: dokumen tersimpan bernomor DOK-YYYYMMDD-XXXX +
+  "Muat ulang" (nomor & isi diperbarui dari tagihan terbaru), kartu rincian
+  (Bulan, Rupiah tagihan, Admin global bila ada, kotak teal "Total bayar",
+  "-" tanpa nominal), pratinjau kertas putih 58/80, tombol floating hijau
+  "TM" -> sheet edit Bulan (dialog format YYYY-MM persis) & Rupiah tagihan.
+  **Cari Dokumen** mencari dokumen tersimpan.
+- **Pengaturan**: Biaya admin global (teks penjelasan persis, field
+  terformat "Rp 3.000" otomatis, helper persis, "Simpan Pengaturan" ->
+  snackbar "Pengaturan disimpan."), baris Printer / Template Struk /
+  Ganti Password / Keluar (subjudul persis), kartu merah "Hapus semua
+  pelanggan" (menghapus pelanggan + tagihan + dokumen + riwayat import).
+- **Printer**: kartu info biru (teks persis), keadaan kosong persis,
+  tombol "+ Tambah printer", dialog lengkap (Nama printer + helper, ID
+  perangkat, Pilih perangkat Bluetooth dari daftar bonded, Jenis koneksi,
+  Lebar kertas, Jadikan printer default), cetak uji. Printer default
+  dipakai langsung oleh Rincian Tagihan saat mencetak.
+- **Template Struk**: daftar template bernama + chip Default, tombol
+  "Buat Template dari Foto" (OCR ML Kit lokal, foto tidak diunggah) +
+  "Buat Template Manual", kartu info OCR persis, keadaan kosong persis.
+  **Editor**: Nama template (hint persis), sakelar default + subteks
+  persis, isi template = template bawaan PERSIS teks spesifikasi §12,
+  helper placeholder, 9 chip lama + chip BARU "Jam dokumen"
+  {{document_time}} tepat setelah "Tanggal dokumen" (revisi 4),
+  pratinjau 58/80 dengan data contoh spesifikasi (Rp 100.000 + admin
+  Rp 2.500 = Rp 102.500, November 2026), Simpan Template / Kembali.
 
-## Pemeriksaan OpenCode (2026-12-02)
+Verifikasi: `flutter analyze` **0 error, 0 warning** (23 info: 22
+deprecated_member_use bawaan fork Flutter 3.50 + 1 saran gaya);
+`flutter test` 7/7 lulus. DB naik ke versi 2 dengan migrasi onUpgrade
+(kolom kddk/meter_no/note/updated_at + tabel documents, import_history,
+templates, printers). APK TIDAK dibangun di VM (sesuai aturan) — build
+berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
 
-- Toolchain Flutter 3.50.1 (Dart 3.14.0) ARM64 dipasang di
-  `/root/toolchain/flutter-3.50.1`; `flutter pub get` berhasil.
-- `flutter analyze`: **0 error, 0 warning**, 7 `info` — semuanya
-  `deprecated_member_use` untuk `package:flutter/material.dart`
-  (disarankan `package:material_ui/material_ui.dart` oleh Flutter 3.50).
-  Tidak ada perubahan kode/fitur.
-- **Build APK debug berhasil** (2 Des 2026, 12:37):
-  `tm_app/build/app/outputs/flutter-apk/app-debug.apk`, 157 MB (universal),
-  SHA-256 `ef7ffc3f5fe4915ed9dc84f9212e35b86d8d9e1645ef8ff1998a72a4fb5f8ba6`.
-  Hasil verifikasi `aapt2 dump badging`: package `com.tm.customermanager`,
-  versionName 1.0.0, minSdk 24, targetSdk 36, compileSdk 37.
-- Perbaikan khusus mesin ARM64 (tanpa mengubah kode/fitur):
-  - `qemu-user` + `libc6-amd64-cross`; aapt2 x86_64 SDK dijalankan lewat
-    wrapper `/root/toolchain/qemu-aapt2/aapt2`. Override disimpan di
-    `~/.gradle/gradle.properties` (lokal, tidak di-commit) agar build
-    x86_64/GitHub Actions tetap memakai aapt2 bawaan.
-  - CMake/Ninja ARM64 native dipasang; `cmake.dir=/usr` ditulis di
-    `android/local.properties` (lokal, tidak di-commit).
-  - Biner x86_64 NDK 28 diganti shim clang ARM64 dari Termux; binari asli
-    disimpan di `toolchains/llvm/prebuilt/linux-x86_64/bin.x86_64`.
-- APK juga tersalin ke penyimpanan HP:
-  `/sdcard/Download/TM-debug.apk`, 164.094.818 byte, SHA-256 sama.
-- Sinkronisasi remote `ca9f629` (DN): konflik `gradle.properties` diselesaikan.
-  Konfigurasi final yang dipertahankan: **compileSdk 37**, pubspec HP tanpa
-  `dependency_overrides` (`permission_handler_android` 14.1.1), dan
-  `gradle.properties` repo tanpa path mesin. Override aapt2 tetap hanya di
-  `~/.gradle/gradle.properties`.
-- Audit perilaku 4 revisi di perangkat belum dilakukan; implementasinya sudah
-  ada di kode dan tes unit logika struk/periode tersedia.
+## Pertanyaan terbuka (perlu konfirmasi dari perilaku aplikasi lama)
 
-## Sedang / hambatan
+1. **Aturan RBM dari KDDK**: rekaman hanya memberi satu contoh (KDDK
+   TDCCCHD24600 -> RBM A; RBM C berisi 12 dari 21 pelanggan). Sementara
+   dipakai penurunan deterministik (jumlah code unit KDDK mod 5 -> A–E)
+   agar konsisten, tapi hampir pasti BUKAN aturan aslinya. Perlu contoh
+   KDDK->RBM lain dari aplikasi lama untuk menemukan polanya.
+2. **"Contoh 20 baris pertama"**: spesifikasi revisi 2 lama (KOLABORASI.md)
+   menyebut pratinjau 20 baris DIHAPUS, tetapi aplikasi lama sendiri
+   MENAMPILKANNYA (spesifikasi video §6) dan patokan user adalah aplikasi
+   lama — jadi pratinjau dipertahankan mengikuti aplikasi lama. Konfirmasi
+   bila tetap ingin dihapus.
+3. **"Muat ulang" di Rincian Tagihan**: diasumsikan memperbarui dokumen
+   yang sama (nomor diganti baru + isi dari tagihan terbaru), bukan
+   membuat dokumen tambahan. Perilaku asli belum teramati.
+4. **Layar buka kunci password**: teksnya tidak terekam (rekaman hanya
+   memuat Buat Password). Judul "Password Administrator" + satu field
+   "Password" + tombol "Masuk" dibuat mengikuti pola lama; teks sambutan
+   karangan DN: "Masukkan password administrator untuk membuka aplikasi TM
+   di perangkat ini."
+5. **Helper dialog Rupiah tagihan** terpotong di video ("Kosongkan bila
+   nominal tidak ter…"); dipakai "Kosongkan bila nominal tidak tersedia."
+6. **Template bawaan**: CATATAN.md dan spesifikasi video beda spasi pada
+   baris "Tanggal" dan "TOTAL BAYAR"; yang dipakai adalah versi
+   spesifikasi video (sumber primer dari rekaman).
 
-- Tidak ada hambatan build. APK debug universal 157 MB melebihi batas kirim
-  Telegram 50 MB; perlu versi arm64-only/pecahan bila akan dikirim lewat bridge.
+## Riwayat sebelumnya (ringkas)
 
-## Berikutnya (siapa pun yang mulai duluan)
+- Kode v1 oleh DN (2026-12-02): fondasi aktivasi/heartbeat, SQLite,
+  pelanggan, impor multi-berkas, struk + 4 revisi. `flutter analyze` 0
+  error; diperiksa ulang OpenCode di HP (Flutter 3.50.1): 0 error.
+- Build APK debug BERHASIL di HP user (OpenCode, build #9): 157 MB,
+  package com.tm.customermanager, compileSdk 37/targetSdk 36/minSdk 24,
+  SHA-256 ef7ffc3f…a6. Workaround ARM64 (qemu aapt2, CMake/Ninja native,
+  shim clang) hanya di mesin HP, TIDAK di repo. Merge d934155 menyinkronkan
+  repo dengan konfigurasi HP (compileSdk 37, tanpa pin plugin).
+- Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
+  jalur build = HP user.
 
-1. Push repo ini ke GitHub (menunggu link repo privat dari Dori), lalu pasang
-   workflow GitHub Actions untuk build APK otomatis tiap push.
-2. Uji di perangkat nyata: aktivasi dengan kode asli, impor berkas WO asli,
-   cetak ke printer RPP02N.
-3. Lanjutkan fitur: ekspor Excel, arsip pelanggan, OCR (menyusul).
+## Berikutnya
+
+1. Build APK debug baru di HP (OpenCode) dari commit terakhir, instal di
+   samping aplikasi lama, bandingkan layar per layar dengan aplikasi lama.
+2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
+   OCR template dari foto struk asli.
+3. Jawab pertanyaan terbuka di atas (terutama aturan RBM) lalu sesuaikan.
+4. Menyusul: ekspor Excel; pembangunan ulang TM Admin (spesifikasi §14).
