@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN
 
 ## Revisi lanjutan T — Template Struk Bisa Dibagikan & Diimpor (oleh DN, 2026-12-02 malam, revisi susulan terakhir user)
 
@@ -684,14 +684,27 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
   perubahan kode; build memakai biner absolut
   `/root/toolchain/flutter-3.50.1/bin/flutter` karena `flutter` tidak ada di
   PATH.
+- Build APK debug BERHASIL di HP user (OpenCode, build #12 = build final,
+  commit 0473f77): revisi A–T — fungsi lengkap + tema Midnight Neon + teks
+  berjalan TM DESIGN BY DN + font Inter + bagikan/impor template.
+  `flutter build apk --debug` selesai dalam 132,6 s (log
+  `~/tm-build-final.log`). Hasil: 228.547.022 byte, package
+  `com.tm.customermanager` versi 1.0.0 (versionCode 1), minSdk 24/targetSdk
+  36/compileSdk 37, SHA-256
+  `3fb7f6937a7dd3b16f81c008f48648e6072b642ae1e38d3bddaf3303648303b7`.
+  Disalin ke `/sdcard/Download/TM-debug.apk` (SHA-256 identik). Tidak ada
+  perubahan kode; build memakai biner absolut
+  `/root/toolchain/flutter-3.50.1/bin/flutter` karena `flutter` tidak ada di
+  PATH.
 - Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
   jalur build = HP user.
 
 ## Berikutnya
 
-1. APK debug build #11 (revisi lengkap A–L) dari commit a449e79 sudah
-   tersedia di `/sdcard/Download/TM-debug.apk`; instal di samping aplikasi
-   lama, lalu bandingkan layar per layar dengan aplikasi lama.
+1. APK debug build #12 (build final, revisi lengkap A–T) dari commit
+   0473f77 sudah tersedia di `/sdcard/Download/TM-debug.apk`; instal di
+   samping aplikasi lama, lalu bandingkan layar per layar dengan aplikasi
+   lama.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
 3. Jawab pertanyaan terbuka yang tersisa di atas lalu sesuaikan
