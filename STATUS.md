@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN
 
 ## Revisi lanjutan P — Ganti Nama Kelompok Sumber dari Sheet Pilih File (oleh DN, 2026-12-02 malam, lanjutan)
 
@@ -38,6 +38,37 @@ deprecated_member_use bawaan fork Flutter — sama seperti Revisi N/O);
 nama kelompok, dan widget dialog ganti nama — field terisi nama
 kelompok saat ini, Simpan nonaktif saat kosong, Simpan mengembalikan
 nama baru).
+
+## Revisi lanjutan Q — Detail Pelanggan Disederhanakan Total (oleh DN, 2026-12-02 malam, lanjutan)
+
+Revisi SUSULAN dari user (23:17, dari screenshot Detail Pelanggan).
+**Menyimpang dari spesifikasi video §7** (aplikasi lama punya status
+pelanggan + fungsi arsip): user memilih membuangnya. Isi
+customers_screen.dart ditulis ulang:
+
+- **Tombol pensil "Ubah data pelanggan" DIHAPUS** — tidak ada lagi
+  pintu menyunting pelanggan dari aplikasi; data dianggap final dari
+  Excel. `CustomerFormDialog` (form sunting) menjadi yatim dan
+  DIHAPUS sebagai kode mati (satu-satunya pemanggilnya adalah tombol
+  pensil itu).
+- **Fungsi ARSIP dihilangkan dari UI**: ikon arsip/batal-arsip di
+  kartu kepala dihapus (`_toggleArchive` dibuang); tidak ada lagi
+  aksi arsip di UI mana pun. Kolom `archived` di database dan metode
+  datanya tetap ada secara PASIF — keadaan arsip tidak lagi bisa
+  dicapai dari UI (daftar utama memang selalu menampilkan pelanggan
+  aktif sejak Revisi I).
+- **Seluruh isi Detail Pelanggan kini SATU KOLOM dalam SATU KARTU**:
+  avatar neon + nama di bagian atas kartu (tanpa ikon apa pun di sisi
+  kanan), lalu baris-baris data di bawahnya di dalam kartu yang sama:
+  ID pelanggan (ikon salin TETAP ada), KDDK, Tarif, Daya, Alamat.
+- **Tulisan "Pelanggan aktif" (status hijau) DIHAPUS** dan baris
+  **"Terakhir diperbarui" DIHAPUS**.
+- Tombol "Cetak Struk Tagihan" + catatan "Rincian dibuat dari data
+  tagihan terbaru." tetap di bawah kartu seperti sekarang.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi P);
+`flutter test` **25/25 lulus** (tidak ada tes yang terdampak).
 
 ## Revisi lanjutan N & O — Kepala Layar Dirapikan + Avatar Satu Huruf (oleh DN, 2026-12-02 malam, lanjutan)
 
