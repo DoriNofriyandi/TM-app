@@ -174,6 +174,81 @@ class _PrinterScreenState extends State<PrinterScreen> {
   }
 }
 
+/// Baris satu perangkat Bluetooth terpasang di form printer
+/// (Revisi AD): kotak kecil rapi sejajar gaya kolom isian (radius
+/// 10, tepian #26355A seperti border kolom isian tema). Perangkat
+/// yang sedang terpilih (MAC sama dengan isi kolom ID perangkat)
+/// tampil menonjol — latar cardSoft, tepian cyan, ikon centang —
+/// supaya user bisa membedakan mana yang sudah diklik, termasuk
+/// bila ada dua perangkat bernama sama (mis. dua entri RPP02N
+/// dengan MAC berbeda).
+class BondedDeviceTile extends StatelessWidget {
+  final BluetoothInfo device;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const BondedDeviceTile({
+    super.key,
+    required this.device,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? TmColors.cardSoft : TmColors.card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected ? TmColors.accent : const Color(0xFF26355A),
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      device.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      device.macAdress,
+                      style: const TextStyle(
+                        color: TmColors.textDim,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (selected)
+                const Icon(
+                  Icons.check_circle,
+                  color: TmColors.accent,
+                  size: 20,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Dialog Tambah/Ubah printer (spesifikasi §10).
 class _PrinterFormDialog extends StatefulWidget {
   final PrinterConfig? existing;
@@ -266,21 +341,50 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
               ),
             ),
             const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: _loadingDevices ? null : _loadDevices,
-              icon: const Icon(Icons.bluetooth, color: TmColors.accent),
-              label: const Text('Pilih perangkat Bluetooth',
-                  style: TextStyle(color: TmColors.accent)),
+            // Revisi AD: "Pilih perangkat Bluetooth" kini berkotak
+            // seperti kolom isian lain (dulu tombol teks polos), dan
+            // hasil pilihnya berupa kotak kecil rapi (BondedDeviceTile)
+            // dengan penanda terpilih yang jelas.
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _loadingDevices ? null : _loadDevices,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF26355A)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.bluetooth,
+                        color: TmColors.accent, size: 20),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Pilih perangkat Bluetooth',
+                        style:
+                            TextStyle(color: TmColors.accent, fontSize: 14),
+                      ),
+                    ),
+                    if (_loadingDevices)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      const Icon(Icons.expand_more,
+                          color: TmColors.textDim, size: 20),
+                  ],
+                ),
+              ),
             ),
-            if (_loadingDevices)
-              const Center(child: CircularProgressIndicator()),
+            const SizedBox(height: 8),
             for (final d in _devices)
-              ListTile(
-                dense: true,
-                title: Text(d.name,
-                    style: const TextStyle(color: Colors.white)),
-                subtitle: Text(d.macAdress,
-                    style: const TextStyle(color: TmColors.textDim)),
+              BondedDeviceTile(
+                device: d,
+                selected: _deviceId.text == d.macAdress,
                 onTap: () => setState(() {
                   _deviceId.text = d.macAdress;
                   if (_name.text.trim().isEmpty) _name.text = d.name;
