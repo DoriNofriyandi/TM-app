@@ -203,14 +203,27 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
     _isDefault = e?.isDefault ?? false;
   }
 
+  /// Revisi AC: kegagalan membaca perangkat TIDAK lagi ditelan
+  /// diam-diam (dulu catch kosong membuat tombol ini tampak "tidak
+  /// mau mencari"). Daftar kosong dan error kini sama-sama memberi
+  /// pesan yang bisa ditindaklanjuti user.
   Future<void> _loadDevices() async {
     setState(() => _loadingDevices = true);
+    String? note;
     try {
       _devices = await PrinterService.bondedDevices();
-    } catch (_) {
+      if (_devices.isEmpty) {
+        note = 'Tidak ada perangkat Bluetooth yang terpasang. '
+            'Pasangkan printer di Pengaturan Bluetooth HP dulu, '
+            'lalu coba lagi.';
+      }
+    } catch (e) {
       _devices = [];
+      note = 'Gagal membaca perangkat Bluetooth: $e';
     }
-    if (mounted) setState(() => _loadingDevices = false);
+    if (!mounted) return;
+    setState(() => _loadingDevices = false);
+    if (note != null) showTmSnackBar(context, note);
   }
 
   Future<void> _save() async {

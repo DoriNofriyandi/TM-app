@@ -1,6 +1,36 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN; revisi AC (perbaikan printer Bluetooth: aplikasi kini meminta izin Bluetooth runtime sendiri — akar masalah "tidak mau cari" adalah izin BLUETOOTH_CONNECT yang belum diberikan dan error yang ditelan diam-diam) oleh DN
+
+## Revisi AC — Perbaikan Printer Bluetooth (oleh DN, 2026-12-03 dini hari)
+
+Laporan user dari uji fisik: di dialog Tambah printer, tombol
+"Pilih perangkat Bluetooth" tampak tidak menemukan apa pun
+("tidak mau cari"). Setelah user memberi izin secara manual lewat
+Pengaturan aplikasi, daftar perangkat langsung terbuka dan RPP02N
+(86:67:7A:D2:CC:84) muncul — diagnosis terkonfirmasi di perangkat.
+
+- **Akar masalah**: di Android 12+, BLUETOOTH_CONNECT/BLUETOOTH_SCAN
+  adalah izin berbahaya yang wajib diminta saat runtime. Deklarasi
+  manifest sudah lengkap dari plugin print_bluetooth_thermal 1.2.5,
+  tetapi rebuild TIDAK PERNAH meminta izin runtime-nya (aplikasi
+  lama memintanya), sehingga `pairedBluetooths` melempar
+  SecurityException — dan `_loadDevices` menelannya diam-diam
+  (`catch (_) { _devices = []; }`), tampak seperti pencarian kosong.
+- **Perbaikan layanan** (`receipt.dart`): `PrinterService` kini
+  punya `ensurePermissions()` (permission_handler: bluetoothConnect
+  + bluetoothScan, best-effort — hasil tidak menghalangi percobaan
+  berikutnya) yang dipanggil di awal `bondedDevices()` dan
+  `connect()`, sehingga semua jalur (form printer, cetak uji, cetak
+  struk) meminta izin pada saat yang tepat.
+- **Perbaikan UI** (`printer_screen.dart`): `_loadDevices` tidak
+  lagi menelan error — daftar kosong memberi pesan "Tidak ada
+  perangkat Bluetooth yang terpasang. Pasangkan printer di
+  Pengaturan Bluetooth HP dulu, lalu coba lagi." dan kegagalan
+  membaca perangkat menampilkan pesan errornya.
+- **Verifikasi**: analyze 0 error/0 warning, test **63/63** lulus
+  (1 tes baru `printer_permission_test.dart`:
+  ensurePermissions tidak pernah melempar).
 
 ## Revisi AB — Cari Dokumen Bisa Dihapus (oleh DN, 2026-12-03 dini hari)
 

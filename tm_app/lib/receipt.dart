@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
 import 'models.dart';
@@ -174,11 +175,38 @@ class PaperWidthToggle extends StatelessWidget {
 class PrinterService {
   static Future<bool> isEnabled() => PrintBluetoothThermal.bluetoothEnabled;
 
-  static Future<List<BluetoothInfo>> bondedDevices() =>
-      PrintBluetoothThermal.pairedBluetooths;
+  /// Revisi AC: minta izin Bluetooth runtime. Di Android 12+,
+  /// BLUETOOTH_CONNECT dan BLUETOOTH_SCAN adalah izin berbahaya yang
+  /// WAJIB diminta saat aplikasi berjalan — deklarasi di manifest
+  /// (sudah disediakan plugin print_bluetooth_thermal) saja tidak
+  /// cukup: tanpa izin runtime, daftar perangkat terpasang melempar
+  /// SecurityException dan menyambung ke printer gagal. Aplikasi
+  /// lama meminta izin ini; rebuild sempat tidak, sehingga tombol
+  /// "Pilih perangkat Bluetooth" tampak tidak menemukan apa pun.
+  /// Best-effort: hasil permintaan tidak menghalangi percobaan
+  /// berikutnya — kegagalan nyata dilaporkan pemanggil sebagai pesan
+  /// error, bukan diam-diam kosong.
+  static Future<void> ensurePermissions() async {
+    try {
+      await [
+        Permission.bluetoothConnect,
+        Permission.bluetoothScan,
+      ].request();
+    } catch (_) {
+      // Abaikan: platform lama tidak mengenal izin ini; pemanggilan
+      // Bluetooth di bawah yang menentukan berhasil/tidaknya.
+    }
+  }
 
-  static Future<bool> connect(String mac) =>
-      PrintBluetoothThermal.connect(macPrinterAddress: mac);
+  static Future<List<BluetoothInfo>> bondedDevices() async {
+    await ensurePermissions();
+    return PrintBluetoothThermal.pairedBluetooths;
+  }
+
+  static Future<bool> connect(String mac) async {
+    await ensurePermissions();
+    return PrintBluetoothThermal.connect(macPrinterAddress: mac);
+  }
 
   static Future<bool> printText(String text) async {
     final bytes = utf8.encode('$text\n\n\n');
