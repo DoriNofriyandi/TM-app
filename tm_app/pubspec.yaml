@@ -63,6 +63,7 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
   sqflite_common_ffi: ^2.4.7
+  flutter_launcher_icons: ^0.14.4
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -122,3 +123,18 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Ikon launcher TM (konsep 6B final, tanpa titik amber): lencana dua cincin
+# neon cyan + monogram TM italic di atas navy tema. Di-generate dengan
+# flutter_launcher_icons dari aset induk assets/icon/tm-icon.png.
+# Latar depan adaptive = induk diskalakan 78% di atas navy #050914 yang sama
+# (assets/icon/tm-icon-foreground.png) agar cincin+huruf aman di zona aman.
+flutter_launcher_icons:
+  android: true
+  image_path: "assets/icon/tm-icon.png"
+  min_sdk_android: 24
+  adaptive_icon_background: "#050914"
+  adaptive_icon_foreground: "assets/icon/tm-icon-foreground.png"
+  # 0%: latar depan SUDAH diskalakan 78% secara manual; inset bawaan
+  # generator (16%) akan mengecilkannya dua kali.
+  adaptive_icon_foreground_inset: 0

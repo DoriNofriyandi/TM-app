@@ -1,6 +1,41 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release gagal + cadangan debug oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release gagal + cadangan debug oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN
+
+## Ikon Launcher TM — Konsep 6B Final (oleh DN, 2026-12-03 dini hari)
+
+Permintaan user: ikon APK memakai logo pilihan konsep **6B** —
+lencana dua cincin neon cyan + monogram TM italic gradasi
+cyan-putih di atas navy-hitam. Versi final yang dipakai adalah
+yang **TANPA titik amber/kuning** di atas huruf TM (user menilai
+titik itu kurang bagus); berkas induk
+`tm_app/assets/icon/tm-icon.png` (1024×1024) sudah diganti ke
+versi itu SEBELUM generate, dan seluruh hasil generate di bawah
+berasal dari berkas baru tersebut (terverifikasi: 0 piksel amber
+pada ikon hasil generate).
+
+- **Cara**: paket `flutter_launcher_icons` ^0.14.4 sebagai
+  dev-dependency; konfigurasi `flutter_launcher_icons:` di
+  `pubspec.yaml` (android saja, min_sdk_android 24), lalu
+  `dart run flutter_launcher_icons`.
+- **Adaptive icon**: latar `@color/ic_launcher_background` =
+  **#050914** (navy tema, di `res/values/colors.xml`); latar
+  depan dari `assets/icon/tm-icon-foreground.png` — induk
+  diskalakan **78%** di atas kanvas navy #050914 yang sama
+  (sudut presentasi induk dibaurkan dengan mask squircle
+  berbulu) sehingga cincin + huruf utuh di dalam zona aman;
+  terverifikasi simulasi mask lingkaran & squircle: tidak ada
+  yang terpotong. Karena latar depan sudah diskalakan manual,
+  `adaptive_icon_foreground_inset: 0` — inset bawaan generator
+  (16%) akan mengecilkan dua kali (perbandingan simulasi
+  terlampir saat pengerjaan: versi 16% tampak terlalu kecil).
+- **Legacy**: `ic_launcher.png` di semua densitas mipmap
+  (mdpi 48 s.d. xxxhdpi 192) dari induk yang sama.
+- AndroidManifest tidak berubah: label tetap "TM", ikon tetap
+  `@mipmap/ic_launcher` (kini menunjuk adaptive-icon XML di
+  `mipmap-anydpi-v26`). Tidak ada perubahan fungsi/UI lain.
+- **Verifikasi**: analyze 0 error/0 warning (29 info bawaan
+  fork), test 58/58 lulus.
 
 ## Revisi lanjutan Z — Riwayat Import Bisa Dihapus (oleh DN, 2026-12-03 dini hari)
 
