@@ -66,7 +66,12 @@ ThemeData buildTmTheme() {
     brightness: Brightness.dark,
     colorScheme: scheme,
     scaffoldBackgroundColor: TmColors.background,
-    fontFamily: 'Roboto',
+    // Revisi S (keputusan user 2026-12-02 malam): font tampilan gaya
+    // iPhone. SF Pro asli milik Apple tidak boleh dibundel ke Android,
+    // jadi dipakai Inter (OFL) yang terbundel di assets/fonts — visual
+    // paling mirip SF Pro. Monospace tetap hanya untuk struk, nomor
+    // dokumen, dan ID/kode aktivasi (ditetapkan per-teks di layarnya).
+    fontFamily: 'Inter',
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
       labelStyle: const TextStyle(color: TmColors.textDim),

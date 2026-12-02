@@ -414,6 +414,10 @@ void main() {
         isTrue);
   });
 
+  test('font tema adalah Inter terbundel gaya iPhone (revisi S)', () {
+    expect(buildTmTheme().textTheme.bodyMedium?.fontFamily, 'Inter');
+  });
+
   testWidgets('strip teks berjalan menampilkan TM DESIGN BY DN (revisi M)',
       (tester) async {
     await tester.pumpWidget(

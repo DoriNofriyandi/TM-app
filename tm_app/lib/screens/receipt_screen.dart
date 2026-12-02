@@ -382,7 +382,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                       style: const TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w700,
-                                          fontSize: 16),
+                                          fontSize: 16,
+                                          fontFeatures: [
+                                            FontFeature.tabularFigures()
+                                          ]),
                                     ),
                                   ],
                                 ),
@@ -441,7 +444,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             child: Text(label,
                 style: const TextStyle(color: TmColors.textDim)),
           ),
-          Text(value, style: const TextStyle(color: Colors.white)),
+          Text(value,
+              style: const TextStyle(
+                  color: Colors.white,
+                  // Revisi S: angka tabular agar digit nominal sejajar.
+                  fontFeatures: [FontFeature.tabularFigures()])),
         ],
       ),
     );

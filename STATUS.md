@@ -1,6 +1,38 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN
+
+## Revisi lanjutan S — Font Tampilan Gaya iPhone: Inter (oleh DN, 2026-12-02 malam, revisi terakhir user)
+
+User meminta font tampilan seperti yang dipakai iPhone. **SF Pro
+asli adalah font milik Apple dan TIDAK boleh dibundel ke aplikasi
+Android**, jadi dipakai **Inter** (lisensi OFL, bebas dibundel) —
+font terbuka yang secara visual paling mirip SF Pro.
+
+- **Berkas font**: TTF statis Inter 4.1 bobot 400/500/600/700/800
+  dari rilis resmi rsms/inter di GitHub (v4.1, folder `extras/ttf`
+  pada zip rilis), disimpan di `tm_app/assets/fonts/`
+  (Inter-Regular/Medium/SemiBold/Bold/ExtraBold.ttf + salinan
+  lisensi OFL). Terdaftar sebagai family "Inter" di pubspec.yaml —
+  font TERBUNDEL dalam APK, bukan unduhan runtime (paket
+  google_fonts sengaja tidak dipakai agar tetap bekerja luring di
+  lapangan).
+- **Penerapan**: `fontFamily: 'Inter'` pada ThemeData
+  (`buildTmTheme`) menggantikan 'Roboto' — berlaku ke SEMUA layar
+  termasuk kepala layar Pelanggan dan strip teks berjalan (keduanya
+  mewarisi font tema; tidak ada penetapan font per-teks di sana).
+- **Monospace TETAP dipertahankan** hanya di tempat lama: teks
+  struk/pratinjau struk + isi editor template, nomor dokumen
+  (Rincian Tagihan, Cari Dokumen, Riwayat Cetak), dan Device ID +
+  kode aktivasi di layar Aktivasi.
+- **Nilai tambah**: nominal uang di kartu ringkasan Rincian Tagihan
+  (baris _billRow + nilai "Total bayar") kini memakai
+  `FontFeature.tabularFigures()` agar digit sejajar.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi R);
+`flutter test` **27/27 lulus** (26 lama + 1 baru: font tema adalah
+Inter).
 
 ## Revisi lanjutan R — Rincian Tagihan: Nominal Tidak Otomatis dari Tagihan (oleh DN, 2026-12-02 malam, lanjutan)
 
