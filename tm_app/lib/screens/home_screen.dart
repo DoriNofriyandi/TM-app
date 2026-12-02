@@ -1,15 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../activation.dart';
+import '../admin_auth.dart';
 import '../db.dart';
 import '../models.dart';
-import '../receipt.dart';
+import '../theme.dart';
 import 'customers_screen.dart';
+import 'documents_screen.dart';
 import 'import_screen.dart';
 import 'settings_screen.dart';
 
+/// Layar utama = "Pelanggan" persis aplikasi lama (spesifikasi §3–§5),
+/// sekaligus menjalankan heartbeat 2 menit (kontrak backend, tak berubah).
 class HomeScreen extends StatefulWidget {
   final VoidCallback onLocked;
   const HomeScreen({super.key, required this.onLocked});
@@ -21,23 +26,23 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _activation = ActivationService();
   Timer? _heartbeatTimer;
-  int _customers = 0;
-  Map<String, int> _stats = const {
-    'unpaid_count': 0,
-    'unpaid_total': 0,
-    'paid_count': 0,
-  };
+  List<Customer> _items = [];
+  String _query = '';
+  String? _rbm; // null = Semua RBM
+  bool _showArchived = false;
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
     _load();
-    // Heartbeat tiap 2 menit selama aplikasi dipakai (kontrak backend lama).
     _activation.heartbeat();
     _heartbeatTimer = Timer.periodic(
       const Duration(minutes: 2),
       (_) => _activation.heartbeat(),
     );
+    // Dialog izin lokasi sistem muncul saat pertama masuk (aplikasi lama).
+    Permission.locationWhenInUse.request();
   }
 
   @override
@@ -47,99 +52,296 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    final c = await AppDb.customerCount();
-    final s = await AppDb.periodStats(currentPeriod());
+    var items = await AppDb.customers(query: _query, archived: _showArchived);
+    if (_rbm != null) {
+      items = items.where((c) => rbmFromKddk(c.kddk) == _rbm).toList();
+    }
     if (!mounted) return;
     setState(() {
-      _customers = c;
-      _stats = s;
+      _items = items;
+      _loading = false;
     });
   }
 
   Future<void> _open(Widget screen) async {
-    await Navigator.push(
-        context, MaterialPageRoute(builder: (_) => screen));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
     _load();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('TM'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.lock_outline),
-            tooltip: 'Kunci / aktivasi ulang',
-            onPressed: () async {
-              await _activation.clear();
-              widget.onLocked();
-            },
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Periode ${currentPeriod()}',
-                        style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 8),
-                    Text('Total pelanggan: $_customers'),
-                    Text(
-                        'Belum lunas: ${_stats['unpaid_count']} pelanggan (${formatRupiah(_stats['unpaid_total'] ?? 0)})'),
-                    Text('Sudah lunas: ${_stats['paid_count']} pelanggan'),
-                  ],
+  void _logout() {
+    AdminAuth.lockSession();
+    widget.onLocked();
+  }
+
+  Future<void> _pickRbm() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Pilih RBM',
+                  style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
+              const SizedBox(height: 8),
+              for (final opt in <String?>[
+                null,
+                'A',
+                'B',
+                'C',
+                'D',
+                'E',
+              ])
+                RadioListTile<String?>(
+                  value: opt,
+                  groupValue: _rbm,
+                  activeColor: TmColors.accent,
+                  title: Text(opt == null ? 'Semua RBM' : 'RBM $opt',
+                      style: const TextStyle(color: Colors.white)),
+                  onChanged: (v) => Navigator.pop(ctx, v ?? ''),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      setState(() => _rbm = chosen.isEmpty ? null : chosen);
+      _load();
+    }
+  }
+
+  void _showMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MenuRowCard(
+                icon: Icons.person_add,
+                title: 'Tambah Pelanggan',
+                subtitle: 'Input pelanggan baru secara manual.',
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  final saved = await showDialog<bool>(
+                    context: context,
+                    builder: (_) => const CustomerFormDialog(),
+                  );
+                  if (saved == true) _load();
+                },
               ),
-            ),
-            const SizedBox(height: 16),
-            _menuButton(
-              icon: Icons.people,
-              label: 'Pelanggan',
-              subtitle: 'Daftar, cari, tambah, dan kelola tagihan',
-              onTap: () => _open(const CustomersScreen()),
-            ),
-            _menuButton(
-              icon: Icons.upload_file,
-              label: 'Impor Excel',
-              subtitle: 'Impor banyak berkas sekaligus dari Excel',
-              onTap: () => _open(const ImportScreen()),
-            ),
-            _menuButton(
-              icon: Icons.receipt_long,
-              label: 'Template Struk',
-              subtitle: 'Atur isi struk dan placeholder-nya',
-              onTap: () => _open(const SettingsScreen()),
-            ),
-          ],
+              MenuRowCard(
+                icon: Icons.search,
+                title: 'Cari Dokumen',
+                subtitle: 'Cari dokumen rincian tagihan yang sudah dibuat.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(const DocumentSearchScreen());
+                },
+              ),
+              MenuRowCard(
+                icon: Icons.history,
+                title: 'Riwayat Import',
+                subtitle: 'Lihat hasil import Excel sebelumnya.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(const ImportHistoryScreen());
+                },
+              ),
+              MenuRowCard(
+                icon: Icons.archive,
+                title: 'Tampilkan Pelanggan Arsip',
+                subtitle: _showArchived
+                    ? 'Sedang menampilkan pelanggan arsip.'
+                    : 'Sedang menampilkan pelanggan aktif.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  setState(() => _showArchived = !_showArchived);
+                  _load();
+                },
+              ),
+              MenuRowCard(
+                icon: Icons.settings,
+                title: 'Pengaturan',
+                subtitle: 'Printer, template struk, password, dan data.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(SettingsScreen(onLogout: _logout));
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _menuButton({
-    required IconData icon,
-    required String label,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(4, 16, 4, 12),
+                child: Text(
+                  'Pelanggan',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              TextField(
+                decoration: InputDecoration(
+                  prefixIcon:
+                      const Icon(Icons.search, color: TmColors.textDim),
+                  hintText: 'Cari nama, ID, alamat, atau KDDK',
+                  hintStyle: const TextStyle(color: TmColors.textDim),
+                  filled: true,
+                  fillColor: TmColors.card,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(28),
+                    borderSide: const BorderSide(color: TmColors.accent),
+                  ),
+                ),
+                style: const TextStyle(color: Colors.white),
+                onChanged: (v) {
+                  _query = v;
+                  _load();
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: PillButton(
+                      label: 'Import Excel',
+                      icon: Icons.upload_file,
+                      onPressed: () => _open(const ImportScreen()),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinePillButton(
+                      label: _rbm == null ? 'Pilih RBM' : 'RBM $_rbm',
+                      icon: Icons.filter_alt_outlined,
+                      onPressed: _pickRbm,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _items.isEmpty
+                        ? EmptyState(
+                            icon: Icons.person_outline,
+                            title: _showArchived
+                                ? 'Belum ada pelanggan arsip'
+                                : 'Belum ada pelanggan',
+                            message:
+                                'Import file Excel atau tambahkan pelanggan '
+                                'secara manual melalui menu.',
+                          )
+                        : ListView.builder(
+                            itemCount: _items.length,
+                            itemBuilder: (ctx, i) =>
+                                _customerRow(_items[i]),
+                          ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                child: Text(
+                  '${_items.length} pelanggan',
+                  style: const TextStyle(
+                      color: TmColors.textDim, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showMenu,
+        backgroundColor: TmColors.teal,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.grid_view),
+        label: const Text('Menu'),
+      ),
+    );
+  }
+
+  Widget _customerRow(Customer c) {
     return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: Icon(icon, size: 32),
-        title: Text(label,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
+        leading: Container(
+          width: 46,
+          height: 46,
+          decoration: const BoxDecoration(
+            color: TmColors.teal,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.person, color: Colors.white),
+        ),
+        title: Text(c.name,
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.w600)),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (c.address.isNotEmpty)
+              Row(
+                children: [
+                  const Icon(Icons.location_on,
+                      size: 13, color: TmColors.textDim),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(c.address,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: TmColors.textDim)),
+                  ),
+                ],
+              ),
+            Text(
+              'ID: ${c.idpel}${c.tariff.isEmpty ? '' : ' • Tarif: ${c.tariff}'}${c.powerVa == 0 ? '' : ' • Daya: ${c.powerVa} VA'}',
+              style: const TextStyle(color: TmColors.textDim, fontSize: 12),
+            ),
+          ],
+        ),
+        trailing: const Icon(Icons.chevron_right, color: TmColors.textDim),
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CustomerDetailScreen(customer: c),
+            ),
+          );
+          _load();
+        },
       ),
     );
   }

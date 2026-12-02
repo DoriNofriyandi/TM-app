@@ -1,104 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
+import '../theme.dart';
 import 'receipt_screen.dart';
 
-class CustomersScreen extends StatefulWidget {
-  const CustomersScreen({super.key});
-
-  @override
-  State<CustomersScreen> createState() => _CustomersScreenState();
-}
-
-class _CustomersScreenState extends State<CustomersScreen> {
-  List<Customer> _items = [];
-  String _query = '';
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final items = await AppDb.customers(query: _query);
-    if (!mounted) return;
-    setState(() {
-      _items = items;
-      _loading = false;
-    });
-  }
-
-  Future<void> _addOrEdit([Customer? existing]) async {
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (_) => CustomerFormDialog(existing: existing),
-    );
-    if (saved == true) _load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Pelanggan')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Cari nama atau IDPEL...',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (v) {
-                _query = v;
-                _load();
-              },
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _items.isEmpty
-                    ? const Center(child: Text('Belum ada pelanggan.'))
-                    : ListView.builder(
-                        itemCount: _items.length,
-                        itemBuilder: (ctx, i) {
-                          final c = _items[i];
-                          return ListTile(
-                            title: Text(c.name),
-                            subtitle: Text(
-                                '${c.idpel}${c.tariff.isEmpty ? '' : ' • ${c.tariff}'}${c.powerVa == 0 ? '' : ' • ${c.powerVa} VA'}'),
-                            trailing:
-                                const Icon(Icons.chevron_right, size: 18),
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      CustomerDetailScreen(customer: c),
-                                ),
-                              );
-                              _load();
-                            },
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _addOrEdit(),
-        child: const Icon(Icons.add),
-      ),
-    );
-  }
-}
-
+/// Form tambah/ubah pelanggan (dialog gelap ala aplikasi lama).
 class CustomerFormDialog extends StatefulWidget {
   final Customer? existing;
   const CustomerFormDialog({super.key, this.existing});
@@ -110,10 +19,13 @@ class CustomerFormDialog extends StatefulWidget {
 class _CustomerFormDialogState extends State<CustomerFormDialog> {
   late final TextEditingController _idpel;
   late final TextEditingController _name;
-  late final TextEditingController _address;
+  late final TextEditingController _kddk;
   late final TextEditingController _tariff;
   late final TextEditingController _power;
+  late final TextEditingController _meter;
+  late final TextEditingController _address;
   late final TextEditingController _phone;
+  late final TextEditingController _note;
 
   @override
   void initState() {
@@ -121,11 +33,14 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
     final e = widget.existing;
     _idpel = TextEditingController(text: e?.idpel ?? '');
     _name = TextEditingController(text: e?.name ?? '');
-    _address = TextEditingController(text: e?.address ?? '');
+    _kddk = TextEditingController(text: e?.kddk ?? '');
     _tariff = TextEditingController(text: e?.tariff ?? '');
-    _power =
-        TextEditingController(text: e == null || e.powerVa == 0 ? '' : '${e.powerVa}');
+    _power = TextEditingController(
+        text: e == null || e.powerVa == 0 ? '' : '${e.powerVa}');
+    _meter = TextEditingController(text: e?.meterNo ?? '');
+    _address = TextEditingController(text: e?.address ?? '');
     _phone = TextEditingController(text: e?.phone ?? '');
+    _note = TextEditingController(text: e?.note ?? '');
   }
 
   Future<void> _save() async {
@@ -134,10 +49,13 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
       id: widget.existing?.id,
       idpel: _idpel.text.trim(),
       name: _name.text.trim(),
-      address: _address.text.trim(),
+      kddk: _kddk.text.trim(),
       tariff: _tariff.text.trim(),
-      powerVa: int.tryParse(_power.text.trim()) ?? 0,
+      powerVa: int.tryParse(_power.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+      meterNo: _meter.text.trim(),
+      address: _address.text.trim(),
       phone: _phone.text.trim(),
+      note: _note.text.trim(),
       archived: widget.existing?.archived ?? false,
     ));
     if (mounted) Navigator.pop(context, true);
@@ -146,28 +64,64 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.existing == null ? 'Tambah Pelanggan' : 'Ubah Pelanggan'),
+      title: Text(
+          widget.existing == null ? 'Tambah Pelanggan' : 'Ubah Pelanggan'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: _idpel, decoration: const InputDecoration(labelText: 'IDPEL *')),
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nama *')),
-            TextField(controller: _address, decoration: const InputDecoration(labelText: 'Alamat')),
-            TextField(controller: _tariff, decoration: const InputDecoration(labelText: 'Tarif (mis. R1)')),
-            TextField(controller: _power, decoration: const InputDecoration(labelText: 'Daya (VA)'), keyboardType: TextInputType.number),
-            TextField(controller: _phone, decoration: const InputDecoration(labelText: 'No. HP'), keyboardType: TextInputType.phone),
+            TextField(
+                controller: _idpel,
+                decoration: const InputDecoration(labelText: 'ID pelanggan *')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _name,
+                decoration: const InputDecoration(labelText: 'Nama pelanggan *')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _kddk,
+                decoration: const InputDecoration(labelText: 'KDDK')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _tariff,
+                decoration: const InputDecoration(labelText: 'Tarif')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _power,
+                decoration: const InputDecoration(labelText: 'Daya (VA)'),
+                keyboardType: TextInputType.number),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _meter,
+                decoration: const InputDecoration(labelText: 'Nomor meter')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _address,
+                decoration: const InputDecoration(labelText: 'Alamat')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _phone,
+                decoration: const InputDecoration(labelText: 'Nomor telepon'),
+                keyboardType: TextInputType.phone),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _note,
+                decoration: const InputDecoration(labelText: 'Keterangan')),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal')),
         FilledButton(onPressed: _save, child: const Text('Simpan')),
       ],
     );
   }
 }
 
+/// Detail Pelanggan — sama persis aplikasi lama (spesifikasi §7),
+/// ditambah kelola tagihan di bawah Riwayat Dokumen (fungsi rebuild v1).
 class CustomerDetailScreen extends StatefulWidget {
   final Customer customer;
   const CustomerDetailScreen({super.key, required this.customer});
@@ -177,31 +131,43 @@ class CustomerDetailScreen extends StatefulWidget {
 }
 
 class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
+  late Customer _customer;
+  List<ReceiptDocument> _docs = [];
   List<Bill> _bills = [];
-  Bill? _thisMonth;
 
   @override
   void initState() {
     super.initState();
+    _customer = widget.customer;
     _load();
   }
 
   Future<void> _load() async {
-    final bills = await AppDb.billsForCustomer(widget.customer.id!);
+    final fresh = await AppDb.customerById(_customer.id!);
+    final docs = await AppDb.documentsForCustomer(_customer.id!);
+    final bills = await AppDb.billsForCustomer(_customer.id!);
     if (!mounted) return;
     setState(() {
+      if (fresh != null) _customer = fresh;
+      _docs = docs;
       _bills = bills;
-      _thisMonth = null;
-      for (final b in bills) {
-        if (b.period == currentPeriod()) _thisMonth = b;
-      }
     });
+  }
+
+  Future<void> _toggleArchive() async {
+    await AppDb.setArchived(_customer.id!, !_customer.archived);
+    _load();
+  }
+
+  Future<void> _copyId() async {
+    await Clipboard.setData(ClipboardData(text: _customer.idpel));
+    if (!mounted) return;
+    showTmSnackBar(context, 'ID pelanggan disalin.');
   }
 
   Future<void> _addBill() async {
     final periodCtrl = TextEditingController(text: currentPeriod());
     final amountCtrl = TextEditingController();
-    final feeCtrl = TextEditingController(text: '0');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -209,117 +175,257 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: periodCtrl, decoration: const InputDecoration(labelText: 'Periode (YYYY-MM)')),
-            TextField(controller: amountCtrl, decoration: const InputDecoration(labelText: 'Nominal tagihan (Rp)'), keyboardType: TextInputType.number),
-            TextField(controller: feeCtrl, decoration: const InputDecoration(labelText: 'Biaya admin (Rp)'), keyboardType: TextInputType.number),
+            TextField(
+                controller: periodCtrl,
+                decoration:
+                    const InputDecoration(labelText: 'Periode (YYYY-MM)')),
+            const SizedBox(height: 12),
+            TextField(
+                controller: amountCtrl,
+                decoration:
+                    const InputDecoration(labelText: 'Nominal tagihan (Rp)'),
+                keyboardType: TextInputType.number),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Simpan')),
         ],
       ),
     );
     if (ok != true) return;
-    final amount = int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final amount =
+        int.tryParse(amountCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
     if (amount <= 0) return;
     await AppDb.upsertBill(Bill(
-      customerId: widget.customer.id!,
+      customerId: _customer.id!,
       period: periodCtrl.text.trim(),
       amount: amount,
-      adminFee: int.tryParse(feeCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0,
+      adminFee: 0,
     ));
     _load();
   }
 
-  void _openReceipt() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            ReceiptScreen(customer: widget.customer, bill: _thisMonth),
+  @override
+  Widget build(BuildContext context) {
+    final c = _customer;
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          children: [
+            const ScreenTitle('Detail Pelanggan'),
+            // Kartu kepala.
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: TmColors.card,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: const BoxDecoration(
+                      color: TmColors.teal,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.person,
+                        color: Colors.white, size: 30),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.name,
+                            style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white)),
+                        const SizedBox(height: 2),
+                        Text(
+                          c.archived ? 'Pelanggan arsip' : 'Pelanggan aktif',
+                          style: TextStyle(
+                              color: c.archived
+                                  ? TmColors.textDim
+                                  : TmColors.green),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(
+                        c.archived ? Icons.unarchive : Icons.archive_outlined,
+                        color: TmColors.accent),
+                    tooltip: c.archived ? 'Keluarkan dari arsip' : 'Arsipkan',
+                    onPressed: _toggleArchive,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _dataRow('ID pelanggan', c.idpel, trailing: IconButton(
+              icon: const Icon(Icons.copy, color: TmColors.accent, size: 20),
+              onPressed: _copyId,
+            )),
+            _dataRow('KDDK', c.kddk.isEmpty ? '-' : c.kddk),
+            _dataRow('Tarif', c.tariff.isEmpty ? '-' : c.tariff),
+            _dataRow('Daya', c.powerVa == 0 ? '-' : '${c.powerVa} VA'),
+            _dataRow('Alamat', c.address.isEmpty ? '-' : c.address),
+            _dataRow('Terakhir diperbarui', formatUpdatedAt(c.updatedAt)),
+            const SizedBox(height: 20),
+            // Revisi 1: selalu bisa ditekan, walau belum ada tagihan.
+            PillButton(
+              label: 'Cetak Struk Tagihan',
+              icon: Icons.print,
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ReceiptScreen(customer: _customer),
+                  ),
+                );
+                _load();
+              },
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Rincian dibuat dari data tagihan terbaru.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: TmColors.textDim, fontSize: 12),
+            ),
+            const SizedBox(height: 24),
+            const Text('Riwayat Dokumen',
+                style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white)),
+            const SizedBox(height: 8),
+            if (_docs.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  children: [
+                    Icon(Icons.description_outlined,
+                        size: 40, color: TmColors.textDim),
+                    SizedBox(height: 8),
+                    Text('Belum ada dokumen.',
+                        style: TextStyle(color: Colors.white)),
+                    SizedBox(height: 4),
+                    Text(
+                      'Riwayat rincian tagihan tampil di sini setelah '
+                      'dokumen disimpan.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: TmColors.textDim),
+                    ),
+                  ],
+                ),
+              ),
+            for (final doc in _docs)
+              Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                child: ListTile(
+                  leading: const Icon(Icons.description,
+                      color: TmColors.accent),
+                  title: Text(doc.number,
+                      style: const TextStyle(
+                          fontFamily: 'monospace', color: Colors.white)),
+                  subtitle: Text(
+                    '${periodLabel(doc.period)} • '
+                    '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
+                    style: const TextStyle(color: TmColors.textDim),
+                  ),
+                  trailing:
+                      const Icon(Icons.chevron_right, color: TmColors.textDim),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ReceiptScreen(
+                            customer: _customer, document: doc),
+                      ),
+                    );
+                    _load();
+                  },
+                ),
+              ),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Tagihan',
+                      style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white)),
+                ),
+                TextButton.icon(
+                  onPressed: _addBill,
+                  icon: const Icon(Icons.add, color: TmColors.accent),
+                  label: const Text('Tambah Tagihan',
+                      style: TextStyle(color: TmColors.accent)),
+                ),
+              ],
+            ),
+            if (_bills.isEmpty)
+              const Text('Belum ada tagihan.',
+                  style: TextStyle(color: TmColors.textDim)),
+            for (final b in _bills)
+              Card(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                child: ListTile(
+                  title: Text(periodLabel(b.period),
+                      style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    '${formatRupiah(b.amount)} • ${b.isPaid ? 'LUNAS' : 'BELUM LUNAS'}',
+                    style: const TextStyle(color: TmColors.textDim),
+                  ),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      await AppDb.setBillStatus(
+                          b.id!, b.isPaid ? 'unpaid' : 'paid');
+                      _load();
+                    },
+                    child: Text(b.isPaid ? 'Batalkan Lunas' : 'Tandai Lunas',
+                        style: const TextStyle(color: TmColors.accent)),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = widget.customer;
-    return Scaffold(
-      appBar: AppBar(title: Text(c.name)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+  Widget _dataRow(String label, String value, {Widget? trailing}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _row('IDPEL', c.idpel),
-          _row('Alamat', c.address.isEmpty ? '-' : c.address),
-          _row('Tarif', c.tariff.isEmpty ? '-' : c.tariff),
-          _row('Daya', c.powerVa == 0 ? '-' : '${c.powerVa} VA'),
-          _row('No. HP', c.phone.isEmpty ? '-' : c.phone),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _addBill,
-                  icon: const Icon(Icons.receipt_long),
-                  label: const Text('Tambah Tagihan'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Revisi 1: tombol Cetak Struk SELALU aktif, termasuk saat
-              // pelanggan belum punya tagihan bulan ini.
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _openReceipt,
-                  icon: const Icon(Icons.print),
-                  label: const Text('Cetak Struk'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const Text('Riwayat Tagihan',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const SizedBox(height: 8),
-          if (_bills.isEmpty) const Text('Belum ada tagihan.'),
-          for (final b in _bills)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('Periode ${b.period}'),
-              subtitle: Text(
-                  '${formatRupiah(b.total)} • ${b.isPaid ? 'LUNAS' : 'BELUM LUNAS'}'),
-              trailing: b.isPaid
-                  ? TextButton(
-                      onPressed: () async {
-                        await AppDb.setBillStatus(b.id!, 'unpaid');
-                        _load();
-                      },
-                      child: const Text('Batalkan Lunas'),
-                    )
-                  : FilledButton(
-                      onPressed: () async {
-                        await AppDb.setBillStatus(b.id!, 'paid');
-                        _load();
-                      },
-                      child: const Text('Tandai Lunas'),
-                    ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(
+                        color: TmColors.textDim, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(value, style: const TextStyle(color: Colors.white)),
+              ],
             ),
+          ),
+          if (trailing != null) trailing,
         ],
       ),
     );
   }
-
-  Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-                width: 80,
-                child: Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.bold))),
-            Expanded(child: Text(value)),
-          ],
-        ),
-      );
 }

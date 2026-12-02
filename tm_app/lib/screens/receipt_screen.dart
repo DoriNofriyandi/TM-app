@@ -4,52 +4,245 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
+import '../theme.dart';
 
+/// Rincian Tagihan — dokumen struk bernomor, sama persis aplikasi lama
+/// (spesifikasi §8). Membuka layar ini membuat dokumen baru dari tagihan
+/// terbaru (atau dari data pelanggan saja bila belum ada tagihan —
+/// revisi 1); dokumen tersimpan dan muncul di Riwayat Dokumen.
 class ReceiptScreen extends StatefulWidget {
   final Customer customer;
-  final Bill? bill;
-  const ReceiptScreen({super.key, required this.customer, required this.bill});
+  final ReceiptDocument? document;
+  const ReceiptScreen({super.key, required this.customer, this.document});
 
   @override
   State<ReceiptScreen> createState() => _ReceiptScreenState();
 }
 
 class _ReceiptScreenState extends State<ReceiptScreen> {
-  String _text = '';
+  ReceiptDocument? _doc;
+  String _template = kDefaultTemplate;
+  int _paper = 58;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _render();
+    _init();
   }
 
-  Future<void> _render() async {
-    final template =
-        await AppDb.getSetting('receipt_template') ?? kDefaultTemplate;
+  Future<void> _init() async {
+    final tpl = await AppDb.defaultTemplate();
+    _template = tpl?.content ??
+        await AppDb.getSetting('receipt_template') ??
+        kDefaultTemplate;
+    if (widget.document != null) {
+      if (mounted) setState(() => _doc = widget.document);
+      return;
+    }
+    final bill = await AppDb.latestBill(widget.customer.id!);
+    final fee = await AppDb.globalAdminFee();
+    final number = await AppDb.newDocumentNumber();
+    final doc = ReceiptDocument(
+      number: number,
+      customerId: widget.customer.id!,
+      customerName: widget.customer.name,
+      period: bill?.period ?? currentPeriod(),
+      amount: bill?.amount,
+      adminFee: fee,
+      renderedText: '',
+      createdAt: DateTime.now().toIso8601String(),
+    );
+    final rendered = _render(doc);
+    final id = await AppDb.insertDocument(
+        doc.copyWith(renderedText: rendered));
     if (!mounted) return;
-    setState(() {
-      _text = renderReceipt(
-        template: template,
-        customer: widget.customer,
-        bill: widget.bill,
-      );
-    });
+    setState(() => _doc = ReceiptDocument(
+          id: id,
+          number: doc.number,
+          customerId: doc.customerId,
+          customerName: doc.customerName,
+          period: doc.period,
+          amount: doc.amount,
+          adminFee: doc.adminFee,
+          renderedText: rendered,
+          createdAt: doc.createdAt,
+        ));
+  }
+
+  String _render(ReceiptDocument doc) {
+    return renderReceipt(
+      template: _template,
+      customer: widget.customer,
+      bill: null,
+      now: DateTime.tryParse(doc.createdAt) ?? DateTime.now(),
+      periodOverride: doc.period,
+      amountOverride: doc.amount,
+      clearAmount: doc.amount == null,
+      adminFee: doc.adminFee,
+    );
+  }
+
+  Future<void> _reload() async {
+    final doc = _doc;
+    if (doc == null) return;
+    final bill = await AppDb.latestBill(widget.customer.id!);
+    final fee = await AppDb.globalAdminFee();
+    final number = await AppDb.newDocumentNumber();
+    var next = doc.copyWith(
+      number: number,
+      period: bill?.period ?? currentPeriod(),
+      amount: bill?.amount,
+      clearAmount: bill == null,
+      adminFee: fee,
+    );
+    next = next.copyWith(renderedText: _render(next));
+    await AppDb.updateDocument(next);
+    if (mounted) setState(() => _doc = next);
+  }
+
+  Future<void> _editPeriod() async {
+    final doc = _doc;
+    if (doc == null) return;
+    final ctrl = TextEditingController(text: doc.period);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Bulan'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(
+            labelText: 'Bulan',
+            helperText: 'Format YYYY-MM, contoh 2026-11.',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final parsed = parsePeriodText(ctrl.text) ?? ctrl.text.trim();
+    var next = doc.copyWith(period: parsed);
+    next = next.copyWith(renderedText: _render(next));
+    await AppDb.updateDocument(next);
+    if (mounted) setState(() => _doc = next);
+  }
+
+  Future<void> _editAmount() async {
+    final doc = _doc;
+    if (doc == null) return;
+    final ctrl = TextEditingController(
+        text: doc.amount == null ? '' : formatRupiahPlain(doc.amount!));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rupiah tagihan'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Rupiah tagihan',
+            helperText: 'Kosongkan bila nominal tidak tersedia.',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final digits = ctrl.text.replaceAll(RegExp(r'[^0-9]'), '');
+    var next = digits.isEmpty
+        ? doc.copyWith(clearAmount: true)
+        : doc.copyWith(amount: int.tryParse(digits) ?? 0);
+    next = next.copyWith(renderedText: _render(next));
+    await AppDb.updateDocument(next);
+    if (mounted) setState(() => _doc = next);
+  }
+
+  void _showEditSheet() {
+    final doc = _doc;
+    if (doc == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  title: const Text('Bulan',
+                      style: TextStyle(color: Colors.white)),
+                  subtitle: Text(periodLabel(doc.period),
+                      style: const TextStyle(color: TmColors.textDim)),
+                  trailing:
+                      const Icon(Icons.edit, color: TmColors.accent),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _editPeriod();
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              Card(
+                margin: EdgeInsets.zero,
+                child: ListTile(
+                  title: const Text('Rupiah tagihan',
+                      style: TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                      doc.amount == null
+                          ? '-'
+                          : formatRupiah(doc.amount!),
+                      style: const TextStyle(color: TmColors.textDim)),
+                  trailing:
+                      const Icon(Icons.edit, color: TmColors.accent),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _editAmount();
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _print() async {
+    final doc = _doc;
+    if (doc == null) return;
     setState(() => _busy = true);
     String msg;
     try {
       if (!await PrinterService.isEnabled()) {
         msg = 'Bluetooth tidak aktif. Nyalakan dulu, lalu coba lagi.';
       } else {
-        final devices = await PrinterService.bondedDevices();
-        if (!mounted) return;
-        if (devices.isEmpty) {
-          msg = 'Tidak ada printer terpasang. Pasangkan printer di '
-              'pengaturan Bluetooth HP dulu.';
-        } else {
+        String? mac = (await AppDb.defaultPrinter())?.deviceId;
+        if (mac == null || mac.isEmpty) {
+          final devices = await PrinterService.bondedDevices();
+          if (!mounted) return;
+          if (devices.isEmpty) {
+            msg = 'Tidak ada printer terpasang. Pasangkan printer di '
+                'pengaturan Bluetooth HP dulu.';
+            setState(() => _busy = false);
+            showTmSnackBar(context, msg);
+            return;
+          }
           final chosen = await showDialog<BluetoothInfo>(
             context: context,
             builder: (ctx) => SimpleDialog(
@@ -63,18 +256,19 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
             ),
           );
           if (chosen == null) {
-            msg = 'Cetak dibatalkan.';
-          } else {
-            final okConnect = await PrinterService.connect(chosen.macAdress);
-            if (!okConnect) {
-              msg = 'Gagal tersambung ke printer ${chosen.name}.';
-            } else {
-              final okPrint = await PrinterService.printText(_text);
-              msg = okPrint
-                  ? 'Struk terkirim ke printer.'
-                  : 'Gagal mengirim ke printer.';
-            }
+            setState(() => _busy = false);
+            return;
           }
+          mac = chosen.macAdress;
+        }
+        final okConnect = await PrinterService.connect(mac);
+        if (!okConnect) {
+          msg = 'Gagal tersambung ke printer.';
+        } else {
+          final okPrint = await PrinterService.printText(doc.renderedText);
+          msg = okPrint
+              ? 'Struk terkirim ke printer.'
+              : 'Gagal mengirim ke printer.';
         }
       }
     } catch (e) {
@@ -82,52 +276,152 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     }
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    showTmSnackBar(context, msg);
   }
 
   @override
   Widget build(BuildContext context) {
+    final doc = _doc;
     return Scaffold(
-      appBar: AppBar(title: const Text('Struk')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (widget.bill == null)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text(
-                  'Pelanggan ini belum punya tagihan bulan ini — struk dibuat '
-                  'dari data pelanggan dengan nominal kosong.',
-                  style: TextStyle(color: Colors.orange),
-                ),
-              ),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: SingleChildScrollView(
-                  child: SelectableText(
-                    _text,
-                    style: const TextStyle(
-                        fontFamily: 'monospace', fontSize: 13, height: 1.5),
+      body: SafeArea(
+        child: doc == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      children: [
+                        const ScreenTitle('Rincian Tagihan'),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Nomor dokumen: ${doc.number}',
+                                style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _reload,
+                              child: const Text('Muat ulang',
+                                  style:
+                                      TextStyle(color: TmColors.accent)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: TmColors.card,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text('Rincian tagihan',
+                                  style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white)),
+                              const SizedBox(height: 12),
+                              _billRow('Bulan', periodLabel(doc.period)),
+                              _billRow(
+                                  'Rupiah tagihan',
+                                  doc.amount == null
+                                      ? '-'
+                                      : formatRupiah(doc.amount!)),
+                              if (doc.adminFee > 0)
+                                _billRow('Admin global',
+                                    formatRupiah(doc.adminFee)),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(
+                                  color: TmColors.teal,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Text('Total bayar',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600)),
+                                    ),
+                                    Text(
+                                      doc.total == null
+                                          ? '-'
+                                          : formatRupiah(doc.total!),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 16),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        PaperWidthToggle(
+                          value: _paper,
+                          onChanged: (v) => setState(() => _paper = v),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: ReceiptPaper(
+                              text: doc.renderedText, widthMm: _paper),
+                        ),
+                        const SizedBox(height: 80),
+                      ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    child: PillButton(
+                      label: 'Cetak Struk',
+                      icon: Icons.print,
+                      busy: _busy,
+                      onPressed: _print,
+                    ),
+                  ),
+                ],
+              ),
+      ),
+      floatingActionButton: doc == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 84),
+              child: FloatingActionButton(
+                onPressed: _showEditSheet,
+                backgroundColor: TmColors.green,
+                foregroundColor: Colors.white,
+                child: const Text('TM',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _busy ? null : _print,
-              icon: const Icon(Icons.print),
-              label: const Text('Cetak Struk'),
-            ),
-          ],
-        ),
+    );
+  }
+
+  Widget _billRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: const TextStyle(color: TmColors.textDim)),
+          ),
+          Text(value, style: const TextStyle(color: Colors.white)),
+        ],
       ),
     );
   }
