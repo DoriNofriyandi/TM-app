@@ -1,6 +1,49 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN
+
+## Revisi lanjutan X — Hapus Data Per Berkas Excel (oleh DN, 2026-12-03 dini hari)
+
+Permintaan user: di sheet "Pilih File" tambahkan tombol hapus per
+berkas, supaya bila salah import satu berkas Excel datanya bisa
+dihapus sendiri — tidak perlu menghapus SEMUA data import dari
+Pengaturan seperti sebelumnya.
+
+- **Ikon tempat sampah per kelompok** di sheet Pilih File, di
+  samping ikon pensil ganti nama (Revisi P); berlaku untuk semua
+  kelompok termasuk "Import awal" dan "Input manual", kecuali
+  "Semua file".
+- **Dialog konfirmasi** (`confirmDeleteSourceDialog` di
+  home_screen.dart, pola sama dengan konfirmasi hapus pelanggan):
+  menyebut nama berkas dan JUMLAH pelanggan di dalamnya (terformat
+  ribuan, mis. "1.380 pelanggan beserta tagihannya akan dihapus.
+  Dokumen struk dan riwayat cetak yang sudah tersimpan tidak ikut
+  terhapus."), tombol "Hapus" merah.
+- **Penghapusan satu transaksi** — metode baru
+  `AppDb.deleteSourceGroup(raw)`: semua pelanggan dengan
+  source_file kelompok itu (aktif maupun arsip) beserta seluruh
+  tagihan mereka dihapus (tagihan dihapus lebih dulu lewat subquery
+  id pelanggan); konsisten Revisi K — dokumen struk tersimpan dan
+  print_log TETAP sebagai snapshot sejarah. Entri Riwayat Import
+  yang nama berkasnya sama dengan kelompok itu (nilai mentah maupun
+  label tampilnya) ikut dihapus agar konsisten.
+- **Setelah hapus**: bila kelompok yang dihapus sedang menjadi
+  filter aktif, filter kembali ke "Semua file"; daftar sumber di
+  sheet, daftar pelanggan, dan angka kepala layar dimuat ulang;
+  snackbar penanda "File '<nama>' beserta datanya dihapus."
+- **Tes baru** `test/db_source_group_test.dart` (3 tes; dev
+  dependency baru `sqflite_common_ffi` khusus tes agar AppDb bisa
+  diuji di mesin): hapus kelompok bernama (pelanggan + tagihan
+  sasaran hilang; kelompok lain, dokumen struk, print_log, dan
+  riwayat import lain utuh; entri riwayat berkas sasaran ikut
+  hilang), hapus kelompok lama '' ("Import awal"), dan tes widget
+  dialog konfirmasi (nama berkas + "1.380 pelanggan").
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (29 info —
+28 bawaan fork Flutter + 1 info deprecated_member_use pada impor
+material di berkas tes baru, sejenis yang sudah ada di
+widget_test.dart); `flutter test` **54/54 lulus** (51 lama + 3
+baru).
 
 ## Revisi lanjutan W — Pemisah Ribuan Saat Mengetik Nominal (oleh DN, 2026-12-03 dini hari)
 

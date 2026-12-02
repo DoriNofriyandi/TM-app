@@ -7,6 +7,7 @@ import '../activation.dart';
 import '../admin_auth.dart';
 import '../db.dart';
 import '../models.dart';
+import '../rupiah_input.dart';
 import '../theme.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
@@ -28,6 +29,41 @@ Future<bool> confirmDeleteCustomerDialog(
       content: Text(
         'Pelanggan ${c.name} akan dihapus beserta seluruh tagihannya. '
         'Tindakan ini tidak dapat dibatalkan.',
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal')),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Dialog konfirmasi hapus kelompok sumber pada sheet Pilih File
+/// (Revisi X — keputusan user 2026-12-03: salah import satu berkas
+/// harus bisa dihapus sendiri). Menyebut nama berkas dan JUMLAH
+/// pelanggan di dalamnya; tombol Hapus merah, pola sama dengan
+/// [confirmDeleteCustomerDialog]. Mengembalikan true HANYA bila user
+/// menekan Hapus.
+Future<bool> confirmDeleteSourceDialog(
+    BuildContext context, String raw, int count) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus file?'),
+      content: Text(
+        "Hapus file '${sourceFileLabel(raw)}'? "
+        '${groupThousands(count)} pelanggan beserta tagihannya akan '
+        'dihapus. Dokumen struk dan riwayat cetak yang sudah tersimpan '
+        'tidak ikut terhapus.',
       ),
       actions: [
         TextButton(
@@ -284,6 +320,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// punya ikon pensil di kanan untuk mengganti nama kelompok; sheet
   /// memakai StatefulBuilder agar daftarnya bisa dimuat ulang di tempat
   /// setelah nama diganti.
+  ///
+  /// Revisi X: di samping pensil ada ikon tempat sampah untuk
+  /// menghapus data kelompok itu saja (pelanggan + tagihannya),
+  /// dengan dialog konfirmasi menyebut nama berkas dan jumlah
+  /// pelanggannya.
   Future<void> _pickSource() async {
     var sheetSources = List<String>.from(_sources);
     final chosen = await showModalBottomSheet<String>(
@@ -322,23 +363,62 @@ class _HomeScreenState extends State<HomeScreen> {
                         activeColor: TmColors.accent,
                         title: Text(sourceFileLabel(raw),
                             style: const TextStyle(color: Colors.white)),
-                        secondary: IconButton(
-                          icon: const Icon(Icons.edit_outlined,
-                              color: TmColors.accent),
-                          tooltip: 'Ganti nama file',
-                          onPressed: () async {
-                            final newName =
-                                await renameSourceDialog(ctx, raw);
-                            if (newName == null || newName == raw) return;
-                            await AppDb.renameSourceGroup(raw, newName);
-                            // Kelompok yang sedang menjadi filter aktif:
-                            // filter mengikuti nama baru.
-                            if (_source == raw) _source = newName;
-                            final fresh = await AppDb.customerSources(
-                                archived: false);
-                            setSheetState(() => sheetSources = fresh);
-                            _load();
-                          },
+                        secondary: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined,
+                                  color: TmColors.accent),
+                              tooltip: 'Ganti nama file',
+                              onPressed: () async {
+                                final newName =
+                                    await renameSourceDialog(ctx, raw);
+                                if (newName == null || newName == raw) return;
+                                await AppDb.renameSourceGroup(raw, newName);
+                                // Kelompok yang sedang menjadi filter aktif:
+                                // filter mengikuti nama baru.
+                                if (_source == raw) _source = newName;
+                                final fresh = await AppDb.customerSources(
+                                    archived: false);
+                                setSheetState(() => sheetSources = fresh);
+                                _load();
+                              },
+                            ),
+                            // Revisi X: hapus data kelompok ini saja
+                            // (pelanggan + tagihannya) tanpa menyentuh
+                            // kelompok lain.
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.redAccent),
+                              tooltip: 'Hapus file',
+                              onPressed: () async {
+                                final count = await AppDb.customerCount(
+                                        sourceFile: raw) +
+                                    await AppDb.customerCount(
+                                        archived: true, sourceFile: raw);
+                                if (!ctx.mounted) return;
+                                final ok = await confirmDeleteSourceDialog(
+                                    ctx, raw, count);
+                                if (!ok) return;
+                                await AppDb.deleteSourceGroup(raw);
+                                // Kelompok yang sedang menjadi filter
+                                // aktif hilang: kembali ke "Semua file".
+                                if (_source == raw) _source = null;
+                                final fresh = await AppDb.customerSources(
+                                    archived: false);
+                                setSheetState(() => sheetSources = fresh);
+                                _load();
+                                if (!ctx.mounted) return;
+                                ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        "File '${sourceFileLabel(raw)}' "
+                                        'beserta datanya dihapus.'),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
                         ),
                         onChanged: (v) => Navigator.pop(ctx, v),
                       ),

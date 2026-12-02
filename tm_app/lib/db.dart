@@ -295,6 +295,36 @@ class AppDb {
     });
   }
 
+  /// Hapus SATU kelompok sumber berkas (Revisi X — keputusan user
+  /// 2026-12-03: salah import satu berkas harus bisa dihapus sendiri,
+  /// tanpa menghapus semua data dari Pengaturan): SEMUA pelanggan
+  /// dengan source_file = [raw] (aktif maupun arsip) beserta seluruh
+  /// tagihan mereka, satu transaksi. Konsisten dengan aturan geser-
+  /// hapus Revisi K: dokumen struk tersimpan dan print_log TIDAK ikut
+  /// dihapus — keduanya snapshot historis. Entri Riwayat Import yang
+  /// nama berkasnya sama dengan kelompok itu ikut dihapus agar
+  /// konsisten (untuk kelompok berkas biasa nama berkas = [raw] =
+  /// label tampilnya; kelompok '' dan [kSourceManual] tidak punya
+  /// entri riwayat yang cocok).
+  static Future<void> deleteSourceGroup(String raw) async {
+    final d = await db;
+    final label = sourceFileLabel(raw);
+    await d.transaction((txn) async {
+      await txn.delete(
+        'bills',
+        where:
+            'customer_id IN (SELECT id FROM customers WHERE source_file = ?)',
+        whereArgs: [raw],
+      );
+      await txn.delete('customers', where: 'source_file = ?', whereArgs: [raw]);
+      await txn.delete(
+        'import_history',
+        where: 'file_name = ? OR file_name = ?',
+        whereArgs: [raw, label],
+      );
+    });
+  }
+
   static Future<void> deleteAllData() async {
     final d = await db;
     await d.delete('customers');
