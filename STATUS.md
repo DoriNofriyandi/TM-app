@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 dan #11 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN
 
 ## Revisi lanjutan L — Detail Pelanggan Dibersihkan (oleh DN, 2026-12-02 malam, lanjutan)
 
@@ -414,14 +414,24 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
   Disalin ke `/sdcard/Download/TM-debug.apk` (SHA-256 identik). Catatan mesin:
   `flutter` tidak ada di PATH, build memakai biner absolut
   `/root/toolchain/flutter-3.50.1/bin/flutter`; tidak ada perubahan kode.
+- Build APK debug BERHASIL di HP user (OpenCode, build #11, commit a449e79):
+  build revisi lengkap A–L; `flutter build apk --debug` selesai dalam 125,1 s
+  (log `~/tm-build11.log`). Hasil: 228.526.683 byte, package
+  `com.tm.customermanager` versi 1.0.0 (versionCode 1), minSdk 24/targetSdk
+  36/compileSdk 37, SHA-256
+  `2dd1fe00b4b711d2722e87c3cf3161050448ff92b9de859b6b3515a454ca3e18`.
+  Disalin ke `/sdcard/Download/TM-debug.apk` (SHA-256 identik). Tidak ada
+  perubahan kode; build memakai biner absolut
+  `/root/toolchain/flutter-3.50.1/bin/flutter` karena `flutter` tidak ada di
+  PATH.
 - Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
   jalur build = HP user.
 
 ## Berikutnya
 
-1. APK debug build #10 dari commit 7e218ec sudah tersedia di
-   `/sdcard/Download/TM-debug.apk`; instal di samping aplikasi lama, lalu
-   bandingkan layar per layar dengan aplikasi lama.
+1. APK debug build #11 (revisi lengkap A–L) dari commit a449e79 sudah
+   tersedia di `/sdcard/Download/TM-debug.apk`; instal di samping aplikasi
+   lama, lalu bandingkan layar per layar dengan aplikasi lama.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
 3. Jawab pertanyaan terbuka yang tersisa di atas lalu sesuaikan
