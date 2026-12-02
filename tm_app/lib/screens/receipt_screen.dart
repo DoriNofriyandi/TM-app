@@ -380,7 +380,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                           ? '-'
                                           : formatRupiah(doc.total!),
                                       style: const TextStyle(
-                                          color: Colors.white,
+                                          // Revisi V: nilai Total bayar
+                                          // kuning tema (amber uang);
+                                          // labelnya tetap putih.
+                                          color: TmColors.money,
                                           fontWeight: FontWeight.w700,
                                           fontSize: 16,
                                           fontFeatures: [
@@ -423,13 +426,33 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           ? null
           : Padding(
               padding: const EdgeInsets.only(bottom: 84),
-              child: FloatingActionButton(
-                onPressed: _showEditSheet,
-                backgroundColor: TmColors.green,
-                foregroundColor: Colors.white,
-                child: const Text('TM',
-                    style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              // Revisi V: tombol TM mengikuti tema Midnight Neon —
+              // navy gelap bertepian + cahaya cyan neon (seragam
+              // tombol Menu), teks "TM" kuning tema.
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: TmColors.accent.withValues(alpha: 0.35),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: FloatingActionButton(
+                  onPressed: _showEditSheet,
+                  backgroundColor: TmColors.card,
+                  foregroundColor: TmColors.money,
+                  shape: const CircleBorder(
+                    side: BorderSide(color: TmColors.accent, width: 1.4),
+                  ),
+                  child: const Text('TM',
+                      style: TextStyle(
+                          color: TmColors.money,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16)),
+                ),
               ),
             ),
     );

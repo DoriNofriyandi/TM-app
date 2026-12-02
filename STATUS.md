@@ -1,6 +1,27 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN
+
+## Revisi lanjutan V — Warna Total Bayar & Tombol TM (oleh DN, 2026-12-03 dini hari)
+
+Dua penyesuaian warna dari screenshot Rincian Tagihan user:
+
+- **Nilai "Total bayar"** di kartu ringkasan Rincian Tagihan kini
+  berwarna **kuning tema** (`TmColors.money`, amber #FFB020), tetap
+  tebal (w700). Label "Total bayar" tetap putih. Struk cetak tidak
+  berubah (tetap hitam putih).
+- **Tombol mengambang "TM"** tidak lagi hijau terang: kini mengikuti
+  tema Midnight Neon seragam tombol Menu — latar navy gelap
+  (`TmColors.card`), tepian cyan neon (`CircleBorder` +
+  `BorderSide TmColors.accent` 1.4) plus cahaya cyan halus
+  (BoxShadow lingkaran di belakang tombol), dan teks **"TM"
+  berwarna kuning** (`TmColors.money`). Fungsi tombol tidak
+  berubah: tetap membuka lembar edit Bulan/Rupiah tagihan/Biaya
+  admin.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+bawaan fork Flutter — sama seperti Revisi U); `flutter test`
+**40/40 lulus**.
 
 ## Revisi lanjutan U — Hasil Import Hanya Ringkasan (oleh DN, 2026-12-02 malam)
 
