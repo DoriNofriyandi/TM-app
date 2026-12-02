@@ -232,7 +232,10 @@ ReceiptDocument blankReceiptDocument({
   );
 }
 
-/// Catatan satu kali import Excel (Riwayat Import).
+/// Catatan satu kali import Excel (Riwayat Import). Hanya ringkasan
+/// angka yang disimpan — daftar pelanggan hasil import TIDAK lagi
+/// dikumpulkan/ditampilkan (Revisi U: layar Hasil Import cukup
+/// ringkasan supaya ringan untuk import ribuan baris).
 class ImportRecord {
   final int? id;
   final String fileName;
@@ -242,7 +245,6 @@ class ImportRecord {
   final int updated;
   final int skipped;
   final int failed;
-  final String detail; // JSON daftar pelanggan yang berhasil diimport
   final String createdAt;
 
   const ImportRecord({
@@ -254,7 +256,6 @@ class ImportRecord {
     required this.updated,
     required this.skipped,
     required this.failed,
-    required this.detail,
     required this.createdAt,
   });
 
@@ -267,7 +268,6 @@ class ImportRecord {
         updated: (m['updated'] as num?)?.toInt() ?? 0,
         skipped: (m['skipped'] as num?)?.toInt() ?? 0,
         failed: (m['failed'] as num?)?.toInt() ?? 0,
-        detail: (m['detail'] ?? '').toString(),
         createdAt: (m['created_at'] ?? '').toString(),
       );
 
@@ -280,7 +280,6 @@ class ImportRecord {
         'updated': updated,
         'skipped': skipped,
         'failed': failed,
-        'detail': detail,
         'created_at': createdAt,
       };
 }

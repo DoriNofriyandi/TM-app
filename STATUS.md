@@ -1,6 +1,33 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN
+
+## Revisi lanjutan U — Hasil Import Hanya Ringkasan (oleh DN, 2026-12-02 malam)
+
+Temuan user dari pemakaian nyata: import "RBM Diar.xlsx" berisi
+1.380 baris membuat aplikasi terasa berat karena layar Hasil Import
+merender satu kartu untuk SETIAP pelanggan yang berhasil diimport.
+User meminta daftar itu dihilangkan.
+
+- **Layar Hasil Import** (`ImportResultScreen`): bagian "Pelanggan
+  berhasil diimport" (judul + kartu nama/tagihan per pelanggan)
+  DIHAPUS seluruhnya. Yang tampil kini hanya: ikon centang, "Import
+  selesai", nama berkas • nama sheet, angka ringkasan (Total baris,
+  Ditambahkan, Diperbarui, Dilewati, Gagal), dan tombol Selesai.
+  Berlaku juga saat layar ini dibuka dari Riwayat Import.
+- **Dipotong di sumbernya**: proses import tidak lagi mengumpulkan
+  daftar pelanggan terimpor (`imported`) dan tidak lagi menulisnya
+  sebagai JSON. Field `detail` pada model `ImportRecord` DIHAPUS
+  (konstruktor/fromMap/toMap dibersihkan). Kolom `detail` pada tabel
+  `import_history` dibiarkan apa adanya (bawaan skema lama, tidak
+  pernah ditulis/dibaca lagi; tidak perlu migrasi).
+- Alur import lain tidak berubah: pemetaan ringkas, dialog
+  konfirmasi, kebijakan duplikat Lewati/Perbarui, penanda sumber
+  berkas (Revisi C), dan pembentukan tagihan dari RPTAG tetap sama.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+bawaan fork Flutter — sama seperti Revisi T); `flutter test`
+**40/40 lulus** (tidak ada tes yang menyentuh daftar hasil import).
 
 ## Revisi lanjutan T — Template Struk Bisa Dibagikan & Diimpor (oleh DN, 2026-12-02 malam, revisi susulan terakhir user)
 

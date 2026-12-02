@@ -1,12 +1,9 @@
-import 'dart:convert';
-
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../db.dart';
 import '../models.dart';
-import '../receipt.dart';
 import '../theme.dart';
 
 /// Satu kolom asli pada baris header.
@@ -381,7 +378,6 @@ class _ImportScreenState extends State<ImportScreen> {
     for (final job in _jobs) {
       if (job.error != null) continue;
       var added = 0, updated = 0, skipped = 0, failed = 0;
-      final imported = <Map<String, Object?>>[];
       for (final r in job.rows) {
         if (!r.valid) {
           failed++;
@@ -437,11 +433,6 @@ class _ImportScreenState extends State<ImportScreen> {
               adminFee: 0,
             ));
           }
-          imported.add({
-            'name': r.name,
-            'amount': r.amount,
-            'period': r.period,
-          });
           continue;
         }
         // Pelanggan lama yang diperbarui: RPTAG tetap membentuk tagihan.
@@ -453,7 +444,6 @@ class _ImportScreenState extends State<ImportScreen> {
             adminFee: 0,
           ));
         }
-        imported.add({'name': r.name, 'amount': r.amount, 'period': r.period});
       }
       final record = ImportRecord(
         fileName: job.name,
@@ -463,7 +453,6 @@ class _ImportScreenState extends State<ImportScreen> {
         updated: updated,
         skipped: skipped,
         failed: failed,
-        detail: jsonEncode(imported),
         createdAt: DateTime.now().toIso8601String(),
       );
       final id = await AppDb.insertImportRecord(record);
@@ -476,7 +465,6 @@ class _ImportScreenState extends State<ImportScreen> {
         updated: record.updated,
         skipped: record.skipped,
         failed: record.failed,
-        detail: record.detail,
         createdAt: record.createdAt,
       ));
     }
@@ -848,10 +836,6 @@ class ImportResultScreen extends StatelessWidget {
   }
 
   Widget _recordBlock(ImportRecord r) {
-    var imported = <dynamic>[];
-    try {
-      imported = jsonDecode(r.detail) as List<dynamic>;
-    } catch (_) {}
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -886,29 +870,9 @@ class ImportResultScreen extends StatelessWidget {
           _statRow('Diperbarui', r.updated),
           _statRow('Dilewati', r.skipped),
           _statRow('Gagal', r.failed),
-          const SizedBox(height: 16),
-          const Text('Pelanggan berhasil diimport',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
-          const SizedBox(height: 8),
-          if (imported.isEmpty)
-            const Text('Tidak ada pelanggan yang diimport.',
-                style: TextStyle(color: TmColors.textDim)),
-          for (final e in imported)
-            Card(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: ListTile(
-                title: Text((e as Map)['name']?.toString() ?? '',
-                    style: const TextStyle(color: Colors.white)),
-                subtitle: Text(
-                  'Tagihan: ${(e['amount'] as num?)?.toInt() == 0 || e['amount'] == null ? '-' : formatRupiah((e['amount'] as num).toInt())} • '
-                  '${periodLabel(e['period']?.toString() ?? '')}',
-                  style: const TextStyle(color: TmColors.textDim),
-                ),
-              ),
-            ),
+          // Revisi U: daftar "Pelanggan berhasil diimport" DIHAPUS —
+          // layar hasil cukup ringkasan angka ini saja supaya ringan
+          // untuk import ribuan baris.
         ],
       ),
     );
