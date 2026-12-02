@@ -51,16 +51,20 @@ Terakhir diperbarui: 2026-12-02 oleh OpenCode
     `android/local.properties` (lokal, tidak di-commit).
   - Biner x86_64 NDK 28 diganti shim clang ARM64 dari Termux; binari asli
     disimpan di `toolchains/llvm/prebuilt/linux-x86_64/bin.x86_64`.
+- APK juga tersalin ke penyimpanan HP:
+  `/sdcard/Download/TM-debug.apk`, 164.094.818 byte, SHA-256 sama.
+- Sinkronisasi remote `ca9f629` (DN): konflik `gradle.properties` diselesaikan.
+  Konfigurasi final yang dipertahankan: **compileSdk 37**, pubspec HP tanpa
+  `dependency_overrides` (`permission_handler_android` 14.1.1), dan
+  `gradle.properties` repo tanpa path mesin. Override aapt2 tetap hanya di
+  `~/.gradle/gradle.properties`.
 - Audit perilaku 4 revisi di perangkat belum dilakukan; implementasinya sudah
   ada di kode dan tes unit logika struk/periode tersedia.
 
 ## Sedang / hambatan
 
-- Build lokal sudah selesai. APK debug universal 157 MB melebihi batas kirim
-  Telegram 50 MB; perlu build `--target-platform android-arm64` atau pecahan
-  bila akan dikirim lewat bridge.
-- Push dari mesin ini membutuhkan kredensial GitHub; error asli dicatat saat
-  percobaan push.
+- Tidak ada hambatan build. APK debug universal 157 MB melebihi batas kirim
+  Telegram 50 MB; perlu versi arm64-only/pecahan bila akan dikirim lewat bridge.
 
 ## Berikutnya (siapa pun yang mulai duluan)
 
