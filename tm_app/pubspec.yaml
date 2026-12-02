@@ -102,3 +102,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# permission_handler_android versi baru (14.x) menuntut compileSdk 37, sedangkan
+# aapt2 ARM64 yang tersedia di HP tidak bisa membaca android.jar SDK 37.
+# Kunci implementasi Android-nya ke 13.0.1 (cukup compileSdk 35) agar app bisa
+# tetap di compileSdk 36. Dicabut bila toolchain HP sudah mendukung SDK 37 penuh.
+dependency_overrides:
+  permission_handler_android: 13.0.1
