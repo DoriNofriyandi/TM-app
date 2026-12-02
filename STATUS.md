@@ -1,6 +1,39 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN
+
+## Revisi lanjutan J — Tambah Pelanggan Manual DIHAPUS (oleh DN, 2026-12-02 malam, lanjutan)
+
+Keputusan user (verbatim intinya): "hilangkan tambah pelanggan manual,
+karena kita hanya memakai data dari excel yang akan kita pakai."
+
+- **Item menu "Tambah Pelanggan" DIHAPUS** dari bottom sheet Menu.
+  Menu kini tinggal 4 item: Cari Dokumen, Riwayat Import, Riwayat
+  Cetak, Pengaturan.
+- **Form pelanggan kini HANYA mode sunting**: `CustomerFormDialog`
+  berubah dari tambah/ubah menjadi khusus ubah (`existing` kini wajib,
+  judul selalu "Ubah Pelanggan"). Mode tambah tidak lagi bisa dibuka
+  dari mana pun; cabang kode mode tambah (penanda "Input manual" untuk
+  pelanggan baru dari form + pencarian penanda via IDPEL) dibersihkan.
+  Suntingan mempertahankan id, status arsip, dan penanda sumber apa
+  adanya. Supaya form sunting tetap terjangkau, Detail Pelanggan kini
+  punya tombol pensil "Ubah data pelanggan" di kartu kepala (di atas
+  tombol arsip) yang membuka form ini; sebelumnya form ubah tidak
+  punya pintu masuk sama sekali.
+- **Teks keadaan kosong layar Pelanggan berubah**: tidak lagi menyebut
+  tambah manual — kini "Import file Excel untuk mulai mengisi daftar
+  pelanggan." **Ini MENYIMPANG dari teks aplikasi lama** ("Import file
+  Excel atau tambahkan pelanggan secara manual melalui menu.") atas
+  keputusan user sendiri.
+- **Pemilih file halaman depan TIDAK diubah**: daftar sumber tetap
+  data-driven dari `AppDb.customerSources()`; pilihan "Input manual"
+  hilang sendiri bila tidak ada pelanggan berpenanda itu. Pelanggan
+  manual lama yang telanjur dibuat user saat uji coba TIDAK dihapus
+  dan TIDAK dimigrasi.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — sama seperti Revisi I);
+`flutter test` **19/19 lulus** (tidak ada tes yang terdampak).
 
 ## Revisi lanjutan I — Menu Arsip menjadi Riwayat Cetak (oleh DN, 2026-12-02 malam, lanjutan)
 

@@ -7,10 +7,15 @@ import '../receipt.dart';
 import '../theme.dart';
 import 'receipt_screen.dart';
 
-/// Form tambah/ubah pelanggan (dialog gelap ala aplikasi lama).
+/// Form UBAH pelanggan (dialog gelap ala aplikasi lama).
+///
+/// Pembuatan pelanggan baru secara manual DIHAPUS atas keputusan user
+/// (2026-12-02): data pelanggan hanya berasal dari import Excel. Form
+/// ini kini hanya mode sunting — dibuka dari Detail Pelanggan untuk
+/// mengubah data hasil import.
 class CustomerFormDialog extends StatefulWidget {
-  final Customer? existing;
-  const CustomerFormDialog({super.key, this.existing});
+  final Customer existing;
+  const CustomerFormDialog({super.key, required this.existing});
 
   @override
   State<CustomerFormDialog> createState() => _CustomerFormDialogState();
@@ -31,29 +36,24 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _idpel = TextEditingController(text: e?.idpel ?? '');
-    _name = TextEditingController(text: e?.name ?? '');
-    _kddk = TextEditingController(text: e?.kddk ?? '');
-    _tariff = TextEditingController(text: e?.tariff ?? '');
-    _power = TextEditingController(
-        text: e == null || e.powerVa == 0 ? '' : '${e.powerVa}');
-    _meter = TextEditingController(text: e?.meterNo ?? '');
-    _address = TextEditingController(text: e?.address ?? '');
-    _phone = TextEditingController(text: e?.phone ?? '');
-    _note = TextEditingController(text: e?.note ?? '');
+    _idpel = TextEditingController(text: e.idpel);
+    _name = TextEditingController(text: e.name);
+    _kddk = TextEditingController(text: e.kddk);
+    _tariff = TextEditingController(text: e.tariff);
+    _power =
+        TextEditingController(text: e.powerVa == 0 ? '' : '${e.powerVa}');
+    _meter = TextEditingController(text: e.meterNo);
+    _address = TextEditingController(text: e.address);
+    _phone = TextEditingController(text: e.phone);
+    _note = TextEditingController(text: e.note);
   }
 
   Future<void> _save() async {
     if (_idpel.text.trim().isEmpty || _name.text.trim().isEmpty) return;
-    // Revisi C: pelanggan baru dari form berpenanda "Input manual";
-    // suntingan mempertahankan penanda sumber yang sudah ada.
-    var source = widget.existing?.sourceFile;
-    if (source == null) {
-      final byIdpel = await AppDb.customerByIdpel(_idpel.text.trim());
-      source = byIdpel?.sourceFile ?? kSourceManual;
-    }
+    // Hanya mode sunting: id, status arsip, dan penanda sumber
+    // (Revisi C) dipertahankan apa adanya dari pelanggan yang diubah.
     await AppDb.upsertCustomer(Customer(
-      id: widget.existing?.id,
+      id: widget.existing.id,
       idpel: _idpel.text.trim(),
       name: _name.text.trim(),
       kddk: _kddk.text.trim(),
@@ -63,8 +63,8 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
       address: _address.text.trim(),
       phone: _phone.text.trim(),
       note: _note.text.trim(),
-      archived: widget.existing?.archived ?? false,
-      sourceFile: source,
+      archived: widget.existing.archived,
+      sourceFile: widget.existing.sourceFile,
     ));
     if (mounted) Navigator.pop(context, true);
   }
@@ -72,8 +72,7 @@ class _CustomerFormDialogState extends State<CustomerFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-          widget.existing == null ? 'Tambah Pelanggan' : 'Ubah Pelanggan'),
+      title: const Text('Ubah Pelanggan'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -165,6 +164,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Future<void> _toggleArchive() async {
     await AppDb.setArchived(_customer.id!, !_customer.archived);
     _load();
+  }
+
+  Future<void> _editCustomer() async {
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => CustomerFormDialog(existing: _customer),
+    );
+    if (saved == true) _load();
   }
 
   Future<void> _copyId() async {
@@ -268,12 +275,24 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                       ],
                     ),
                   ),
-                  IconButton(
-                    icon: Icon(
-                        c.archived ? Icons.unarchive : Icons.archive_outlined,
-                        color: TmColors.accent),
-                    tooltip: c.archived ? 'Keluarkan dari arsip' : 'Arsipkan',
-                    onPressed: _toggleArchive,
+                  Column(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit, color: TmColors.accent),
+                        tooltip: 'Ubah data pelanggan',
+                        onPressed: _editCustomer,
+                      ),
+                      IconButton(
+                        icon: Icon(
+                            c.archived
+                                ? Icons.unarchive
+                                : Icons.archive_outlined,
+                            color: TmColors.accent),
+                        tooltip:
+                            c.archived ? 'Keluarkan dari arsip' : 'Arsipkan',
+                        onPressed: _toggleArchive,
+                      ),
+                    ],
                   ),
                 ],
               ),

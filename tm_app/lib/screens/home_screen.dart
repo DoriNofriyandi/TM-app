@@ -206,19 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               MenuRowCard(
-                icon: Icons.person_add,
-                title: 'Tambah Pelanggan',
-                subtitle: 'Input pelanggan baru secara manual.',
-                onTap: () async {
-                  Navigator.pop(ctx);
-                  final saved = await showDialog<bool>(
-                    context: context,
-                    builder: (_) => const CustomerFormDialog(),
-                  );
-                  if (saved == true) _load();
-                },
-              ),
-              MenuRowCard(
                 icon: Icons.search,
                 title: 'Cari Dokumen',
                 subtitle: 'Cari dokumen rincian tagihan yang sudah dibuat.',
@@ -357,8 +344,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: Icons.person_outline,
                             title: 'Belum ada pelanggan',
                             message:
-                                'Import file Excel atau tambahkan pelanggan '
-                                'secara manual melalui menu.',
+                                'Import file Excel untuk mulai mengisi '
+                                'daftar pelanggan.',
                           )
                         : ListView.builder(
                             itemCount: _items.length,
