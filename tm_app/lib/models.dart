@@ -328,6 +328,117 @@ class PrinterConfig {
       };
 }
 
+/// Satu kejadian cetak struk (Riwayat Cetak, keputusan user 2026-12-02):
+/// dicatat setiap kali tombol "Cetak Struk" di Rincian Tagihan berhasil
+/// mengirim cetakan ke printer. Satu penekanan cetak = satu lembar;
+/// cetak ulang tercatat sebagai lembar baru. "Cetak uji" di layar
+/// Printer TIDAK dicatat di sini.
+class PrintLogEntry {
+  final int? id;
+  final String printedAt; // ISO waktu cetak
+  final String documentNumber;
+  final String customerName;
+  final int? total; // total bayar dokumen saat dicetak (null = tanpa nominal)
+
+  const PrintLogEntry({
+    this.id,
+    required this.printedAt,
+    required this.documentNumber,
+    required this.customerName,
+    required this.total,
+  });
+
+  DateTime? get printedDate => DateTime.tryParse(printedAt);
+
+  factory PrintLogEntry.fromMap(Map<String, Object?> m) => PrintLogEntry(
+        id: m['id'] as int?,
+        printedAt: (m['printed_at'] ?? '').toString(),
+        documentNumber: (m['document_number'] ?? '').toString(),
+        customerName: (m['customer_name'] ?? '').toString(),
+        total: (m['total'] as num?)?.toInt(),
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'printed_at': printedAt,
+        'document_number': documentNumber,
+        'customer_name': customerName,
+        'total': total,
+      };
+}
+
+/// Ringkasan agregasi cetakan: jumlah lembar + total rupiah
+/// (entri tanpa nominal tetap dihitung lembarnya, rupiahnya 0).
+class PrintPeriodSummary {
+  final int sheets;
+  final int totalRupiah;
+  const PrintPeriodSummary({required this.sheets, required this.totalRupiah});
+}
+
+PrintPeriodSummary summarizePrintEntries(List<PrintLogEntry> entries) =>
+    PrintPeriodSummary(
+      sheets: entries.length,
+      totalRupiah: entries.fold(0, (s, e) => s + (e.total ?? 0)),
+    );
+
+/// Entri cetak pada satu hari kalender, urut terbaru dulu.
+List<PrintLogEntry> printEntriesForDay(
+    List<PrintLogEntry> entries, DateTime day) {
+  final list = entries.where((e) {
+    final d = e.printedDate;
+    return d != null &&
+        d.year == day.year &&
+        d.month == day.month &&
+        d.day == day.day;
+  }).toList();
+  list.sort((a, b) => b.printedAt.compareTo(a.printedAt));
+  return list;
+}
+
+/// Rekap satu bulan pada Riwayat Cetak.
+class PrintMonthSummary {
+  final String period; // YYYY-MM
+  final int sheets;
+  final int totalRupiah;
+  final List<PrintLogEntry> entries; // terbaru dulu
+  const PrintMonthSummary({
+    required this.period,
+    required this.sheets,
+    required this.totalRupiah,
+    required this.entries,
+  });
+}
+
+/// Agregasi per bulan, urut bulan terbaru dulu.
+List<PrintMonthSummary> summarizePrintMonths(List<PrintLogEntry> entries) {
+  final byPeriod = <String, List<PrintLogEntry>>{};
+  for (final e in entries) {
+    final d = e.printedDate;
+    if (d == null) continue;
+    final p = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+    byPeriod.putIfAbsent(p, () => []).add(e);
+  }
+  final periods = byPeriod.keys.toList()..sort((a, b) => b.compareTo(a));
+  return [
+    for (final p in periods)
+      PrintMonthSummary(
+        period: p,
+        sheets: summarizePrintEntries(byPeriod[p]!).sheets,
+        totalRupiah: summarizePrintEntries(byPeriod[p]!).totalRupiah,
+        entries: byPeriod[p]!
+          ..sort((a, b) => b.printedAt.compareTo(a.printedAt)),
+      ),
+  ];
+}
+
+/// '19:05' dari string ISO waktu cetak; '-' bila tak terurai.
+String printClockLabel(String iso) {
+  final d = DateTime.tryParse(iso);
+  if (d == null) return '-';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(d.hour)}:${two(d.minute)}';
+}
+
 String currentPeriod() {
   final n = DateTime.now();
   return '${n.year}-${n.month.toString().padLeft(2, '0')}';
@@ -356,6 +467,18 @@ String periodLabel(String period) {
   final month = int.parse(m.group(2)!);
   if (month < 1 || month > 12) return period;
   return '${kMonthNamesId[month - 1]} ${m.group(1)}';
+}
+
+/// '2026-12' -> 'Des 26' (label pendek di bawah batang grafik
+/// Riwayat Cetak). Mengembalikan input bila tak terurai.
+String periodShortLabel(String period) {
+  final m = RegExp(r'^(\d{4})-(\d{1,2})$').firstMatch(period.trim());
+  if (m == null) return period;
+  final month = int.parse(m.group(2)!);
+  if (month < 1 || month > 12) return period;
+  final name = kMonthNamesId[month - 1];
+  final short = name.length <= 3 ? name : name.substring(0, 3);
+  return "$short ${m.group(1)!.substring(2)}";
 }
 
 /// Mengurai teks bulan dari Excel: '2026-12', '12/2026', 'Desember 2026',

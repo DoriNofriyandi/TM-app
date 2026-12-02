@@ -11,6 +11,7 @@ import '../theme.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
 import 'import_screen.dart';
+import 'print_history_screen.dart';
 import 'settings_screen.dart';
 
 /// Layar utama = "Pelanggan" persis aplikasi lama (spesifikasi §3–§5),
@@ -35,7 +36,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _rbm; // null = Semua RBM
   String? _source; // null = Semua file (Revisi C)
   List<String> _sources = [];
-  bool _showArchived = false;
+  // Toggle tampil arsip di menu DIHAPUS (keputusan user 2026-12-02,
+  // diganti Riwayat Cetak); daftar selalu menampilkan pelanggan aktif.
   bool _loading = true;
 
   @override
@@ -58,8 +60,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    var items = await AppDb.customers(query: _query, archived: _showArchived);
-    _sources = await AppDb.customerSources(archived: _showArchived);
+    var items = await AppDb.customers(query: _query, archived: false);
+    _sources = await AppDb.customerSources(archived: false);
     // Pilihan berkas yang sudah tidak ada (mis. beralih aktif/arsip)
     // dikembalikan ke "Semua file" agar daftar tidak terkunci kosong.
     if (_source != null && !_sources.contains(_source)) _source = null;
@@ -235,15 +237,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
               MenuRowCard(
-                icon: Icons.archive,
-                title: 'Tampilkan Pelanggan Arsip',
-                subtitle: _showArchived
-                    ? 'Sedang menampilkan pelanggan arsip.'
-                    : 'Sedang menampilkan pelanggan aktif.',
+                icon: Icons.print_outlined,
+                title: 'Riwayat Cetak',
+                subtitle: 'Struk yang dicetak hari ini dan rekap bulanan.',
                 onTap: () {
                   Navigator.pop(ctx);
-                  setState(() => _showArchived = !_showArchived);
-                  _load();
+                  _open(const PrintHistoryScreen());
                 },
               ),
               MenuRowCard(
@@ -356,9 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     : _items.isEmpty
                         ? EmptyState(
                             icon: Icons.person_outline,
-                            title: _showArchived
-                                ? 'Belum ada pelanggan arsip'
-                                : 'Belum ada pelanggan',
+                            title: 'Belum ada pelanggan',
                             message:
                                 'Import file Excel atau tambahkan pelanggan '
                                 'secara manual melalui menu.',

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tm_app/models.dart';
 import 'package:tm_app/receipt.dart';
+import 'package:tm_app/screens/print_history_screen.dart';
 import 'package:tm_app/screens/templates_screen.dart';
 
 void main() {
@@ -161,6 +162,115 @@ void main() {
     expect(kddkSeqNo('TDCCCHE05200'), 5200);
     expect(kddkSeqNo('TDCCCHD'), isNull);
     expect(kddkSeqNo(''), isNull);
+  });
+
+  PrintLogEntry cetak(String at, int? total, [String nama = 'Budi']) =>
+      PrintLogEntry(
+        printedAt: at,
+        documentNumber: 'DOK-20261202-0001',
+        customerName: nama,
+        total: total,
+      );
+
+  test('riwayat cetak: agregasi hari ini (lembar + total rupiah)', () {
+    final entries = [
+      cetak('2026-12-02T08:00:00.000', 50000),
+      cetak('2026-12-02T09:30:00.000', 25000),
+      // Tanpa nominal: lembarnya tetap dihitung, rupiahnya 0.
+      cetak('2026-12-02T10:15:00.000', null),
+      cetak('2026-12-01T21:00:00.000', 70000), // kemarin — bukan hari ini
+    ];
+    final today = printEntriesForDay(entries, DateTime(2026, 12, 2));
+    expect(today.length, 3);
+    // Urut terbaru dulu.
+    expect(today.first.printedAt, '2026-12-02T10:15:00.000');
+    final sum = summarizePrintEntries(today);
+    expect(sum.sheets, 3);
+    expect(sum.totalRupiah, 75000);
+  });
+
+  test('riwayat cetak: agregasi per bulan urut terbaru dulu', () {
+    final entries = [
+      cetak('2026-11-15T07:30:00.000', 30000),
+      cetak('2026-12-02T08:00:00.000', 50000),
+      cetak('2026-11-30T07:00:00.000', 10000),
+      cetak('2026-12-01T21:00:00.000', 70000),
+    ];
+    final months = summarizePrintMonths(entries);
+    expect(months.map((m) => m.period).toList(), ['2026-12', '2026-11']);
+    expect(months[0].sheets, 2);
+    expect(months[0].totalRupiah, 120000);
+    expect(months[1].sheets, 2);
+    expect(months[1].totalRupiah, 40000);
+    // Entri di dalam bulan juga terbaru dulu.
+    expect(months[0].entries.first.printedAt, '2026-12-02T08:00:00.000');
+    expect(months[1].entries.first.printedAt, '2026-11-30T07:00:00.000');
+  });
+
+  test('riwayat cetak: entri bolak-balik map + label jam', () {
+    const e = PrintLogEntry(
+      id: 7,
+      printedAt: '2026-12-02T19:05:00.000',
+      documentNumber: 'DOK-20261202-1234',
+      customerName: 'Budi',
+      total: 52500,
+    );
+    final back = PrintLogEntry.fromMap(e.toMap());
+    expect(back.id, 7);
+    expect(back.printedAt, e.printedAt);
+    expect(back.documentNumber, 'DOK-20261202-1234');
+    expect(back.customerName, 'Budi');
+    expect(back.total, 52500);
+    expect(printClockLabel(e.printedAt), '19:05');
+    expect(printClockLabel(''), '-');
+  });
+
+  test('format rupiah ringkas untuk label grafik', () {
+    expect(formatRupiahCompact(2500000), 'Rp 2,5 jt');
+    expect(formatRupiahCompact(2000000), 'Rp 2 jt');
+    expect(formatRupiahCompact(850000), 'Rp 850 rb');
+    expect(formatRupiahCompact(75000), 'Rp 75 rb');
+    expect(formatRupiahCompact(500), 'Rp 500');
+    expect(formatRupiahCompact(0), 'Rp 0');
+  });
+
+  test('label pendek periode untuk grafik batang', () {
+    expect(periodShortLabel('2026-12'), 'Des 26');
+    expect(periodShortLabel('2026-01'), 'Jan 26');
+    expect(periodShortLabel('2025-05'), 'Mei 25');
+    expect(periodShortLabel('acak'), 'acak');
+  });
+
+  testWidgets('grafik batang rekap bulanan: label + ketuk batang',
+      (tester) async {
+    PrintMonthSummary bulan(String p, int total) => PrintMonthSummary(
+          period: p,
+          sheets: 3,
+          totalRupiah: total,
+          entries: const [],
+        );
+    PrintMonthSummary? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MonthlyPrintBarChart(
+            // Urut terbaru dulu, seperti keluaran summarizePrintMonths.
+            months: [bulan('2026-12', 120000), bulan('2026-11', 40000)],
+            onTap: (m) => tapped = m,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    // Label bulan pendek + nilai ringkas tampil.
+    expect(find.text('Des 26'), findsOneWidget);
+    expect(find.text('Nov 26'), findsOneWidget);
+    expect(find.text('Rp 120 rb'), findsOneWidget);
+    expect(find.text('Rp 40 rb'), findsOneWidget);
+    // Ketuk batang bulan Desember membuka rinciannya.
+    await tester.tap(find.text('Des 26'));
+    await tester.pump();
+    expect(tapped?.period, '2026-12');
   });
 
   test('label penanda sumber pelanggan (revisi C)', () {

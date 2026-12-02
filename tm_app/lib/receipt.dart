@@ -43,6 +43,18 @@ const List<Map<String, String>> kPlaceholders = [
 String formatRupiah(int v) =>
     'Rp ${NumberFormat('#,###', 'id_ID').format(v)}';
 
+/// Format rupiah ringkas untuk label grafik (Riwayat Cetak):
+/// 2500000 -> 'Rp 2,5 jt', 850000 -> 'Rp 850 rb', 500 -> 'Rp 500'.
+String formatRupiahCompact(int v) {
+  if (v >= 1000000) {
+    var s = (v / 1000000).toStringAsFixed(1).replaceAll('.', ',');
+    if (s.endsWith(',0')) s = s.substring(0, s.length - 2);
+    return 'Rp $s jt';
+  }
+  if (v >= 1000) return 'Rp ${(v / 1000).round()} rb';
+  return formatRupiah(v);
+}
+
 String formatRupiahPlain(int v) => NumberFormat('#,###', 'id_ID').format(v);
 
 /// Merender struk dari template.

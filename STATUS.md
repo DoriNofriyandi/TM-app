@@ -1,6 +1,60 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN
+
+## Revisi lanjutan I — Menu Arsip menjadi Riwayat Cetak (oleh DN, 2026-12-02 malam, lanjutan)
+
+Permintaan user (dari screenshot Menu): "rubah fungsi tampilkan
+pelanggan arsip menjadi hasil riwayat cetak struk di hari ini dan buat
+juga ada tampilan rekap perbulannya, dan berikan juga jumlah total
+rupiah dan lembarnya yang dicetak hari itu juga." Ditambah revisi
+visual lanjutan dari user: Rekap Bulanan dilengkapi GRAFIK BATANG.
+
+- **Pencatatan cetak (fondasi)**: tabel baru `print_log` (DB naik ke
+  versi 4, migrasi onUpgrade; skema: id, printed_at ISO, document_number,
+  customer_name, total INTEGER boleh NULL). Satu baris dicatat di
+  `ReceiptScreen._print` HANYA saat `PrinterService.printText` berhasil
+  terkirim (satu pengiriman = satu lembar; cetak ulang = baris baru,
+  memakai nomor dokumen + total dokumen saat itu). "Cetak uji" di layar
+  Printer TIDAK dicatat (tidak pernah memanggil insertPrintLog).
+  `deleteAllData` kini ikut membersihkan print_log.
+- **Menu berubah (keputusan user)**: item "Tampilkan Pelanggan Arsip"
+  di bottom sheet Menu DIGANTI "Riwayat Cetak" (ikon print_outlined,
+  subjudul "Struk yang dicetak hari ini dan rekap bulanan."). Toggle
+  tampil-arsip HILANG dari layar Pelanggan (daftar selalu pelanggan
+  aktif; field `_showArchived` dihapus). Fungsi arsip pelanggan sendiri
+  TETAP ada di Detail Pelanggan — yang hilang hanya cara melihatnya
+  dari menu. Ini menyimpang dari spesifikasi video §4 atas perintah
+  user sendiri.
+- **Layar Riwayat Cetak** (`print_history_screen.dart`, tema gelap
+  aplikasi): bagian "Hari Ini" — kartu ringkasan TOTAL RUPIAH hari ini
+  + JUMLAH LEMBAR hari ini, lalu daftar cetakan hari ini (jam HH:mm,
+  nama, nomor dokumen monospace, total; terbaru dulu); kosong ->
+  "Belum ada struk yang dicetak hari ini." Bagian "Rekap Bulanan" —
+  **grafik batang** (`MonthlyPrintBarChart`, widget Flutter bawaan
+  Container/Row/Column TANPA dependensi grafik baru): satu batang per
+  bulan, tinggi sebanding total rupiah bulan itu (dinormalisasi ke
+  total terbesar, tinggi plot 110px, minimum 4px), batang cyan
+  (TmColors.accent) di atas kartu gelap, nilai `formatRupiahCompact`
+  ("Rp 2,5 jt" / "Rp 850 rb") di atas batang, label bulan pendek
+  ("Des 26", helper `periodShortLabel`) di bawah batang; grafik
+  menampilkan maks 6 bulan terakhir, kronologis (terbaru di kanan).
+  Di bawah grafik, daftar bulan (nama bulan + tahun, jumlah lembar,
+  total rupiah). Mengetuk batang ATAU baris bulan membuka
+  `PrintMonthDetailScreen` (daftar cetakan bulan itu: tanggal-jam,
+  nama, nomor dokumen, total).
+- **Agregasi** dihitung dengan helper murni di models.dart
+  (`summarizePrintEntries`, `printEntriesForDay`,
+  `summarizePrintMonths`, `printClockLabel`) di atas
+  `AppDb.printLog()` — entri tanpa nominal tetap dihitung lembarnya,
+  rupiahnya 0.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (28 info
+deprecated_member_use bawaan fork Flutter — bertambah 1 dari berkas
+layar baru); `flutter test` **19/19 lulus** (13 lama + 6 baru: agregasi
+hari ini, agregasi per bulan, bolak-balik map PrintLogEntry + label
+jam, formatRupiahCompact, periodShortLabel, widget grafik batang —
+label tampil dan ketuk batang memanggil rincian bulan).
 
 ## Revisi lanjutan G/H (oleh DN, 2026-12-02 malam, lanjutan)
 

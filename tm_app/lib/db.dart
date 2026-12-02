@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 3,
+      version: 4,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -21,6 +21,7 @@ class AppDb {
         await _createImportHistory(d);
         await _createTemplates(d);
         await _createPrinters(d);
+        await _createPrintLog(d);
       },
       onUpgrade: (d, oldV, newV) async {
         if (oldV < 2) {
@@ -41,6 +42,10 @@ class AppDb {
           // Revisi C: penanda berkas Excel asal import per pelanggan.
           await d.execute(
               "ALTER TABLE customers ADD COLUMN source_file TEXT DEFAULT ''");
+        }
+        if (oldV < 4) {
+          // Riwayat Cetak: catatan kejadian cetak struk.
+          await _createPrintLog(d);
         }
       },
     );
@@ -125,6 +130,18 @@ class AppDb {
       connection_type TEXT DEFAULT 'Bluetooth Classic',
       paper_width INTEGER DEFAULT 58,
       is_default INTEGER DEFAULT 0
+    )''');
+
+  /// Riwayat Cetak: satu baris per lembar struk yang terkirim ke printer
+  /// dari tombol "Cetak Struk" (cetak uji TIDAK dicatat). total boleh
+  /// NULL bila dokumen dicetak tanpa nominal.
+  static Future<void> _createPrintLog(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS print_log(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      printed_at TEXT DEFAULT '',
+      document_number TEXT DEFAULT '',
+      customer_name TEXT DEFAULT '',
+      total INTEGER
     )''');
 
   // ---------- settings ----------
@@ -244,6 +261,7 @@ class AppDb {
     await d.delete('bills');
     await d.delete('documents');
     await d.delete('import_history');
+    await d.delete('print_log');
   }
 
   // ---------- bills ----------
@@ -430,5 +448,21 @@ class AppDb {
   static Future<void> deletePrinter(int id) async {
     final d = await db;
     await d.delete('printers', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ---------- print log (Riwayat Cetak) ----------
+  static Future<int> insertPrintLog(PrintLogEntry e) async {
+    final d = await db;
+    final map = e.toMap()..remove('id');
+    return d.insert('print_log', map);
+  }
+
+  /// Seluruh catatan cetak, urut terbaru dulu. Agregasi hari ini /
+  /// per bulan dihitung dengan helper murni di models.dart.
+  static Future<List<PrintLogEntry>> printLog() async {
+    final d = await db;
+    final rows = await d.query('print_log',
+        orderBy: 'printed_at DESC, id DESC');
+    return rows.map(PrintLogEntry.fromMap).toList();
   }
 }

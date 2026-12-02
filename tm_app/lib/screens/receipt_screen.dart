@@ -278,6 +278,16 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           await AppDb.updateDocument(fresh);
           if (mounted) setState(() => _doc = fresh);
           final okPrint = await PrinterService.printText(fresh.renderedText);
+          if (okPrint) {
+            // Riwayat Cetak: satu pengiriman terkirim = satu lembar.
+            // Cetak ulang menekan tombol ini lagi = lembar baru.
+            await AppDb.insertPrintLog(PrintLogEntry(
+              printedAt: DateTime.now().toIso8601String(),
+              documentNumber: fresh.number,
+              customerName: fresh.customerName,
+              total: fresh.total,
+            ));
+          }
           msg = okPrint
               ? 'Struk terkirim ke printer.'
               : 'Gagal mengirim ke printer.';
