@@ -70,8 +70,9 @@ class _ImportJob {
   /// bulan berjalan; hanya boleh diganti lewat field manual "Bulan
   /// tagihan" — nilai bulan dari file Excel tidak pernah dipakai.
   String period = currentPeriod();
-  final TextEditingController periodCtrl =
-      TextEditingController(text: currentPeriod());
+  final TextEditingController periodCtrl = TextEditingController(
+    text: currentPeriod(),
+  );
 
   _ImportJob(this.name, this.bytes);
 }
@@ -284,13 +285,15 @@ class _ImportScreenState extends State<ImportScreen> {
             .toList();
         if (similar.length > 1) {
           job.warnings.add(
-              'Beberapa kolom mirip untuk: Rupiah tagihan (RP TAG/RPTAG). '
-              'Pilih kolom yang benar secara manual.');
+            'Beberapa kolom mirip untuk: Rupiah tagihan (RP TAG/RPTAG). '
+            'Pilih kolom yang benar secara manual.',
+          );
         }
       } else if (candidates.length > 1) {
         job.warnings.add(
-            'Beberapa kolom mirip untuk: ${_kFieldLabels[field]}. '
-            'Pilih kolom yang benar secara manual.');
+          'Beberapa kolom mirip untuk: ${_kFieldLabels[field]}. '
+          'Pilih kolom yang benar secara manual.',
+        );
       }
       if (candidates.isNotEmpty) job.mapping[field] = candidates.first.index;
     }
@@ -323,30 +326,32 @@ class _ImportScreenState extends State<ImportScreen> {
       // atau nilai manual pada field "Bulan tagihan". Kolom bulan dari
       // Excel tidak pernah dipakai, walau berisi bulan sebelumnya.
       final period = job.period;
-      final duplicate = idpel.isNotEmpty &&
+      final duplicate =
+          idpel.isNotEmpty &&
           (_existingIdpels.contains(idpel) || seen.contains(idpel));
       if (idpel.isNotEmpty) seen.add(idpel);
-      job.rows.add(_PreviewRow(
-        rowNumber: i + 1,
-        name: name,
-        idpel: idpel,
-        kddk: _at(row, job.mapping['kddk']),
-        tariff: tariff,
-        power: power,
-        meter: _at(row, job.mapping['meter']),
-        address: _at(row, job.mapping['address']),
-        phone: _at(row, job.mapping['phone']),
-        note: _at(row, job.mapping['note']),
-        amount: _parseAmount(_at(row, job.mapping['amount'])),
-        period: period,
-        valid: name.isNotEmpty && idpel.isNotEmpty,
-        duplicate: duplicate,
-      ));
+      job.rows.add(
+        _PreviewRow(
+          rowNumber: i + 1,
+          name: name,
+          idpel: idpel,
+          kddk: _at(row, job.mapping['kddk']),
+          tariff: tariff,
+          power: power,
+          meter: _at(row, job.mapping['meter']),
+          address: _at(row, job.mapping['address']),
+          phone: _at(row, job.mapping['phone']),
+          note: _at(row, job.mapping['note']),
+          amount: _parseAmount(_at(row, job.mapping['amount'])),
+          period: period,
+          valid: name.isNotEmpty && idpel.isNotEmpty,
+          duplicate: duplicate,
+        ),
+      );
     }
   }
 
-  int get _totalRows =>
-      _jobs.fold(0, (s, j) => s + j.rows.length);
+  int get _totalRows => _jobs.fold(0, (s, j) => s + j.rows.length);
   int get _totalValid =>
       _jobs.fold(0, (s, j) => s + j.rows.where((r) => r.valid).length);
   int get _totalProblem =>
@@ -364,11 +369,13 @@ class _ImportScreenState extends State<ImportScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Import')),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Import'),
+          ),
         ],
       ),
     );
@@ -426,23 +433,27 @@ class _ImportScreenState extends State<ImportScreen> {
           final id = await AppDb.insertCustomer(c);
           added++;
           if (r.amount > 0) {
-            await AppDb.upsertBill(Bill(
-              customerId: id,
-              period: r.period,
-              amount: r.amount,
-              adminFee: 0,
-            ));
+            await AppDb.upsertBill(
+              Bill(
+                customerId: id,
+                period: r.period,
+                amount: r.amount,
+                adminFee: 0,
+              ),
+            );
           }
           continue;
         }
         // Pelanggan lama yang diperbarui: RPTAG tetap membentuk tagihan.
         if (r.amount > 0) {
-          await AppDb.upsertBill(Bill(
-            customerId: c.id!,
-            period: r.period,
-            amount: r.amount,
-            adminFee: 0,
-          ));
+          await AppDb.upsertBill(
+            Bill(
+              customerId: c.id!,
+              period: r.period,
+              amount: r.amount,
+              adminFee: 0,
+            ),
+          );
         }
       }
       final record = ImportRecord(
@@ -456,17 +467,19 @@ class _ImportScreenState extends State<ImportScreen> {
         createdAt: DateTime.now().toIso8601String(),
       );
       final id = await AppDb.insertImportRecord(record);
-      records.add(ImportRecord(
-        id: id,
-        fileName: record.fileName,
-        sheetName: record.sheetName,
-        total: record.total,
-        added: record.added,
-        updated: record.updated,
-        skipped: record.skipped,
-        failed: record.failed,
-        createdAt: record.createdAt,
-      ));
+      records.add(
+        ImportRecord(
+          id: id,
+          fileName: record.fileName,
+          sheetName: record.sheetName,
+          total: record.total,
+          added: record.added,
+          updated: record.updated,
+          skipped: record.skipped,
+          failed: record.failed,
+          createdAt: record.createdAt,
+        ),
+      );
     }
     await _loadExisting();
     if (!mounted) return;
@@ -485,14 +498,20 @@ class _ImportScreenState extends State<ImportScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 children: [
                   const ScreenTitle('Import Pelanggan'),
-                  const Text('1. Pilih file',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white)),
+                  const Text(
+                    '1. Pilih file',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   const Text(
                     'Format .xlsx didukung. File .xls lama harus disimpan '
@@ -508,8 +527,10 @@ class _ImportScreenState extends State<ImportScreen> {
                   const SizedBox(height: 12),
                   // Revisi 2: daftar berkas selalu terlihat + tombol hapus.
                   if (_jobs.isEmpty)
-                    const Text('Belum ada berkas dipilih.',
-                        style: TextStyle(color: TmColors.textDim)),
+                    const Text(
+                      'Belum ada berkas dipilih.',
+                      style: TextStyle(color: TmColors.textDim),
+                    ),
                   for (var i = 0; i < _jobs.length; i++) _fileCard(i),
                   for (final job in _jobs)
                     if (job.error == null) _jobConfig(job),
@@ -527,8 +548,10 @@ class _ImportScreenState extends State<ImportScreen> {
                     // Revisi E: kebijakan duplikat dipindah ke sini —
                     // tepat di atas tombol Import — karena langkah
                     // pratinjau dihapus.
-                    const Text('Kebijakan duplikat',
-                        style: TextStyle(color: Colors.white)),
+                    const Text(
+                      'Kebijakan duplikat',
+                      style: TextStyle(color: Colors.white),
+                    ),
                     const SizedBox(height: 8),
                     _policySelector(),
                     const SizedBox(height: 12),
@@ -552,15 +575,14 @@ class _ImportScreenState extends State<ImportScreen> {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: const Icon(Icons.description_outlined,
-            color: TmColors.accent),
+        leading: const Icon(Icons.description_outlined, color: TmColors.accent),
         title: Text(job.name, style: const TextStyle(color: Colors.white)),
         subtitle: Text(
           job.error ??
               job.sheets
-                  .map((s) => s == job.sheet
-                      ? '$s: ${job.rows.length} baris'
-                      : s)
+                  .map(
+                    (s) => s == job.sheet ? '$s: ${job.rows.length} baris' : s,
+                  )
                   .join('\n'),
           style: const TextStyle(color: TmColors.textDim),
         ),
@@ -587,17 +609,23 @@ class _ImportScreenState extends State<ImportScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Divider(),
-          Text(job.name,
-              style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white)),
+          Text(
+            job.name,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 12),
-          const Text('2. Pilih sheet dan baris header',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+          const Text(
+            '2. Pilih sheet dan baris header',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: job.sheet,
@@ -663,11 +691,14 @@ class _ImportScreenState extends State<ImportScreen> {
             style: const TextStyle(color: TmColors.textDim),
           ),
           const SizedBox(height: 20),
-          const Text('3. Pemetaan kolom',
-              style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+          const Text(
+            '3. Pemetaan kolom',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 10),
           // Revisi D: pemetaan ringkas — 11 baris ramping dalam satu
           // kartu gelap (label kiri + dropdown kanan), bukan 11 field
@@ -684,8 +715,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   if (i > 0) const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
-                    child:
-                        _mappingRow(job, _kFieldLabels.keys.elementAt(i)),
+                    child: _mappingRow(job, _kFieldLabels.keys.elementAt(i)),
                   ),
                 ],
               ],
@@ -703,7 +733,8 @@ class _ImportScreenState extends State<ImportScreen> {
             controller: job.periodCtrl,
             decoration: const InputDecoration(
               labelText: 'Bulan tagihan (YYYY-MM)',
-              helperText: 'Bawaan bulan berjalan; bulan dari file tidak '
+              helperText:
+                  'Bawaan bulan berjalan; bulan dari file tidak '
                   'dipakai.',
               isDense: true,
             ),
@@ -751,8 +782,11 @@ class _ImportScreenState extends State<ImportScreen> {
             isDense: true,
             underline: const SizedBox.shrink(),
             dropdownColor: TmColors.card,
-            icon: const Icon(Icons.arrow_drop_down,
-                color: TmColors.textDim, size: 20),
+            icon: const Icon(
+              Icons.arrow_drop_down,
+              color: TmColors.textDim,
+              size: 20,
+            ),
             style: TextStyle(
               fontSize: 13,
               color: mapped ? TmColors.accent : TmColors.textDim,
@@ -765,8 +799,10 @@ class _ImportScreenState extends State<ImportScreen> {
               for (final c in job.columns)
                 DropdownMenuItem<int>(
                   value: c.index,
-                  child: Text('${c.letter} — ${c.name}',
-                      overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    '${c.letter} — ${c.name}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
             ],
             onChanged: (v) {
@@ -814,8 +850,10 @@ class ImportResultScreen extends StatelessWidget {
           children: [
             Expanded(
               child: ListView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 children: [
                   const ScreenTitle('Hasil Import'),
                   for (final r in records) _recordBlock(r),
@@ -849,21 +887,29 @@ class ImportResultScreen extends StatelessWidget {
                 color: TmColors.accent,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check,
-                  size: 44, color: TmColors.onAccent),
+              child: const Icon(
+                Icons.check,
+                size: 44,
+                color: TmColors.onAccent,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Import selesai',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+          const Text(
+            'Import selesai',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text('${r.fileName} • ${r.sheetName}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: TmColors.textDim)),
+          Text(
+            '${r.fileName} • ${r.sheetName}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: TmColors.textDim),
+          ),
           const SizedBox(height: 16),
           _statRow('Total baris', r.total),
           _statRow('Ditambahkan', r.added),
@@ -884,12 +930,107 @@ class ImportResultScreen extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(label,
-                style: const TextStyle(color: TmColors.textDim)),
+            child: Text(label, style: const TextStyle(color: TmColors.textDim)),
           ),
           Text('$value', style: const TextStyle(color: Colors.white)),
         ],
       ),
+    );
+  }
+}
+
+/// Dialog konfirmasi hapus SATU catatan Riwayat Import (Revisi Z —
+/// keputusan user 2026-12-03: Riwayat Import diberi akses hapus
+/// geser kiri seperti daftar pelanggan). Menyebut nama berkas dan
+/// menegaskan bahwa yang dihapus HANYA catatan riwayatnya — data
+/// pelanggan hasil import TIDAK ikut terhapus (penghapusan data per
+/// berkas adalah jalur Revisi X di sheet Pilih File, bukan di sini).
+/// Pola sama dengan dialog hapus pelanggan: Batal berupa tombol
+/// teks, Hapus merah. Mengembalikan true HANYA bila user menekan
+/// Hapus; Batal / tutup dialog mengembalikan false sehingga baris
+/// kembali ke tempatnya.
+Future<bool> confirmDeleteImportRecordDialog(
+  BuildContext context,
+  ImportRecord r,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus riwayat import ini?'),
+      content: Text(
+        "Catatan riwayat import '${r.fileName}' akan dihapus. "
+        'Hanya catatan riwayatnya yang dihapus. Data pelanggan hasil '
+        'import ini TIDAK ikut terhapus.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Dialog konfirmasi hapus SEMUA catatan Riwayat Import (Revisi Z —
+/// tombol "Hapus semua" di layar Riwayat Import). Penegasan sama
+/// dengan [confirmDeleteImportRecordDialog]: hanya catatan riwayat,
+/// data pelanggan hasil import TIDAK terpengaruh.
+Future<bool> confirmDeleteAllImportHistoryDialog(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus semua riwayat import?'),
+      content: const Text(
+        'Seluruh catatan Riwayat Import akan dihapus. '
+        'Hanya catatan riwayatnya yang dihapus. Data pelanggan hasil '
+        'import TIDAK ikut terhapus.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Latar yang tersingkap saat kartu Riwayat Import digeser ke kiri
+/// (Revisi Z): merah, ikon tempat sampah di kanan — pola yang sama
+/// dengan latar geser-hapus daftar Pelanggan.
+class _ImportDeleteBackground extends StatelessWidget {
+  const _ImportDeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.redAccent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 22),
+      child: const Icon(Icons.delete, color: Colors.white),
     );
   }
 }
@@ -921,6 +1062,27 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
     });
   }
 
+  /// Hapus satu catatan setelah geseran dikonfirmasi user (Revisi Z):
+  /// keluarkan baris dari daftar lebih dulu (syarat Dismissible), lalu
+  /// hapus baris import_history-nya dan muat ulang. HANYA catatan
+  /// riwayat — data pelanggan hasil import tidak disentuh.
+  Future<void> _deleteRecord(ImportRecord r) async {
+    setState(() => _records.removeWhere((e) => e.id == r.id));
+    if (r.id != null) await AppDb.deleteImportRecord(r.id!);
+    _load();
+  }
+
+  /// Tombol "Hapus semua" (Revisi Z): konfirmasi dulu, lalu kosongkan
+  /// seluruh catatan Riwayat Import dan muat ulang (daftar kosong
+  /// menampilkan keadaan kosong yang sudah ada). Data pelanggan hasil
+  /// import tidak terpengaruh.
+  Future<void> _deleteAll() async {
+    final ok = await confirmDeleteAllImportHistoryDialog(context);
+    if (!ok || !mounted) return;
+    await AppDb.deleteAllImportHistory();
+    _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -930,53 +1092,85 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const ScreenTitle('Riwayat Import'),
+              Row(
+                children: [
+                  const Expanded(child: ScreenTitle('Riwayat Import')),
+                  // Revisi Z: tombol hapus semua, hanya tampil bila
+                  // daftar tidak kosong.
+                  if (!_loading && _records.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: _deleteAll,
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: const Text('Hapus semua'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.redAccent,
+                      ),
+                    ),
+                ],
+              ),
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
                     : _records.isEmpty
-                        ? const EmptyState(
-                            icon: Icons.history,
-                            title: 'Belum ada riwayat import',
-                            message:
-                                'Hasil import Excel sebelumnya tampil di '
-                                'sini.',
-                          )
-                        : ListView.builder(
-                            itemCount: _records.length,
-                            itemBuilder: (ctx, i) {
-                              final r = _records[i];
-                              return Card(
-                                margin:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: ListTile(
-                                  leading: const Icon(
-                                      Icons.description_outlined,
-                                      color: TmColors.accent),
-                                  title: Text(r.fileName,
-                                      style: const TextStyle(
-                                          color: Colors.white)),
-                                  subtitle: Text(
-                                    '${r.sheetName} • '
-                                    'Total ${r.total} • Ditambahkan ${r.added} • '
-                                    'Diperbarui ${r.updated} • Dilewati ${r.skipped} • '
-                                    'Gagal ${r.failed}',
-                                    style: const TextStyle(
-                                        color: TmColors.textDim),
-                                  ),
-                                  trailing: const Icon(Icons.chevron_right,
-                                      color: TmColors.textDim),
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          ImportResultScreen(records: [r]),
-                                    ),
+                    ? const EmptyState(
+                        icon: Icons.history,
+                        title: 'Belum ada riwayat import',
+                        message:
+                            'Hasil import Excel sebelumnya tampil di '
+                            'sini.',
+                      )
+                    : ListView.builder(
+                        itemCount: _records.length,
+                        itemBuilder: (ctx, i) {
+                          final r = _records[i];
+                          // Revisi Z: geser ke kiri = hapus catatan,
+                          // pola sama dengan daftar Pelanggan —
+                          // dialog konfirmasi (confirmDismiss)
+                          // menentukan jadi/tidak; Batal
+                          // mengembalikan baris ke posisi semula.
+                          return Dismissible(
+                            key: ValueKey('import-history-${r.id}'),
+                            direction: DismissDirection.endToStart,
+                            background: const _ImportDeleteBackground(),
+                            confirmDismiss: (_) =>
+                                confirmDeleteImportRecordDialog(context, r),
+                            onDismissed: (_) => _deleteRecord(r),
+                            child: Card(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              child: ListTile(
+                                leading: const Icon(
+                                  Icons.description_outlined,
+                                  color: TmColors.accent,
+                                ),
+                                title: Text(
+                                  r.fileName,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                subtitle: Text(
+                                  '${r.sheetName} • '
+                                  'Total ${r.total} • Ditambahkan ${r.added} • '
+                                  'Diperbarui ${r.updated} • Dilewati ${r.skipped} • '
+                                  'Gagal ${r.failed}',
+                                  style: const TextStyle(
+                                    color: TmColors.textDim,
                                   ),
                                 ),
-                              );
-                            },
-                          ),
+                                trailing: const Icon(
+                                  Icons.chevron_right,
+                                  color: TmColors.textDim,
+                                ),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        ImportResultScreen(records: [r]),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
             ],
           ),

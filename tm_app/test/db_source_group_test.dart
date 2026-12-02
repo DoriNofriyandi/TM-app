@@ -5,11 +5,17 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tm_app/db.dart';
 import 'package:tm_app/models.dart';
 import 'package:tm_app/screens/home_screen.dart';
+import 'package:tm_app/screens/import_screen.dart';
 
 /// Tes level DB untuk Revisi X (hapus data per berkas Excel) memakai
 /// factory ffi agar AppDb bisa berjalan di mesin tes. Berkas DB uji
 /// berada di .dart_tool (terabaikan git); setUp membersihkan tabel
 /// yang relevan lewat AppDb.deleteAllData().
+///
+/// Berkas ini juga menampung tes DB Revisi Z (hapus catatan Riwayat
+/// Import): SEMUA tes yang menyentuh AppDb harus tinggal dalam satu
+/// berkas/isolate — dua berkas tes DB yang berjalan sejajar berebut
+/// berkas SQLite yang sama dan gagal "database is locked".
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
@@ -20,125 +26,139 @@ void main() {
     await AppDb.deleteAllData();
   });
 
-  Future<int> addCustomer(String idpel, String source) =>
-      AppDb.insertCustomer(Customer(
-        idpel: idpel,
-        name: 'Pelanggan $idpel',
-        sourceFile: source,
-      ));
+  Future<int> addCustomer(String idpel, String source) => AppDb.insertCustomer(
+    Customer(idpel: idpel, name: 'Pelanggan $idpel', sourceFile: source),
+  );
 
-  Future<void> addBill(int customerId) => AppDb.upsertBill(Bill(
-        customerId: customerId,
-        period: '2026-12',
-        amount: 50000,
-        adminFee: 3000,
-      ));
-
-  test(
-      'hapus kelompok berkas: pelanggan + tagihan kelompok sasaran hilang, '
-      'kelompok lain + dokumen + print_log + riwayat lain utuh (revisi X)',
-      () async {
-    // Kelompok sasaran: 2 pelanggan, masing-masing bertagihan.
-    final a1 = await addCustomer('111', 'RBM Diar.xlsx');
-    final a2 = await addCustomer('222', 'RBM Diar.xlsx');
-    await addBill(a1);
-    await addBill(a2);
-    // Kelompok lain + kelompok lama tanpa penanda: tidak boleh tersentuh.
-    final b1 = await addCustomer('333', 'Lain.xlsx');
-    await addBill(b1);
-    final c1 = await addCustomer('444', '');
-    await addBill(c1);
-    // Snapshot historis milik pelanggan sasaran: TIDAK ikut terhapus.
-    await AppDb.insertDocument(ReceiptDocument(
-      number: 'DOK-20261202-0001',
-      customerId: a1,
-      customerName: 'Pelanggan 111',
+  Future<void> addBill(int customerId) => AppDb.upsertBill(
+    Bill(
+      customerId: customerId,
       period: '2026-12',
       amount: 50000,
       adminFee: 3000,
-      renderedText: 'struk',
-      createdAt: '2026-12-02T10:00:00',
-    ));
-    await AppDb.insertPrintLog(PrintLogEntry(
-      printedAt: '2026-12-02T10:05:00',
-      documentNumber: 'DOK-20261202-0001',
-      customerName: 'Pelanggan 111',
-      total: 53000,
-    ));
-    // Riwayat import: entri berkas sasaran ikut hilang, entri lain utuh.
-    await AppDb.insertImportRecord(ImportRecord(
-      fileName: 'RBM Diar.xlsx',
-      sheetName: 'Lembar1',
-      total: 2,
-      added: 2,
-      updated: 0,
-      skipped: 0,
-      failed: 0,
-      createdAt: '2026-12-02T09:00:00',
-    ));
-    await AppDb.insertImportRecord(ImportRecord(
-      fileName: 'Lain.xlsx',
-      sheetName: 'Lembar1',
-      total: 1,
-      added: 1,
-      updated: 0,
-      skipped: 0,
-      failed: 0,
-      createdAt: '2026-12-02T09:30:00',
-    ));
+    ),
+  );
 
-    await AppDb.deleteSourceGroup('RBM Diar.xlsx');
+  test(
+    'hapus kelompok berkas: pelanggan + tagihan kelompok sasaran hilang, '
+    'kelompok lain + dokumen + print_log + riwayat lain utuh (revisi X)',
+    () async {
+      // Kelompok sasaran: 2 pelanggan, masing-masing bertagihan.
+      final a1 = await addCustomer('111', 'RBM Diar.xlsx');
+      final a2 = await addCustomer('222', 'RBM Diar.xlsx');
+      await addBill(a1);
+      await addBill(a2);
+      // Kelompok lain + kelompok lama tanpa penanda: tidak boleh tersentuh.
+      final b1 = await addCustomer('333', 'Lain.xlsx');
+      await addBill(b1);
+      final c1 = await addCustomer('444', '');
+      await addBill(c1);
+      // Snapshot historis milik pelanggan sasaran: TIDAK ikut terhapus.
+      await AppDb.insertDocument(
+        ReceiptDocument(
+          number: 'DOK-20261202-0001',
+          customerId: a1,
+          customerName: 'Pelanggan 111',
+          period: '2026-12',
+          amount: 50000,
+          adminFee: 3000,
+          renderedText: 'struk',
+          createdAt: '2026-12-02T10:00:00',
+        ),
+      );
+      await AppDb.insertPrintLog(
+        PrintLogEntry(
+          printedAt: '2026-12-02T10:05:00',
+          documentNumber: 'DOK-20261202-0001',
+          customerName: 'Pelanggan 111',
+          total: 53000,
+        ),
+      );
+      // Riwayat import: entri berkas sasaran ikut hilang, entri lain utuh.
+      await AppDb.insertImportRecord(
+        ImportRecord(
+          fileName: 'RBM Diar.xlsx',
+          sheetName: 'Lembar1',
+          total: 2,
+          added: 2,
+          updated: 0,
+          skipped: 0,
+          failed: 0,
+          createdAt: '2026-12-02T09:00:00',
+        ),
+      );
+      await AppDb.insertImportRecord(
+        ImportRecord(
+          fileName: 'Lain.xlsx',
+          sheetName: 'Lembar1',
+          total: 1,
+          added: 1,
+          updated: 0,
+          skipped: 0,
+          failed: 0,
+          createdAt: '2026-12-02T09:30:00',
+        ),
+      );
 
-    expect(await AppDb.customerCount(sourceFile: 'RBM Diar.xlsx'), 0);
-    expect(await AppDb.customerByIdpel('111'), isNull);
-    expect(await AppDb.customerByIdpel('222'), isNull);
-    expect(await AppDb.billsForCustomer(a1), isEmpty);
-    expect(await AppDb.billsForCustomer(a2), isEmpty);
-    // Kelompok lain utuh, pelanggan + tagihannya.
-    expect(await AppDb.customerCount(sourceFile: 'Lain.xlsx'), 1);
-    expect(await AppDb.customerCount(sourceFile: ''), 1);
-    expect(await AppDb.billsForCustomer(b1), hasLength(1));
-    expect(await AppDb.billsForCustomer(c1), hasLength(1));
-    // Snapshot historis tidak tersentuh.
-    expect(await AppDb.documentsForCustomer(a1), hasLength(1));
-    expect(await AppDb.printLog(), hasLength(1));
-    // Riwayat import: sasaran hilang, lainnya tetap.
-    final history = await AppDb.importHistory();
-    expect(history.map((r) => r.fileName), ['Lain.xlsx']);
-  });
+      await AppDb.deleteSourceGroup('RBM Diar.xlsx');
 
-  test('hapus kelompok lama "Import awal" (source kosong) (revisi X)',
-      () async {
-    final c1 = await addCustomer('555', '');
-    await addBill(c1);
-    final b1 = await addCustomer('666', 'RBM Diar.xlsx');
-    await addBill(b1);
+      expect(await AppDb.customerCount(sourceFile: 'RBM Diar.xlsx'), 0);
+      expect(await AppDb.customerByIdpel('111'), isNull);
+      expect(await AppDb.customerByIdpel('222'), isNull);
+      expect(await AppDb.billsForCustomer(a1), isEmpty);
+      expect(await AppDb.billsForCustomer(a2), isEmpty);
+      // Kelompok lain utuh, pelanggan + tagihannya.
+      expect(await AppDb.customerCount(sourceFile: 'Lain.xlsx'), 1);
+      expect(await AppDb.customerCount(sourceFile: ''), 1);
+      expect(await AppDb.billsForCustomer(b1), hasLength(1));
+      expect(await AppDb.billsForCustomer(c1), hasLength(1));
+      // Snapshot historis tidak tersentuh.
+      expect(await AppDb.documentsForCustomer(a1), hasLength(1));
+      expect(await AppDb.printLog(), hasLength(1));
+      // Riwayat import: sasaran hilang, lainnya tetap.
+      final history = await AppDb.importHistory();
+      expect(history.map((r) => r.fileName), ['Lain.xlsx']);
+    },
+  );
 
-    await AppDb.deleteSourceGroup('');
+  test(
+    'hapus kelompok lama "Import awal" (source kosong) (revisi X)',
+    () async {
+      final c1 = await addCustomer('555', '');
+      await addBill(c1);
+      final b1 = await addCustomer('666', 'RBM Diar.xlsx');
+      await addBill(b1);
 
-    expect(await AppDb.customerCount(sourceFile: ''), 0);
-    expect(await AppDb.billsForCustomer(c1), isEmpty);
-    expect(await AppDb.customerCount(sourceFile: 'RBM Diar.xlsx'), 1);
-    expect(await AppDb.billsForCustomer(b1), hasLength(1));
-  });
+      await AppDb.deleteSourceGroup('');
 
-  testWidgets(
-      'dialog konfirmasi hapus file menyebut nama berkas + jumlah '
+      expect(await AppDb.customerCount(sourceFile: ''), 0);
+      expect(await AppDb.billsForCustomer(c1), isEmpty);
+      expect(await AppDb.customerCount(sourceFile: 'RBM Diar.xlsx'), 1);
+      expect(await AppDb.billsForCustomer(b1), hasLength(1));
+    },
+  );
+
+  testWidgets('dialog konfirmasi hapus file menyebut nama berkas + jumlah '
       'terformat ribuan (revisi X)', (tester) async {
     bool? result;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(
-          builder: (ctx) => TextButton(
-            onPressed: () async {
-              result =
-                  await confirmDeleteSourceDialog(ctx, 'RBM Diar.xlsx', 1380);
-            },
-            child: const Text('buka'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await confirmDeleteSourceDialog(
+                  ctx,
+                  'RBM Diar.xlsx',
+                  1380,
+                );
+              },
+              child: const Text('buka'),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('buka'));
     await tester.pumpAndSettle();
     expect(find.text('Hapus file?'), findsOneWidget);
@@ -148,5 +168,120 @@ void main() {
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  // ---------- Revisi Z: hapus catatan Riwayat Import ----------
+
+  Future<int> addRecord(String fileName, String createdAt) =>
+      AppDb.insertImportRecord(
+        ImportRecord(
+          fileName: fileName,
+          sheetName: 'Lembar1',
+          total: 10,
+          added: 10,
+          updated: 0,
+          skipped: 0,
+          failed: 0,
+          createdAt: createdAt,
+        ),
+      );
+
+  test('hapus satu entri riwayat: hanya baris itu hilang, entri lain + '
+      'pelanggan hasil import utuh (revisi Z)', () async {
+    final id1 = await addRecord('RBM Diar.xlsx', '2026-12-02T09:00:00');
+    await addRecord('LBD mang asan.xlsx', '2026-12-02T10:00:00');
+    // Pelanggan hasil import berkas sasaran: TIDAK boleh ikut terhapus.
+    await addCustomer('111', 'RBM Diar.xlsx');
+
+    await AppDb.deleteImportRecord(id1);
+
+    final history = await AppDb.importHistory();
+    expect(history.map((r) => r.fileName), ['LBD mang asan.xlsx']);
+    expect(await AppDb.customerByIdpel('111'), isNotNull);
+    expect(await AppDb.customerCount(sourceFile: 'RBM Diar.xlsx'), 1);
+  });
+
+  test('hapus semua riwayat: import_history kosong, pelanggan hasil '
+      'import utuh (revisi Z)', () async {
+    await addRecord('RBM Diar.xlsx', '2026-12-02T09:00:00');
+    await addRecord('LBD mang asan.xlsx', '2026-12-02T10:00:00');
+    await addCustomer('222', 'LBD mang asan.xlsx');
+
+    await AppDb.deleteAllImportHistory();
+
+    expect(await AppDb.importHistory(), isEmpty);
+    expect(await AppDb.customerByIdpel('222'), isNotNull);
+  });
+
+  testWidgets('dialog hapus satu riwayat menyebut nama berkas + penegasan '
+      'hanya catatan (revisi Z)', (tester) async {
+    bool? result;
+    const record = ImportRecord(
+      id: 7,
+      fileName: 'RBM Diar.xlsx',
+      sheetName: 'Lembar1',
+      total: 1380,
+      added: 1380,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+      createdAt: '2026-12-02T09:00:00',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await confirmDeleteImportRecordDialog(ctx, record);
+              },
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus riwayat import ini?'), findsOneWidget);
+    expect(find.textContaining('RBM Diar.xlsx'), findsOneWidget);
+    expect(
+      find.textContaining('Hanya catatan riwayatnya yang dihapus'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('TIDAK ikut terhapus'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
+  testWidgets('dialog hapus semua riwayat: penegasan sama, Batal mengembalikan '
+      'false (revisi Z)', (tester) async {
+    bool? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (ctx) => TextButton(
+              onPressed: () async {
+                result = await confirmDeleteAllImportHistoryDialog(ctx);
+              },
+              child: const Text('buka'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus semua riwayat import?'), findsOneWidget);
+    expect(
+      find.textContaining('Hanya catatan riwayatnya yang dihapus'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('TIDAK ikut terhapus'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
   });
 }

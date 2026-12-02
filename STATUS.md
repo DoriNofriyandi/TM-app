@@ -1,6 +1,46 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, dan #12 (final) oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN
+
+## Revisi lanjutan Z — Riwayat Import Bisa Dihapus (oleh DN, 2026-12-03 dini hari)
+
+Permintaan user dari screenshot Riwayat Import: layar itu diberi
+akses hapus — geser ke kiri seperti data pelanggan, atau tombol
+hapus semua. Dikerjakan KEDUANYA. Yang dihapus HANYA catatan
+riwayatnya; data pelanggan hasil import TIDAK ikut terhapus
+(penghapusan DATA per berkas tetap jalur Revisi X di sheet Pilih
+File — sengaja tidak dicampur).
+
+- **Geser ke kiri per kartu** Riwayat Import: Dismissible pola
+  yang sama dengan daftar Pelanggan Revisi K (latar merah ikon
+  tempat sampah `_ImportDeleteBackground` di import_screen.dart,
+  confirmDismiss lewat dialog). Dialog baru
+  `confirmDeleteImportRecordDialog`: judul "Hapus riwayat import
+  ini?", menyebut nama berkas, dan menegaskan "Hanya catatan
+  riwayatnya yang dihapus. Data pelanggan hasil import ini TIDAK
+  ikut terhapus."; Batal mengembalikan baris ke posisi semula.
+- **Tombol "Hapus semua"** (TextButton.icon merah di baris judul,
+  hanya tampil bila daftar tidak kosong) → dialog
+  `confirmDeleteAllImportHistoryDialog` ("Hapus semua riwayat
+  import?", penegasan yang sama) → seluruh catatan dihapus; daftar
+  kosong menampilkan EmptyState yang sudah ada.
+- **Metode AppDb baru**: `deleteImportRecord(id)` dan
+  `deleteAllImportHistory()` — keduanya hanya menyentuh tabel
+  import_history. `_deleteRecord` mengeluarkan baris dari daftar
+  lebih dulu (syarat Dismissible) lalu menghapus + memuat ulang.
+  Perilaku mengetuk kartu (membuka ringkasan Hasil Import) tidak
+  berubah.
+- **Tes**: +4 di test/db_source_group_test.dart (2 DB: hapus satu
+  entri — entri lain + pelanggan utuh; hapus semua — riwayat
+  kosong, pelanggan utuh; 2 widget dialog: nama berkas + kalimat
+  penegasan, Batal → false). Tes DB Revisi Z SENGAJA digabung ke
+  berkas tes DB Revisi X: dua berkas tes DB terpisah berjalan
+  sejajar dan berebut berkas SQLite yang sama ("database is
+  locked") — semua tes AppDb harus satu berkas/isolate.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (29 info
+deprecated_member_use bawaan fork Flutter — sama persis baseline
+Revisi Y); `flutter test` **58/58 lulus** (54 lama + 4 baru).
 
 ## Revisi lanjutan Y — Tombol Import/RBM + Pill File Lebih Kecil (oleh DN, 2026-12-03 dini hari)
 

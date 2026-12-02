@@ -26,13 +26,17 @@ class AppDb {
       onUpgrade: (d, oldV, newV) async {
         if (oldV < 2) {
           await d.execute(
-              "ALTER TABLE customers ADD COLUMN kddk TEXT DEFAULT ''");
+            "ALTER TABLE customers ADD COLUMN kddk TEXT DEFAULT ''",
+          );
           await d.execute(
-              "ALTER TABLE customers ADD COLUMN meter_no TEXT DEFAULT ''");
+            "ALTER TABLE customers ADD COLUMN meter_no TEXT DEFAULT ''",
+          );
           await d.execute(
-              "ALTER TABLE customers ADD COLUMN note TEXT DEFAULT ''");
+            "ALTER TABLE customers ADD COLUMN note TEXT DEFAULT ''",
+          );
           await d.execute(
-              "ALTER TABLE customers ADD COLUMN updated_at TEXT DEFAULT ''");
+            "ALTER TABLE customers ADD COLUMN updated_at TEXT DEFAULT ''",
+          );
           await _createDocuments(d);
           await _createImportHistory(d);
           await _createTemplates(d);
@@ -41,7 +45,8 @@ class AppDb {
         if (oldV < 3) {
           // Revisi C: penanda berkas Excel asal import per pelanggan.
           await d.execute(
-              "ALTER TABLE customers ADD COLUMN source_file TEXT DEFAULT ''");
+            "ALTER TABLE customers ADD COLUMN source_file TEXT DEFAULT ''",
+          );
         }
         if (oldV < 4) {
           // Riwayat Cetak: catatan kejadian cetak struk.
@@ -147,19 +152,22 @@ class AppDb {
   // ---------- settings ----------
   static Future<String?> getSetting(String key) async {
     final d = await db;
-    final rows =
-        await d.query('settings', where: 'key = ?', whereArgs: [key], limit: 1);
+    final rows = await d.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return rows.first['value']?.toString();
   }
 
   static Future<void> setSetting(String key, String value) async {
     final d = await db;
-    await d.insert(
-      'settings',
-      {'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await d.insert('settings', {
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   static Future<int> globalAdminFee() async {
@@ -177,29 +185,40 @@ class AppDb {
     final args = <Object?>[archived ? 1 : 0];
     if (query.isNotEmpty) {
       where.write(
-          ' AND (name LIKE ? OR idpel LIKE ? OR address LIKE ? OR kddk LIKE ?)');
+        ' AND (name LIKE ? OR idpel LIKE ? OR address LIKE ? OR kddk LIKE ?)',
+      );
       final q = '%$query%';
       args.addAll([q, q, q, q]);
     }
-    final rows = await d.query('customers',
-        where: where.toString(),
-        whereArgs: args,
-        orderBy: 'name COLLATE NOCASE ASC');
+    final rows = await d.query(
+      'customers',
+      where: where.toString(),
+      whereArgs: args,
+      orderBy: 'name COLLATE NOCASE ASC',
+    );
     return rows.map(Customer.fromMap).toList();
   }
 
   static Future<Customer?> customerById(int id) async {
     final d = await db;
-    final rows =
-        await d.query('customers', where: 'id = ?', whereArgs: [id], limit: 1);
+    final rows = await d.query(
+      'customers',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return Customer.fromMap(rows.first);
   }
 
   static Future<Customer?> customerByIdpel(String idpel) async {
     final d = await db;
-    final rows = await d.query('customers',
-        where: 'idpel = ?', whereArgs: [idpel], limit: 1);
+    final rows = await d.query(
+      'customers',
+      where: 'idpel = ?',
+      whereArgs: [idpel],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return Customer.fromMap(rows.first);
   }
@@ -230,8 +249,12 @@ class AppDb {
 
   static Future<void> setArchived(int id, bool archived) async {
     final d = await db;
-    await d.update('customers', {'archived': archived ? 1 : 0},
-        where: 'id = ?', whereArgs: [id]);
+    await d.update(
+      'customers',
+      {'archived': archived ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
   }
 
   static Future<void> archiveCustomer(int id) => setArchived(id, true);
@@ -252,8 +275,10 @@ class AppDb {
   /// Jumlah pelanggan; bila [sourceFile] diisi, hanya pelanggan dari
   /// berkas Excel itu yang dihitung (dipakai statistik kepala layar
   /// Pelanggan — Revisi N).
-  static Future<int> customerCount(
-      {bool archived = false, String? sourceFile}) async {
+  static Future<int> customerCount({
+    bool archived = false,
+    String? sourceFile,
+  }) async {
     final d = await db;
     final where = StringBuffer('archived = ?');
     final args = <Object?>[archived ? 1 : 0];
@@ -262,7 +287,9 @@ class AppDb {
       args.add(sourceFile);
     }
     final r = await d.rawQuery(
-        'SELECT COUNT(*) AS c FROM customers WHERE $where', args);
+      'SELECT COUNT(*) AS c FROM customers WHERE $where',
+      args,
+    );
     return (r.first['c'] as num).toInt();
   }
 
@@ -271,9 +298,10 @@ class AppDb {
   static Future<List<String>> customerSources({bool archived = false}) async {
     final d = await db;
     final rows = await d.rawQuery(
-        'SELECT source_file AS s, MAX(id) AS m FROM customers '
-        'WHERE archived = ? GROUP BY source_file ORDER BY m DESC',
-        [archived ? 1 : 0]);
+      'SELECT source_file AS s, MAX(id) AS m FROM customers '
+      'WHERE archived = ? GROUP BY source_file ORDER BY m DESC',
+      [archived ? 1 : 0],
+    );
     return rows.map((r) => (r['s'] ?? '').toString()).toList();
   }
 
@@ -337,53 +365,71 @@ class AppDb {
   // ---------- bills ----------
   static Future<Bill?> billFor(int customerId, String period) async {
     final d = await db;
-    final rows = await d.query('bills',
-        where: 'customer_id = ? AND period = ?',
-        whereArgs: [customerId, period],
-        limit: 1);
+    final rows = await d.query(
+      'bills',
+      where: 'customer_id = ? AND period = ?',
+      whereArgs: [customerId, period],
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return Bill.fromMap(rows.first);
   }
 
   static Future<Bill?> latestBill(int customerId) async {
     final d = await db;
-    final rows = await d.query('bills',
-        where: 'customer_id = ?',
-        whereArgs: [customerId],
-        orderBy: 'period DESC',
-        limit: 1);
+    final rows = await d.query(
+      'bills',
+      where: 'customer_id = ?',
+      whereArgs: [customerId],
+      orderBy: 'period DESC',
+      limit: 1,
+    );
     if (rows.isEmpty) return null;
     return Bill.fromMap(rows.first);
   }
 
   static Future<List<Bill>> billsForCustomer(int customerId) async {
     final d = await db;
-    final rows = await d.query('bills',
-        where: 'customer_id = ?', whereArgs: [customerId], orderBy: 'period DESC');
+    final rows = await d.query(
+      'bills',
+      where: 'customer_id = ?',
+      whereArgs: [customerId],
+      orderBy: 'period DESC',
+    );
     return rows.map(Bill.fromMap).toList();
   }
 
   static Future<void> upsertBill(Bill b) async {
     final d = await db;
-    await d.insert('bills', b.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    await d.insert(
+      'bills',
+      b.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   static Future<void> setBillStatus(int billId, String status) async {
     final d = await db;
-    await d.update('bills', {'status': status},
-        where: 'id = ?', whereArgs: [billId]);
+    await d.update(
+      'bills',
+      {'status': status},
+      where: 'id = ?',
+      whereArgs: [billId],
+    );
   }
 
   static Future<Map<String, int>> periodStats(String period) async {
     final d = await db;
-    final r = await d.rawQuery('''
+    final r = await d.rawQuery(
+      '''
       SELECT
         COALESCE(SUM(CASE WHEN status = 'unpaid' THEN 1 ELSE 0 END), 0) AS unpaid_count,
         COALESCE(SUM(CASE WHEN status = 'unpaid' THEN amount + admin_fee ELSE 0 END), 0) AS unpaid_total,
         COALESCE(SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END), 0) AS paid_count
       FROM bills WHERE period = ?
-    ''', [period]);
+    ''',
+      [period],
+    );
     final m = r.first;
     return {
       'unpaid_count': (m['unpaid_count'] as num).toInt(),
@@ -397,14 +443,16 @@ class AppDb {
     final d = await db;
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final prefix =
-        'DOK-${now.year}${two(now.month)}${two(now.day)}-';
+    final prefix = 'DOK-${now.year}${two(now.month)}${two(now.day)}-';
     final rnd = Random();
     for (var i = 0; i < 50; i++) {
-      final candidate =
-          '$prefix${(1000 + rnd.nextInt(9000)).toString()}';
-      final rows = await d.query('documents',
-          where: 'number = ?', whereArgs: [candidate], limit: 1);
+      final candidate = '$prefix${(1000 + rnd.nextInt(9000)).toString()}';
+      final rows = await d.query(
+        'documents',
+        where: 'number = ?',
+        whereArgs: [candidate],
+        limit: 1,
+      );
       if (rows.isEmpty) return candidate;
     }
     return '$prefix${now.millisecondsSinceEpoch % 10000}';
@@ -423,12 +471,15 @@ class AppDb {
   }
 
   static Future<List<ReceiptDocument>> documentsForCustomer(
-      int customerId) async {
+    int customerId,
+  ) async {
     final d = await db;
-    final rows = await d.query('documents',
-        where: 'customer_id = ?',
-        whereArgs: [customerId],
-        orderBy: 'created_at DESC, id DESC');
+    final rows = await d.query(
+      'documents',
+      where: 'customer_id = ?',
+      whereArgs: [customerId],
+      orderBy: 'created_at DESC, id DESC',
+    );
     return rows.map(ReceiptDocument.fromMap).toList();
   }
 
@@ -436,10 +487,12 @@ class AppDb {
     final d = await db;
     final rows = query.isEmpty
         ? await d.query('documents', orderBy: 'created_at DESC, id DESC')
-        : await d.query('documents',
+        : await d.query(
+            'documents',
             where: 'number LIKE ? OR customer_name LIKE ?',
             whereArgs: ['%$query%', '%$query%'],
-            orderBy: 'created_at DESC, id DESC');
+            orderBy: 'created_at DESC, id DESC',
+          );
     return rows.map(ReceiptDocument.fromMap).toList();
   }
 
@@ -452,22 +505,43 @@ class AppDb {
 
   static Future<List<ImportRecord>> importHistory() async {
     final d = await db;
-    final rows =
-        await d.query('import_history', orderBy: 'created_at DESC, id DESC');
+    final rows = await d.query(
+      'import_history',
+      orderBy: 'created_at DESC, id DESC',
+    );
     return rows.map(ImportRecord.fromMap).toList();
+  }
+
+  /// Revisi Z: hapus SATU catatan Riwayat Import (geser kiri di layar
+  /// Riwayat Import). Hanya baris import_history itu yang dihapus —
+  /// data pelanggan hasil import TIDAK disentuh (penghapusan data per
+  /// berkas adalah jalur Revisi X di sheet Pilih File).
+  static Future<void> deleteImportRecord(int id) async {
+    final d = await db;
+    await d.delete('import_history', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Revisi Z: hapus SELURUH catatan Riwayat Import (tombol "Hapus
+  /// semua"). Sama seperti [deleteImportRecord]: hanya catatan
+  /// riwayat — data pelanggan hasil import TIDAK disentuh.
+  static Future<void> deleteAllImportHistory() async {
+    final d = await db;
+    await d.delete('import_history');
   }
 
   // ---------- templates ----------
   static Future<List<ReceiptTemplate>> templates() async {
     final d = await db;
-    final rows = await d.query('templates', orderBy: 'is_default DESC, name ASC');
+    final rows = await d.query(
+      'templates',
+      orderBy: 'is_default DESC, name ASC',
+    );
     return rows.map(ReceiptTemplate.fromMap).toList();
   }
 
   static Future<ReceiptTemplate?> defaultTemplate() async {
     final d = await db;
-    var rows = await d.query('templates',
-        where: 'is_default = 1', limit: 1);
+    var rows = await d.query('templates', where: 'is_default = 1', limit: 1);
     if (rows.isEmpty) rows = await d.query('templates', limit: 1);
     if (rows.isEmpty) return null;
     return ReceiptTemplate.fromMap(rows.first);
@@ -492,7 +566,10 @@ class AppDb {
   // ---------- printers ----------
   static Future<List<PrinterConfig>> printers() async {
     final d = await db;
-    final rows = await d.query('printers', orderBy: 'is_default DESC, name ASC');
+    final rows = await d.query(
+      'printers',
+      orderBy: 'is_default DESC, name ASC',
+    );
     return rows.map(PrinterConfig.fromMap).toList();
   }
 
@@ -531,8 +608,10 @@ class AppDb {
   /// per bulan dihitung dengan helper murni di models.dart.
   static Future<List<PrintLogEntry>> printLog() async {
     final d = await db;
-    final rows = await d.query('print_log',
-        orderBy: 'printed_at DESC, id DESC');
+    final rows = await d.query(
+      'print_log',
+      orderBy: 'printed_at DESC, id DESC',
+    );
     return rows.map(PrintLogEntry.fromMap).toList();
   }
 }
