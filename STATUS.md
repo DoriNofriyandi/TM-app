@@ -13,19 +13,35 @@ Terakhir diperbarui: 2026-12-02 oleh DN
   (lihat `KOLABORASI.md`).
 - Repo git disiapkan + protokol kolaborasi DN ↔ OpenCode ditulis.
 
+## Kode v1 selesai (oleh DN, 2026-12-02)
+
+- Fondasi: gerbang Aktivasi → Beranda; heartbeat tiap 2 menit.
+- Aktivasi Supabase sesuai kontrak di `KOLABORASI.md`
+  (CATATAN: bentuk balikan RPC tm_activate_device belum teramati langsung —
+  parsing dibuat fleksibel; verifikasi saat aktivasi pertama di perangkat nyata).
+- SQLite: pelanggan, tagihan (YYYY-MM), pengaturan/template.
+- Pelanggan: cari, tambah/ubah, detail, tambah tagihan, tandai lunas.
+- Impor Excel multi-berkas + daftar berkas (revisi 2), periode bawaan bulan
+  berjalan (revisi 3), RPTAG membentuk tagihan.
+- Struk: Cetak Struk selalu aktif, nominal "-" tanpa tagihan (revisi 1);
+  template bisa diedit + tombol sisip "Jam dokumen" `{{document_time}}`
+  (revisi 4); cetak Bluetooth (print_bluetooth_thermal).
+- `flutter analyze`: 0 error. Tes unit logika struk/periode ada di
+  `tm_app/test/widget_test.dart`.
+
 ## Sedang / hambatan
 
-- **Build APK di mesin DN masih gagal**: Gradle mati di tengah build karena RAM
-  mesin DN (sel bersama) tersisa ±1 GB dari 8 GB. Pengaturan heap sudah dirampingkan
-  ke 1 GB dan penyebab lama (berkas induk menimpa 3 GB) sudah dibetulkan; percobaan
-  ke-5 (2026-12-02) tetap gagal di pesan daemon. Akan dicoba ulang berkala; build
-  di HP (OpenCode) adalah jalur alternatif yang sah.
-- Kode aplikasi BELUM ditulis — `lib/main.dart` masih templat bawaan Flutter.
+- **Build APK di mesin DN masih gagal**: proses Gradle dibunuh paksa sistem
+  (RAM server fisik penuh oleh pemakai lain; sisa bebas ±900 MB dari 8 GB).
+  Sudah dibuktikan bukan salah konfigurasi/jaringan/sistem berkas. Lingkaran
+  12x percobaan otomatis (heap 512 MB) pada 2026-12-02 habis tanpa hasil.
+  Jalur utama sekarang: **GitHub Actions** (build di server GitHub) dan/atau
+  build di HP lewat OpenCode.
 
 ## Berikutnya (siapa pun yang mulai duluan)
 
-1. Tulis fondasi aplikasi: tema + navigasi (Aktivasi → Beranda).
-2. Aktivasi perangkat sesuai kontrak di `KOLABORASI.md` + heartbeat.
-3. Basis data SQLite: pelanggan, tagihan bulanan (YYYY-MM), transaksi.
-4. Impor Excel multi-berkas (revisi 2 & 3), daftar pelanggan, detail pelanggan.
-5. Struk + cetak Bluetooth 58mm, termasuk `{{document_time}}` (revisi 1 & 4).
+1. Push repo ini ke GitHub (menunggu link repo privat dari Dori), lalu pasang
+   workflow GitHub Actions untuk build APK otomatis tiap push.
+2. Uji di perangkat nyata: aktivasi dengan kode asli, impor berkas WO asli,
+   cetak ke printer RPP02N.
+3. Lanjutkan fitur: ekspor Excel, arsip pelanggan, OCR (menyusul).

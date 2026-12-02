@@ -1,30 +1,49 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+// Tes unit dasar untuk logika struk dan periode berjalan.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'package:tm_app/main.dart';
+import 'package:tm_app/models.dart';
+import 'package:tm_app/receipt.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('struk tanpa tagihan memakai nominal "-" (revisi 1)', () {
+    const c = Customer(idpel: '12345', name: 'Budi', tariff: 'R1', powerVa: 900);
+    final out = renderReceipt(
+      template: kDefaultTemplate,
+      customer: c,
+      bill: null,
+      now: DateTime(2026, 12, 2, 18, 5),
+    );
+    expect(out.contains('Budi'), isTrue);
+    expect(out.contains('Tagihan : -'), isTrue);
+    expect(out.contains('Total   : -'), isTrue);
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  test('placeholder jam dokumen terisi format HH:mm (revisi 4)', () {
+    const c = Customer(idpel: '12345', name: 'Budi');
+    final out = renderReceipt(
+      template: '{{document_time}}',
+      customer: c,
+      bill: null,
+      now: DateTime(2026, 12, 2, 18, 5),
+    );
+    expect(out, '18:05');
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  test('struk dengan tagihan menjumlahkan admin ke total', () {
+    const c = Customer(idpel: '12345', name: 'Budi');
+    const b = Bill(
+        customerId: 1, period: '2026-12', amount: 50000, adminFee: 2500);
+    final out = renderReceipt(
+      template: kDefaultTemplate,
+      customer: c,
+      bill: b,
+      now: DateTime(2026, 12, 2, 9, 30),
+    );
+    expect(out.contains('Rp52.500'), isTrue);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  test('format periode berjalan YYYY-MM', () {
+    expect(currentPeriod().length, 7);
+    expect(currentPeriod()[4], '-');
   });
 }
