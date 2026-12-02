@@ -1,0 +1,19 @@
+# Log build lokal
+*.log
+
+# Flutter / Dart
+tm_app/.dart_tool/
+tm_app/build/
+tm_app/.flutter-plugins
+tm_app/.flutter-plugins-dependencies
+tm_app/.packages
+
+# Android
+tm_app/android/local.properties
+tm_app/android/.gradle/
+tm_app/android/app/build/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
