@@ -51,6 +51,10 @@ String formatRupiahPlain(int v) => NumberFormat('#,###', 'id_ID').format(v);
 /// - Revisi A: bila nominal kosong, baris template yang memuat
 ///   {{billing_amount}} DIHILANGKAN dari hasil render (pratinjau maupun
 ///   cetak); baris lain tidak berubah.
+/// - Revisi G: {{document_date}} dan {{document_time}} SELALU dihitung
+///   dari waktu saat render/cetak ([now], bawaan `DateTime.now()`),
+///   BUKAN dari tanggal pembuatan dokumen atau tanggal tagihan.
+///   Format: tanggal dd/MM/yyyy, jam 24 jam HH:mm.
 /// - [periodOverride]/[amountOverride]/[adminFee] dipakai dokumen rincian
 ///   untuk snapshot yang bisa diedit (sheet tombol TM hijau).
 String renderReceipt({

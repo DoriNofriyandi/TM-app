@@ -1,6 +1,40 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN
+Terakhir diperbarui: 2026-12-02 oleh DN; catatan build #10 oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN
+
+## Revisi lanjutan G/H (oleh DN, 2026-12-02 malam, lanjutan)
+
+Dari screenshot user atas editor Template Baru (placeholder tanggal di
+pratinjau masih menampilkan contoh lama 02/11/2026 dari data contoh,
+dan chip placeholder dinilai terlalu besar):
+
+- **Revisi G — Tanggal & jam dokumen = saat render/cetak**: ditemukan
+  akar masalahnya — `renderReceipt` sendiri sudah benar (bawaan
+  `DateTime.now()`, format dd/MM/yyyy dan HH:mm), tetapi PEMANGGILNYA
+  mengoper waktu lain: Rincian Tagihan mengoper tanggal PEMBUATAN
+  dokumen (`doc.createdAt`) dan pratinjau editor mengoper contoh tetap
+  `DateTime(2026, 11, 2, 9, 30)`. Keduanya kini TIDAK mengoper `now`
+  lagi, jadi {{document_date}} = tanggal hari ini (dd/MM/yyyy, contoh
+  02/11/2026) dan {{document_time}} = jam saat itu juga (HH:mm 24 jam)
+  di semua render. Selain itu tombol Cetak di Rincian Tagihan kini
+  ME-RENDER ULANG struk tepat sebelum mengirim ke printer (hasil render
+  segar disimpan ke dokumen + ditampilkan), supaya jam pada cetakan
+  adalah jam mencetak dan pratinjau = cetakan. Nama placeholder tidak
+  berubah; template lama/bawaan tetap berlaku. Tes baru: format persis
+  "02/11/2026 19:05" + pola regex dd/MM/yyyy & HH:mm, dan nilai bawaan
+  (tanpa argumen now) berasal dari waktu render.
+- **Revisi H — Chip placeholder kecil dan rapi**: chip di editor
+  template diganti dari ActionChip bawaan besar menjadi chip ringkas:
+  teks 12.5px, labelPadding horizontal 5, padding horizontal 3,
+  `MaterialTapTargetSize.shrinkWrap` + `VisualDensity.compact`, Wrap
+  spacing/runSpacing 6. Semua 10 chip tetap ada dengan urutan sama
+  ("Jam dokumen" terakhir). Tes widget baru memastikan 10 chip tampil
+  dan tinggi chip < 36px.
+
+Verifikasi: `flutter analyze` **0 error, 0 warning** (27 info
+deprecated_member_use bawaan fork Flutter — bertambah 1 dari berkas
+tes yang kini mengimpor material.dart); `flutter test` **13/13 lulus**
+(10 lama + 2 tes Revisi G + 1 tes widget Revisi H).
 
 ## Revisi lanjutan D/E/F (oleh DN, 2026-12-02 malam, lanjutan)
 

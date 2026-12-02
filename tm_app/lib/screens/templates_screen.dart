@@ -229,11 +229,12 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
       tariff: 'R1',
       powerVa: 1300,
     );
+    // Revisi G: pratinjau memakai tanggal/jam SAAT INI juga (renderReceipt
+    // bawaan DateTime.now()) agar yang dilihat user = yang tercetak.
     return renderReceipt(
       template: _content.text,
       customer: sample,
       bill: null,
-      now: DateTime(2026, 11, 2, 9, 30),
       periodOverride: '2026-11',
       amountOverride: 100000,
       adminFee: 2500,
@@ -288,15 +289,24 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
               ),
             ),
             const SizedBox(height: 10),
+            // Revisi H: chip placeholder kecil dan rapi — padding kecil,
+            // teks 12.5px, jarak rapat konsisten; tetap mudah ditekan.
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 6,
+              runSpacing: 6,
               children: [
                 for (final p in kPlaceholders)
                   ActionChip(
                     label: Text(p['label']!),
                     backgroundColor: TmColors.card,
-                    labelStyle: const TextStyle(color: Colors.white),
+                    labelStyle:
+                        const TextStyle(color: Colors.white, fontSize: 12.5),
+                    labelPadding:
+                        const EdgeInsets.symmetric(horizontal: 5),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 3, vertical: 0),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
                     side: const BorderSide(color: Color(0xFF3A4A44)),
                     onPressed: () => _insert(p['value']!),
                   ),

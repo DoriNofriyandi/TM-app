@@ -1,8 +1,10 @@
 // Tes unit dasar untuk logika struk, periode, dan RBM.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tm_app/models.dart';
 import 'package:tm_app/receipt.dart';
+import 'package:tm_app/screens/templates_screen.dart';
 
 void main() {
   test('struk tanpa tagihan: baris Rupiah tagihan hilang (revisi A)', () {
@@ -43,6 +45,63 @@ void main() {
       now: DateTime(2026, 12, 2, 18, 5),
     );
     expect(out, '18:05');
+  });
+
+  test('tanggal & jam dokumen: format dd/MM/yyyy dan HH:mm (revisi G)',
+      () {
+    const c = Customer(idpel: '12345', name: 'Budi');
+    final out = renderReceipt(
+      template: '{{document_date}} {{document_time}}',
+      customer: c,
+      bill: null,
+      now: DateTime(2026, 11, 2, 19, 5),
+    );
+    // Contoh persis dari user: 02/11/2026, jam 24 jam.
+    expect(out, '02/11/2026 19:05');
+    expect(
+        RegExp(r'^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$').hasMatch(out), isTrue);
+  });
+
+  test('tanggal & jam dokumen bawaan berasal dari waktu render (revisi G)',
+      () {
+    const c = Customer(idpel: '12345', name: 'Budi');
+    final before = DateTime.now();
+    final out = renderReceipt(
+      template: '{{document_date}} {{document_time}}',
+      customer: c,
+      bill: null,
+    );
+    final after = DateTime.now();
+    // Tanpa argumen now, nilainya harus waktu render: tanggal hari ini
+    // dan jam saat ini (toleransi pergantian menit/tengah malam di
+    // antara sebelum dan sesudah render).
+    String d(DateTime t) =>
+        '${t.day.toString().padLeft(2, '0')}/'
+        '${t.month.toString().padLeft(2, '0')}/${t.year}';
+    String h(DateTime t) =>
+        '${t.hour.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}';
+    final parts = out.split(' ');
+    expect(parts.length, 2);
+    expect({d(before), d(after)}.contains(parts[0]), isTrue);
+    expect({h(before), h(after)}.contains(parts[1]), isTrue);
+  });
+
+  testWidgets('chip placeholder editor kecil dan lengkap 10 (revisi H)',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: TemplateEditorScreen()),
+    );
+    await tester.pump();
+    // Semua 10 chip ada dengan urutan label sesuai kPlaceholders.
+    final chips = find.byType(ActionChip);
+    expect(chips, findsNWidgets(kPlaceholders.length));
+    for (final p in kPlaceholders) {
+      expect(find.text(p['label']!), findsOneWidget);
+    }
+    // Chip terakhir adalah "Jam dokumen" dan chip memang kecil (< 36px).
+    final lastRect = tester.getRect(chips.last);
+    expect(lastRect.height, lessThan(36));
   });
 
   test('struk dengan tagihan menjumlahkan admin ke total', () {

@@ -73,11 +73,13 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   }
 
   String _render(ReceiptDocument doc) {
+    // Revisi G: JANGAN oper tanggal pembuatan dokumen — {{document_date}}
+    // dan {{document_time}} harus waktu saat render/cetak (renderReceipt
+    // memakai DateTime.now() secara bawaan).
     return renderReceipt(
       template: _template,
       customer: widget.customer,
       bill: null,
-      now: DateTime.tryParse(doc.createdAt) ?? DateTime.now(),
       periodOverride: doc.period,
       amountOverride: doc.amount,
       clearAmount: doc.amount == null,
@@ -268,7 +270,14 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         if (!okConnect) {
           msg = 'Gagal tersambung ke printer.';
         } else {
-          final okPrint = await PrinterService.printText(doc.renderedText);
+          // Revisi G: render ulang tepat sebelum mencetak supaya tanggal
+          // dan jam pada struk adalah saat mencetak, bukan saat dokumen
+          // dibuat. Hasil render segar disimpan + ditampilkan agar
+          // pratinjau sama persis dengan yang tercetak.
+          final fresh = doc.copyWith(renderedText: _render(doc));
+          await AppDb.updateDocument(fresh);
+          if (mounted) setState(() => _doc = fresh);
+          final okPrint = await PrinterService.printText(fresh.renderedText);
           msg = okPrint
               ? 'Struk terkirim ke printer.'
               : 'Gagal mengirim ke printer.';
