@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -217,22 +218,46 @@ class _NoteLine {
   }
 }
 
+/// Gaya tampilan SELURUH isi catatan (Revisi AT — permintaan
+/// user 2026-12-03): bebas (satu teks utuh), ceklis (semua
+/// baris jadi daftar centang), atau nomor (semua baris jadi
+/// daftar bernomor). Menggantikan tombol tambah-baris per
+/// jenis Revisi AJ dan tombol Bebas/Mode Baris Revisi AN.
+enum _NoteStyle { bebas, ceklis, nomor }
+
 class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late final TextEditingController _titleCtl;
   late List<_NoteLine> _lines;
 
-  /// Mode teks bebas (Revisi AN): SATU kolom teks utuh untuk
-  /// seluruh isi — tempelan banyak baris dari aplikasi lain
-  /// (mis. WhatsApp) masuk apa adanya. Kolom baris tunggal
-  /// (Revisi AJ) membuang karakter baris-baru pada sebagian
-  /// papan ketik Android, jadi tempelan malah menyambung.
-  bool _free = false;
+  /// Gaya berjalan editor (Revisi AT). Pada gaya bebas, isi
+  /// diedit sebagai SATU kolom teks utuh lewat [_freeCtl] —
+  /// tempelan banyak baris dari aplikasi lain (mis. WhatsApp)
+  /// masuk apa adanya; kolom baris tunggal membuang karakter
+  /// baris-baru pada sebagian papan ketik Android (pelajaran
+  /// Revisi AN). Beralih ke ceklis/nomor mengubah SEMUA baris
+  /// menjadi gaya itu lengkap dengan fungsinya.
+  late _NoteStyle _style;
   final TextEditingController _freeCtl = TextEditingController();
+
+  /// Gaya awal dari isi catatan yang dibuka: seragam ceklis →
+  /// ceklis, seragam bernomor → nomor, selain itu bebas.
+  static _NoteStyle _initialStyle(String body) {
+    final parsed = parseNoteBody(body);
+    if (parsed.every((l) => l.type == NoteLineType.check)) {
+      return _NoteStyle.ceklis;
+    }
+    if (parsed.every((l) => l.type == NoteLineType.number)) {
+      return _NoteStyle.nomor;
+    }
+    return _NoteStyle.bebas;
+  }
 
   @override
   void initState() {
     super.initState();
     _titleCtl = TextEditingController(text: widget.existing?.title ?? '');
+    _style = _initialStyle(widget.existing?.body ?? '');
+    _freeCtl.text = widget.existing?.body ?? '';
     _lines = [
       for (final d in parseNoteBody(widget.existing?.body ?? ''))
         _NoteLine(d.type, d.text, done: d.done),
@@ -249,35 +274,47 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     super.dispose();
   }
 
-  /// Masuk mode teks bebas: isi saat ini dirangkai menjadi satu
-  /// teks utuh (dengan penandanya) untuk diedit/ditempeli.
-  void _enterFree() {
-    _freeCtl.text = _bodyText();
-    setState(() => _free = true);
-  }
-
-  /// Kembali ke mode baris: teks bebas diuraikan lagi menjadi
-  /// baris-baris — penanda [x]/[ ] dan "N. " dikenali, jadi
-  /// tempelan format ceklis berubah menjadi kotak centang
-  /// sungguhan.
-  void _exitFree() {
-    final parsed = parseNoteBody(_freeCtl.text);
+  /// Beralih gaya seluruh catatan (Revisi AT): isi tidak
+  /// berubah — hanya gaya + fungsinya. Dari bebas, teks diurai
+  /// menjadi baris-baris (penanda [x]/[ ] dan "N. " dikenali);
+  /// ke bebas, baris dirangkai kembali menjadi teks utuh.
+  /// Status centang baris dipertahankan bolak-balik.
+  void _switchStyle(_NoteStyle next) {
+    if (next == _style) return;
+    if (next == _NoteStyle.bebas) {
+      _freeCtl.text = _bodyText();
+      setState(() => _style = next);
+      return;
+    }
+    if (_style == _NoteStyle.bebas) {
+      final parsed = parseNoteBody(_freeCtl.text);
+      for (final l in _lines) {
+        l.dispose();
+      }
+      _lines = [
+        for (final d in parsed) _NoteLine(d.type, d.text, done: d.done),
+      ];
+    }
+    final target = next == _NoteStyle.ceklis
+        ? NoteLineType.check
+        : NoteLineType.number;
+    final rebuilt = [
+      for (final l in _lines) _NoteLine(target, l.ctl.text, done: l.done),
+    ];
     for (final l in _lines) {
       l.dispose();
     }
     setState(() {
-      _lines = [
-        for (final d in parsed) _NoteLine(d.type, d.text, done: d.done),
-      ];
-      _free = false;
+      _lines = rebuilt;
+      _style = next;
     });
   }
 
-  /// Isi catatan dalam format tersimpan: pada mode baris
-  /// (Revisi AJ) baris editor dirangkai kembali dengan penanda
-  /// ceklis dan nomor urut yang ditulis ulang rapi; pada mode
-  /// teks bebas (Revisi AN) teksnya disimpan apa adanya.
-  String _bodyText() => _free
+  /// Isi catatan dalam format tersimpan: pada gaya baris
+  /// (ceklis/nomor) baris editor dirangkai kembali dengan
+  /// penanda ceklis dan nomor urut yang ditulis ulang rapi;
+  /// pada gaya bebas teksnya disimpan apa adanya.
+  String _bodyText() => _style == _NoteStyle.bebas
       ? _freeCtl.text.trim()
       : serializeNoteBody([
           for (final l in _lines)
@@ -309,6 +346,22 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
     if (!mounted) return;
     Navigator.pop(context, true);
+  }
+
+  /// Salin seluruh catatan ke clipboard (Revisi AT —
+  /// permintaan user 2026-12-03: "semua hasilnya bisa di
+  /// salin"): judul + isi dalam bentuk teks gaya berjalan
+  /// (ceklis → baris [x]/[ ], nomor → "1. …", bebas → apa
+  /// adanya), siap ditempel di aplikasi mana pun.
+  Future<void> _copy() async {
+    if (_isEmpty) {
+      showTmSnackBar(context, 'Catatan masih kosong.');
+      return;
+    }
+    await Clipboard.setData(
+        ClipboardData(text: noteExportText(_current())));
+    if (!mounted) return;
+    showTmSnackBar(context, 'Catatan tersalin — tinggal tempel.');
   }
 
   /// Simpan catatan sebagai berkas .txt di HP (Revisi AG):
@@ -464,6 +517,18 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     );
   }
 
+  /// Satu tombol gaya pada bilah gaya editor (Revisi AT).
+  Widget _styleChip(String label, IconData icon, _NoteStyle s) =>
+      Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          avatar: Icon(icon, size: 16),
+          label: Text(label),
+          selected: _style == s,
+          onSelected: (_) => _switchStyle(s),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final isNew = widget.existing == null;
@@ -478,6 +543,13 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  IconButton(
+                    iconSize: 20,
+                    tooltip: 'Salin catatan',
+                    icon: Icon(Icons.content_copy,
+                        color: TmColors.textDim),
+                    onPressed: _copy,
+                  ),
                   IconButton(
                     iconSize: 20,
                     tooltip: 'Simpan sebagai berkas .txt',
@@ -507,48 +579,27 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
               ),
               Divider(height: 1, color: TmColors.edge),
-              // Bilah format (Revisi AJ + AN): pada mode baris,
-              // tambah baris teks biasa/ceklis/bernomor atau
-              // beralih ke mode teks bebas (satu kolom utuh);
-              // pada mode bebas, tombol kembali ke mode baris.
-              if (_free)
-                Row(
+              // Bilah gaya (Revisi AT): tiga mode untuk SELURUH
+              // catatan — Bebas (satu teks utuh; tombol "Teks"
+              // lama dihilangkan, digantikan Bebas), Ceklis
+              // (semua baris jadi daftar centang), Nomor (semua
+              // baris jadi daftar bernomor). Beralih mode
+              // mengubah semua baris sekaligus.
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(
                   children: [
-                    TextButton.icon(
-                      onPressed: _exitFree,
-                      icon: const Icon(Icons.view_list_outlined, size: 18),
-                      label: const Text('Mode Baris'),
-                    ),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    TextButton.icon(
-                      onPressed: () => _addLine(NoteLineType.text),
-                      icon: const Icon(Icons.notes, size: 18),
-                      label: const Text('Teks'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _addLine(NoteLineType.check),
-                      icon: const Icon(Icons.check_box_outlined, size: 18),
-                      label: const Text('Ceklis'),
-                    ),
-                    TextButton.icon(
-                      onPressed: () => _addLine(NoteLineType.number),
-                      icon: const Icon(Icons.format_list_numbered, size: 18),
-                      label: const Text('Nomor'),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: _enterFree,
-                      icon: const Icon(Icons.subject, size: 18),
-                      label: const Text('Bebas'),
-                    ),
+                    _styleChip(
+                        'Bebas', Icons.subject, _NoteStyle.bebas),
+                    _styleChip('Ceklis', Icons.check_box_outlined,
+                        _NoteStyle.ceklis),
+                    _styleChip('Nomor', Icons.format_list_numbered,
+                        _NoteStyle.nomor),
                   ],
                 ),
+              ),
               Expanded(
-                child: _free
+                child: _style == _NoteStyle.bebas
                     ? TextField(
                         controller: _freeCtl,
                         maxLines: null,

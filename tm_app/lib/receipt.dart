@@ -109,7 +109,73 @@ String renderReceipt({
   return out;
 }
 
+/// Jumlah huruf per baris kertas struk (Revisi AQ): font A
+/// printer termal — 58mm = 32 huruf, 80mm = 48 huruf.
+int receiptCharsPerLine(int widthMm) => widthMm == 80 ? 48 : 32;
+
+/// Format teks struk untuk dicetak (Revisi AQ — keluhan user
+/// 2026-12-03: hasil cetak tidak sejajar/rapi seperti susunan
+/// template). Sebelumnya teks render dikirim MENTAH ke printer,
+/// jadi printer memotong baris mengikuti lebar font bawaannya —
+/// potongan jatuh di tengah kata/kode dan tidak sama dengan
+/// pratinjau. Sekarang pemotongan baris dilakukan DI SINI,
+/// mengikuti lebar kertas: baris panjang dibungkus pada batas
+/// kata, token yang lebih panjang dari selebar kertas dipecah
+/// paksa. Pratinjau memakai hasil format yang sama persis,
+/// jadi yang terlihat = yang tercetak.
+String formatReceiptForPrint(String text, int widthMm) {
+  final width = receiptCharsPerLine(widthMm);
+  final out = <String>[];
+  for (final raw in text.split('\n')) {
+    out.addAll(_wrapReceiptLine(raw, width));
+  }
+  return out.join('\n');
+}
+
+/// Bungkus satu baris logis menjadi baris-baris fisik selebar
+/// [width] huruf. Spasi awal baris pertama dipertahankan
+/// (indentasi template); baris lanjutan mulai dari kolom 0,
+/// seperti perilaku printer.
+List<String> _wrapReceiptLine(String line, int width) {
+  final trimmedRight = line.trimRight();
+  if (trimmedRight.length <= width) return [trimmedRight];
+  final indentLen = trimmedRight.length - trimmedRight.trimLeft().length;
+  final indent =
+      indentLen > 0 && indentLen < width - 8 ? ' ' * indentLen : '';
+  final words = trimmedRight.trim().split(RegExp(r'\s+'));
+  final lines = <String>[];
+  var current = indent;
+  void flush() {
+    lines.add(current.trimRight());
+    current = '';
+  }
+
+  for (var word in words) {
+    // Token lebih panjang dari ruang tersisa: pecah paksa.
+    while (word.isNotEmpty) {
+      final room = width - current.length - (current.isEmpty ? 0 : 1);
+      if (word.length <= room) {
+        current = current.isEmpty ? word : '$current $word';
+        word = '';
+      } else if (room <= 0) {
+        flush();
+      } else if (current.isEmpty || current == indent) {
+        // Baris masih kosong: potong token tepat selebar baris.
+        current = '$current${word.substring(0, room)}';
+        word = word.substring(room);
+        flush();
+      } else {
+        flush();
+      }
+    }
+  }
+  if (current.isNotEmpty) flush();
+  return lines.isEmpty ? [''] : lines;
+}
+
 /// Pratinjau kertas putih monospace + toggle 58/80 seperti aplikasi lama.
+/// Revisi AQ: pratinjau menampilkan teks yang SUDAH diformat
+/// untuk lebar kertas terpilih — persis yang dikirim ke printer.
 class ReceiptPaper extends StatelessWidget {
   final String text;
   final int widthMm; // 58 | 80
@@ -119,7 +185,7 @@ class ReceiptPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: widthMm == 58 ? 264 : 368,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       decoration: BoxDecoration(
         // Kertas struk selalu putih di kedua mode tema (Revisi AH).
         color: Colors.white,
@@ -129,10 +195,10 @@ class ReceiptPaper extends StatelessWidget {
         ],
       ),
       child: SelectableText(
-        text,
-        style: const TextStyle(
+        formatReceiptForPrint(text, widthMm),
+        style: TextStyle(
           fontFamily: 'monospace',
-          fontSize: 12.5,
+          fontSize: widthMm == 58 ? 12 : 11,
           height: 1.45,
           color: Colors.black,
         ),

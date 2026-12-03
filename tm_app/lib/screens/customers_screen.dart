@@ -73,7 +73,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             const ScreenTitle('Detail Pelanggan'),
             // Satu kartu: kepala (avatar + nama) lalu baris data.
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: TmColors.card,
                 borderRadius: BorderRadius.circular(16),
@@ -84,27 +84,31 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      NeonAvatar(name: c.name, size: 54),
+                      NeonAvatar(name: c.name, size: 56),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(c.name,
                             style: TextStyle(
-                                fontSize: 20,
+                                fontSize: 21,
                                 fontWeight: FontWeight.w700,
                                 color: TmColors.text)),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   _dataRow('ID pelanggan', c.idpel,
                       trailing: IconButton(
                         icon: Icon(Icons.copy,
                             color: TmColors.accent, size: 20),
                         onPressed: _copyId,
                       )),
+                  _rowDivider(),
                   _dataRow('KDDK', c.kddk.isEmpty ? '-' : c.kddk),
+                  _rowDivider(),
                   _dataRow('Tarif', c.tariff.isEmpty ? '-' : c.tariff),
+                  _rowDivider(),
                   _dataRow('Daya', c.powerVa == 0 ? '-' : '${c.powerVa} VA'),
+                  _rowDivider(),
                   _dataRow('Alamat', c.address.isEmpty ? '-' : c.address),
                 ],
               ),
@@ -137,9 +141,22 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     );
   }
 
+  /// Garis pemisah tipis antarbaris data (Revisi AP).
+  Widget _rowDivider() => Divider(
+        height: 1,
+        thickness: 0.5,
+        color: TmColors.edge,
+      );
+
+  /// Satu baris data pelanggan (Revisi AP — permintaan user
+  /// 2026-12-03: tulisan kolom dibuat sedikit lebih besar dari
+  /// sebelumnya, TETAPI tetap di bawah ukuran nama pelanggan
+  /// (nama 21, nilai 17) agar nama tetap paling menonjol; label
+  /// dipertegas dan jarak antarbaris dilonggarkan supaya
+  /// tampilannya rapi).
   Widget _dataRow(String label, String value, {Widget? trailing}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -149,9 +166,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               children: [
                 Text(label,
                     style: TextStyle(
-                        color: TmColors.textDim, fontSize: 12)),
-                const SizedBox(height: 2),
-                Text(value, style: TextStyle(color: TmColors.text)),
+                        color: TmColors.textDim,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.3)),
+                const SizedBox(height: 3),
+                Text(value,
+                    style: TextStyle(
+                        color: TmColors.text,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w500,
+                        height: 1.3)),
               ],
             ),
           ),

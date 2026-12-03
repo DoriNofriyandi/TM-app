@@ -454,6 +454,43 @@ List<PrintMonthSummary> summarizePrintMonths(List<PrintLogEntry> entries) {
   ];
 }
 
+/// Rekap satu hari pada Riwayat Cetak (Revisi AS: grafik bar
+/// per hari).
+class PrintDaySummary {
+  final DateTime day;
+  final int sheets;
+  final int totalRupiah;
+  const PrintDaySummary({
+    required this.day,
+    required this.sheets,
+    required this.totalRupiah,
+  });
+}
+
+/// Agregasi per hari untuk satu bulan kalender (Revisi AS):
+/// satu ringkasan per tanggal (1..jumlah hari bulan itu),
+/// termasuk hari tanpa cetakan (bar kosong pada grafik).
+List<PrintDaySummary> summarizePrintDays(
+    List<PrintLogEntry> entries, int year, int month) {
+  final daysInMonth = DateTime(year, month + 1, 0).day;
+  final byDay = <int, List<PrintLogEntry>>{};
+  for (final e in entries) {
+    final d = e.printedDate;
+    if (d == null || d.year != year || d.month != month) continue;
+    byDay.putIfAbsent(d.day, () => []).add(e);
+  }
+  return [
+    for (var day = 1; day <= daysInMonth; day++)
+      PrintDaySummary(
+        day: DateTime(year, month, day),
+        sheets: (byDay[day] ?? const <PrintLogEntry>[]).length,
+        totalRupiah:
+            summarizePrintEntries(byDay[day] ?? const <PrintLogEntry>[])
+                .totalRupiah,
+      ),
+  ];
+}
+
 /// '19:05' dari string ISO waktu cetak; '-' bila tak terurai.
 String printClockLabel(String iso) {
   final d = DateTime.tryParse(iso);

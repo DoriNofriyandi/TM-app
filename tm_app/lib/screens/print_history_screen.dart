@@ -6,6 +6,7 @@ import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
 import '../theme.dart';
+import 'receipt_screen.dart';
 
 /// Riwayat Cetak — menggantikan menu "Tampilkan Pelanggan Arsip"
 /// (keputusan user 2026-12-02): struk yang dicetak HARI INI (total
@@ -26,6 +27,10 @@ class PrintHistoryScreen extends StatefulWidget {
 class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
   List<PrintLogEntry> _entries = [];
   bool _loading = true;
+
+  /// Revisi AS: grafik rekap bisa per hari atau per bulan;
+  /// bawaannya per hari (permintaan user 2026-12-03).
+  bool _chartDaily = true;
 
   @override
   void initState() {
@@ -127,7 +132,35 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                               ),
                             ),
                           const SizedBox(height: 20),
-                          const _SectionHeader('Rekap Bulanan'),
+                          // Revisi AS: kepala rekap + pilihan
+                          // grafik Per hari | Per bulan (bawaan
+                          // per hari). Pilihan ini hanya mengubah
+                          // grafiknya; daftar bulan di bawahnya
+                          // tetap untuk navigasi.
+                          Row(
+                            children: [
+                              const Expanded(
+                                  child: _SectionHeader('Rekap Cetak')),
+                              SegmentedButton<bool>(
+                                segments: const [
+                                  ButtonSegment(
+                                      value: true,
+                                      label: Text('Per hari')),
+                                  ButtonSegment(
+                                      value: false,
+                                      label: Text('Per bulan')),
+                                ],
+                                selected: {_chartDaily},
+                                onSelectionChanged: (s) => setState(
+                                    () => _chartDaily = s.first),
+                                showSelectedIcon: false,
+                                style: SegmentedButton.styleFrom(
+                                  textStyle:
+                                      const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
                           if (months.isEmpty)
                             Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
@@ -137,10 +170,22 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                               ),
                             )
                           else ...[
-                            MonthlyPrintBarChart(
-                              months: months,
-                              onTap: _openMonth,
-                            ),
+                            if (_chartDaily)
+                              DailyPrintBarChart(
+                                days: summarizePrintDays(
+                                  _entries,
+                                  DateTime.now().year,
+                                  DateTime.now().month,
+                                ),
+                                onTap: (d) => _openEntries(
+                                    PrintEntryListScreen.forDay(
+                                        day: d.day)),
+                              )
+                            else
+                              MonthlyPrintBarChart(
+                                months: months,
+                                onTap: _openMonth,
+                              ),
                             const SizedBox(height: 12),
                             for (final m in months)
                               Card(
@@ -332,6 +377,92 @@ class MonthlyPrintBarChart extends StatelessWidget {
   }
 }
 
+/// Grafik batang total rupiah PER HARI (Revisi AS) — satu
+/// batang per tanggal pada bulan berjalan, tinggi sebanding
+/// total rupiah hari itu; batang hari ini berwarna amber,
+/// label tanggal tampil berkala (1, 5, 10, …) + hari ini.
+/// Batang bisa diketuk untuk membuka rincian cetakan hari itu.
+/// Tanpa label nilai di atas batang (terlalu rapat untuk
+/// ±30 batang) — nilai pastinya ada di layar rinciannya.
+class DailyPrintBarChart extends StatelessWidget {
+  final List<PrintDaySummary> days;
+  final ValueChanged<PrintDaySummary> onTap;
+  const DailyPrintBarChart(
+      {super.key, required this.days, required this.onTap});
+
+  static const double _chartHeight = 110;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final maxTotal =
+        days.fold(0, (m, e) => e.totalRupiah > m ? e.totalRupiah : m);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+      decoration: BoxDecoration(
+        color: TmColors.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: TmColors.edge),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (final d in days)
+            Expanded(
+              child: _bar(
+                d,
+                maxTotal,
+                isToday: d.day.year == now.year &&
+                    d.day.month == now.month &&
+                    d.day.day == now.day,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _bar(PrintDaySummary d, int maxTotal, {required bool isToday}) {
+    final double barHeight = maxTotal <= 0 || d.totalRupiah <= 0
+        ? 4
+        : math.max(4.0, _chartHeight * d.totalRupiah / maxTotal);
+    final showLabel = d.day.day == 1 || d.day.day % 5 == 0 || isToday;
+    return InkWell(
+      onTap: () => onTap(d),
+      borderRadius: BorderRadius.circular(6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: _chartHeight,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: Container(
+                width: days.length <= 12 ? 26 : 11,
+                height: barHeight,
+                decoration: BoxDecoration(
+                  color: isToday ? TmColors.money : TmColors.accent,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(4)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            showLabel ? '${d.day.day}' : '',
+            style: TextStyle(
+              color: isToday ? TmColors.money : TmColors.text,
+              fontSize: 10,
+              fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Dialog konfirmasi hapus SATU catatan cetak (Revisi AF —
 /// keputusan user 2026-12-03: cetakan percobaan/tester harus bisa
 /// dikeluarkan dari Riwayat Cetak). Menyebut nomor dokumen + nama
@@ -413,8 +544,15 @@ class PrintEntryListScreen extends StatefulWidget {
   });
 
   factory PrintEntryListScreen.forDay({required DateTime day}) {
+    final now = DateTime.now();
+    final isToday = day.year == now.year &&
+        day.month == now.month &&
+        day.day == now.day;
+    String two(int v) => v.toString().padLeft(2, '0');
     return PrintEntryListScreen._(
-      title: 'Dicetak Hari Ini',
+      title: isToday
+          ? 'Dicetak Hari Ini'
+          : 'Dicetak ${formatDateId('${day.year}-${two(day.month)}-${two(day.day)}')}',
       inScope: (e) {
         final d = e.printedDate;
         return d != null &&
@@ -470,6 +608,33 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
   Future<void> _deleteEntry(PrintLogEntry e) async {
     setState(() => _entries.removeWhere((x) => x.id == e.id));
     if (e.id != null) await AppDb.deletePrintLogEntry(e.id!);
+    _load();
+  }
+
+  /// Buka Rincian Tagihan dokumen catatan ini (Revisi AS —
+  /// permintaan user 2026-12-03: isian Riwayat Cetak bisa
+  /// diklik seperti dokumen dulu). Dokumen dicari dari nomor
+  /// DOK-nya; bila sudah terhapus, cukup beri tahu user.
+  Future<void> _openEntry(PrintLogEntry e) async {
+    final doc = await AppDb.documentByNumber(e.documentNumber);
+    if (!mounted) return;
+    if (doc == null) {
+      showTmSnackBar(
+        context,
+        'Dokumen ${e.documentNumber} tidak ditemukan — '
+        'mungkin sudah terhapus.',
+      );
+      return;
+    }
+    final customer = await AppDb.customerById(doc.customerId) ??
+        Customer(idpel: '', name: doc.customerName);
+    if (!mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ReceiptScreen(customer: customer, document: doc),
+      ),
+    );
     _load();
   }
 
@@ -549,14 +714,26 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
                                         color: TmColors.textDim,
                                       ),
                                     ),
-                                    trailing: Text(
-                                      e.total == null
-                                          ? '-'
-                                          : formatRupiah(e.total!),
-                                      style: TextStyle(
-                                          color: TmColors.text,
-                                          fontWeight: FontWeight.w600),
+                                    trailing: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          e.total == null
+                                              ? '-'
+                                              : formatRupiah(e.total!),
+                                          style: TextStyle(
+                                              color: TmColors.text,
+                                              fontWeight: FontWeight.w600),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Icon(Icons.chevron_right,
+                                            size: 18,
+                                            color: TmColors.textDim),
+                                      ],
                                     ),
+                                    // Revisi AS: ketuk baris membuka
+                                    // Rincian Tagihan dokumennya.
+                                    onTap: () => _openEntry(e),
                                   ),
                                 ),
                               );

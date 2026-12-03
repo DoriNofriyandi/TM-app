@@ -4,7 +4,6 @@ import '../db.dart';
 import '../models.dart';
 import '../receipt.dart';
 import '../theme.dart';
-import 'receipt_screen.dart';
 
 /// Dialog konfirmasi hapus SATU dokumen (Revisi AB — keputusan user
 /// 2026-12-03: Cari Dokumen diberi akses hapus geser kiri seperti
@@ -149,8 +148,14 @@ class _DocumentDeleteBackground extends StatelessWidget {
   }
 }
 
-/// Cari Dokumen — cari dokumen rincian tagihan yang sudah dibuat
-/// (dari Menu bottom sheet, spesifikasi §4).
+/// Cari Dokumen — catatan status kunjungan & pembayaran per
+/// tanggal (tab Status Kunjungan) dan rekap hariannya (tab
+/// Detail, Revisi AR). Nama layarnya tetap "Cari Dokumen"
+/// seperti menu asalnya; daftar dokumen rincian tagihan tidak
+/// lagi ditampilkan di sini sejak Revisi AR (dokumen dibuka
+/// kembali lewat Riwayat Cetak — Revisi AS). Dialog-dialog
+/// hapus dokumen Revisi AB di atas dipertahankan sebagai
+/// pembantu (masih diuji unit), walau daftarnya sudah pindah.
 class DocumentSearchScreen extends StatefulWidget {
   const DocumentSearchScreen({super.key});
 
@@ -159,7 +164,6 @@ class DocumentSearchScreen extends StatefulWidget {
 }
 
 class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
-  List<ReceiptDocument> _docs = [];
   List<VisitRecord> _records = [];
   Map<String, String> _sourceByKey = {};
   String? _statusFilter; // Revisi AM: null = semua status
@@ -169,7 +173,11 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   /// Revisi AO: layar dipisah dua tab — Status Kunjungan dan
   /// Dokumen — agar dokumen rincian tagihan TIDAK lagi menumpuk
   /// di bawah daftar kunjungan.
-  int _tab = 0; // 0 = Status Kunjungan, 1 = Dokumen
+  /// Revisi AR: tab kedua diganti Detail (rekap kunjungan per
+  /// tanggal); daftar dokumen tidak lagi ditampilkan di layar
+  /// ini (dokumen tetap dibuat dari Rincian Tagihan dan dibuka
+  /// kembali lewat Riwayat Cetak — Revisi AS).
+  int _tab = 0; // 0 = Status Kunjungan, 1 = Detail
 
   /// Revisi AO: tanggal kunjungan yang sedang ditampilkan,
   /// dipilih seperti kalender (hari ini secara bawaan).
@@ -205,16 +213,20 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   /// Catatan pada tanggal terpilih saja (Revisi AO): hasilnya
   /// dipilih per hari lewat kalender, bukan menumpuk semua
   /// hari ke bawah.
-  List<VisitRecord> get _recordsForDay {
-    bool sameDay(VisitRecord r) {
-      final t = DateTime.tryParse(r.createdAt);
-      return t != null &&
-          t.year == _selectedDay.year &&
-          t.month == _selectedDay.month &&
-          t.day == _selectedDay.day;
-    }
+  List<VisitRecord> get _recordsForDay =>
+      _visibleRecords.where(_isOnSelectedDay).toList();
 
-    return _visibleRecords.where(sameDay).toList();
+  /// SEMUA catatan pada tanggal terpilih (Revisi AR): untuk
+  /// rekap tab Detail — tanpa saringan pencarian/status.
+  List<VisitRecord> get _allRecordsForDay =>
+      _records.where(_isOnSelectedDay).toList();
+
+  bool _isOnSelectedDay(VisitRecord r) {
+    final t = DateTime.tryParse(r.createdAt);
+    return t != null &&
+        t.year == _selectedDay.year &&
+        t.month == _selectedDay.month &&
+        t.day == _selectedDay.day;
   }
 
   bool get _isToday {
@@ -258,39 +270,14 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   }
 
   Future<void> _load() async {
-    final docs = await AppDb.searchDocuments(_query);
     final records = await AppDb.visitStatuses();
     final sources = await AppDb.customerSourceByIdpel();
     if (!mounted) return;
     setState(() {
-      _docs = docs;
       _records = records;
       _sourceByKey = sources;
       _loading = false;
     });
-  }
-
-  Future<void> _open(ReceiptDocument doc) async {
-    final customer = await AppDb.customerById(doc.customerId) ??
-        Customer(idpel: '', name: doc.customerName);
-    if (!mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ReceiptScreen(customer: customer, document: doc),
-      ),
-    );
-    _load();
-  }
-
-  /// Hapus satu dokumen setelah geseran dikonfirmasi user (Revisi
-  /// AB): keluarkan baris dari daftar lebih dulu (syarat Dismissible),
-  /// lalu hapus baris documents-nya dan muat ulang. HANYA dokumen itu
-  /// — data pelanggan, tagihan, dan Riwayat Cetak tidak disentuh.
-  Future<void> _deleteDoc(ReceiptDocument doc) async {
-    setState(() => _docs.removeWhere((e) => e.id == doc.id));
-    if (doc.id != null) await AppDb.deleteDocument(doc.id!);
-    _load();
   }
 
   /// Hapus satu catatan status setelah geseran dikonfirmasi
@@ -300,23 +287,6 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   Future<void> _deleteRecord(VisitRecord rec) async {
     setState(() => _records.removeWhere((e) => e.id == rec.id));
     if (rec.id != null) await AppDb.deleteVisitStatus(rec.id!);
-    _load();
-  }
-
-  /// Tombol "Hapus semua" (Revisi AB): konfirmasi dulu, lalu hapus
-  /// dokumen yang SEDANG TAMPIL — seluruh dokumen bila pencarian
-  /// kosong, atau hanya hasil pencarian yang aktif — dan muat ulang.
-  /// Data pelanggan, tagihan, dan Riwayat Cetak tidak terpengaruh.
-  Future<void> _deleteAll() async {
-    final ids = _docs.map((d) => d.id).whereType<int>().toList();
-    if (ids.isEmpty) return;
-    final ok = await confirmDeleteAllDocumentsDialog(
-      context,
-      ids.length,
-      filtered: _query.trim().isNotEmpty,
-    );
-    if (!ok || !mounted) return;
-    await AppDb.deleteDocuments(ids);
     _load();
   }
 
@@ -496,28 +466,12 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  const Expanded(child: ScreenTitle('Cari Dokumen')),
-                  // Revisi AB: tombol hapus semua dokumen, hanya
-                  // tampil pada tab Dokumen bila daftar tidak
-                  // kosong (Revisi AO).
-                  if (!_loading && _tab == 1 && _docs.isNotEmpty)
-                    TextButton.icon(
-                      onPressed: _deleteAll,
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: const Text('Hapus semua'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
-                      ),
-                    ),
-                ],
-              ),
+              const ScreenTitle('Cari Dokumen'),
               TextField(
                 decoration: InputDecoration(
                   prefixIcon:
                       Icon(Icons.search, color: TmColors.textDim),
-                  hintText: 'Cari nomor dokumen atau nama pelanggan',
+                  hintText: 'Cari nama pelanggan atau ID pelanggan',
                   hintStyle: TextStyle(color: TmColors.textDim),
                   filled: true,
                   fillColor: TmColors.card,
@@ -541,8 +495,9 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                 },
               ),
               const SizedBox(height: 12),
-              // Revisi AO: dua tab terpisah — dokumen rincian
-              // tagihan tidak lagi menumpuk di bawah kunjungan.
+              // Revisi AO: dua tab terpisah. Revisi AR: tab
+              // kedua menjadi Detail (rekap kunjungan) — daftar
+              // dokumen tidak lagi ditampilkan di layar ini.
               SegmentedButton<int>(
                 segments: const [
                   ButtonSegment(
@@ -552,8 +507,8 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                   ),
                   ButtonSegment(
                     value: 1,
-                    icon: Icon(Icons.description_outlined, size: 17),
-                    label: Text('Dokumen'),
+                    icon: Icon(Icons.summarize_outlined, size: 17),
+                    label: Text('Detail'),
                   ),
                 ],
                 selected: {_tab},
@@ -570,7 +525,7 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : _tab == 0
                         ? _statusTab()
-                        : _docsTab(),
+                        : _detailTab(),
               ),
             ],
           ),
@@ -613,48 +568,175 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
     );
   }
 
-  /// Tab Dokumen (Revisi AO): dokumen rincian tagihan saja,
-  /// terpisah dari catatan kunjungan. Geser kiri = hapus
-  /// (Revisi AB).
-  Widget _docsTab() {
-    if (_docs.isEmpty) {
-      return const EmptyState(
-        icon: Icons.description_outlined,
-        title: 'Belum ada dokumen',
-        message: 'Dokumen rincian tagihan yang sudah dibuat '
-            'tampil di sini.',
-      );
-    }
+  /// Tab Detail (Revisi AR — menggantikan tab Dokumen):
+  /// rekap kunjungan pada tanggal terpilih — total kunjungan
+  /// + rincian per status (sudah dikunjungi / janji bayar /
+  /// lunas) sebagai kartu angka, dengan pilihan tanggal yang
+  /// sama seperti tab Status (tanggal terpilih dipakai
+  /// bersama).
+  Widget _detailTab() {
+    final dayRecords = _allRecordsForDay;
+    int count(String s) => dayRecords.where((r) => r.status == s).length;
+    final visited = count(kVisitVisited);
+    final promise = count(kVisitPromise);
+    final paid = count(kVisitPaid);
+    final total = dayRecords.length;
     return ListView(
       children: [
-        for (final doc in _docs)
-          Dismissible(
-            key: ValueKey('document-${doc.id}'),
-            direction: DismissDirection.endToStart,
-            background: const _DocumentDeleteBackground(),
-            confirmDismiss: (_) =>
-                confirmDeleteDocumentDialog(context, doc),
-            onDismissed: (_) => _deleteDoc(doc),
-            child: Card(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: ListTile(
-                leading: Icon(Icons.description, color: TmColors.accent),
-                title: Text(doc.number,
-                    style: TextStyle(
-                        fontFamily: 'monospace', color: TmColors.text)),
-                subtitle: Text(
-                  '${doc.customerName} • '
-                  '${periodLabel(doc.period)} • '
-                  '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
-                  style: TextStyle(color: TmColors.textDim),
+        _dateSelector(total),
+        const SizedBox(height: 6),
+        // Kartu total kunjungan tanggal terpilih.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: TmColors.card,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: TmColors.edge),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: TmColors.accent.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
                 ),
-                trailing:
-                    Icon(Icons.chevron_right, color: TmColors.textDim),
-                onTap: () => _open(doc),
+                child: Icon(Icons.directions_walk,
+                    color: TmColors.accent, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Total Kunjungan',
+                        style: TextStyle(
+                            color: TmColors.text,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700)),
+                    Text(
+                      formatDateId(_selectedDayIso),
+                      style: TextStyle(
+                          color: TmColors.textDim, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$total',
+                style: TextStyle(
+                    color: TmColors.accent,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _statCard(
+                icon: Icons.directions_walk,
+                label: 'Sudah dikunjungi',
+                count: visited,
+                color: TmColors.dangerText,
+                bg: TmColors.dangerBg,
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statCard(
+                icon: Icons.schedule,
+                label: 'Janji bayar',
+                count: promise,
+                color: TmColors.warningText,
+                bg: TmColors.money.withValues(alpha: 0.14),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _statCard(
+                icon: Icons.check_circle,
+                label: 'Lunas',
+                count: paid,
+                color: TmColors.green,
+                bg: TmColors.statusPaidBg,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        if (total > 0)
+          // Batang proporsi: bagian tiap status pada hari itu.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: Row(
+              children: [
+                if (visited > 0)
+                  Expanded(
+                      flex: visited,
+                      child: Container(height: 8, color: TmColors.dangerText)),
+                if (promise > 0)
+                  Expanded(
+                      flex: promise,
+                      child: Container(height: 8, color: TmColors.money)),
+                if (paid > 0)
+                  Expanded(
+                      flex: paid,
+                      child: Container(height: 8, color: TmColors.green)),
+              ],
+            ),
+          )
+        else
+          Text(
+            'Belum ada kunjungan pada tanggal ini.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: TmColors.textDim, fontSize: 12.5),
           ),
       ],
+    );
+  }
+
+  /// Satu kartu angka rekap per status (Revisi AR).
+  Widget _statCard({
+    required IconData icon,
+    required String label,
+    required int count,
+    required Color color,
+    required Color bg,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(
+        color: TmColors.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: TmColors.edge),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+            child: Icon(icon, color: color, size: 19),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '$count',
+            style: TextStyle(
+                color: color, fontSize: 22, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: TmColors.textDim, fontSize: 11),
+          ),
+        ],
+      ),
     );
   }
 }

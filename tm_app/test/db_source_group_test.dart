@@ -1,17 +1,21 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:tm_app/db.dart';
 import 'package:tm_app/main.dart' as app;
 import 'package:tm_app/models.dart';
+import 'package:tm_app/receipt.dart';
+import 'package:tm_app/screens/customers_screen.dart';
 import 'package:tm_app/screens/documents_screen.dart';
 import 'package:tm_app/screens/home_screen.dart';
 import 'package:tm_app/screens/import_screen.dart';
 import 'package:tm_app/screens/notes_screen.dart';
 import 'package:tm_app/screens/print_history_screen.dart';
+import 'package:tm_app/screens/receipt_screen.dart';
 import 'package:tm_app/theme.dart';
 
 /// Tes level DB untuk Revisi X (hapus data per berkas Excel) memakai
@@ -779,8 +783,12 @@ void main() {
   akTests();
   alTests();
   amTests();
-  anTests();
+  atTests();
   aoTests();
+  aqTests();
+  apTests();
+  asTests();
+  auTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1058,43 +1066,55 @@ void amTests() {
   });
 }
 
-// ---------- Revisi AN: mode teks bebas di editor Catatan ----------
-void anTests() {
-  testWidgets('editor catatan: tempel utuh di mode Bebas, kembali '
-      'ke baris jadi ceklis (AN)', (tester) async {
+// ---------- Revisi AT: gaya seluruh catatan + tombol Salin ----------
+// (Menggantikan tes Revisi AN: tombol Bebas/Mode Baris kini menjadi
+// pengalih gaya Bebas | Ceklis | Nomor untuk seluruh catatan.)
+void atTests() {
+  testWidgets('editor catatan: teks bebas beralih ke Ceklis mengubah '
+      'semua baris jadi kotak centang (AT)', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
     await tester.pump();
-    // Beralih ke mode teks bebas: satu kolom utuh.
-    await tester.tap(find.text('Bebas'));
-    await tester.pump();
-    expect(find.text('Mode Baris'), findsOneWidget);
+    // Bawaan catatan baru: gaya Bebas — satu kolom teks utuh,
+    // belum ada kotak centang.
+    expect(find.byType(Checkbox), findsNothing);
     // Tempel teks banyak baris apa adanya (seperti dari WhatsApp).
     await tester.enterText(find.byType(TextField).last,
         '[x] AKIK — Rp298.527\n[ ] SAMIN B MAIL — Rp41.649');
     await tester.pump();
-    // Kembali ke mode baris: penanda dikenali menjadi kotak
-    // centang sungguhan, teksnya bersih dari penanda.
-    await tester.tap(find.text('Mode Baris'));
+    // Beralih ke Ceklis: SEMUA baris menjadi kotak centang
+    // sungguhan, teksnya bersih dari penanda, status [x]
+    // dipertahankan.
+    await tester.tap(find.text('Ceklis'));
     await tester.pump();
     expect(find.byType(Checkbox), findsNWidgets(2));
     expect(find.text('AKIK — Rp298.527'), findsOneWidget);
     expect(find.text('SAMIN B MAIL — Rp41.649'), findsOneWidget);
-    // Baris pertama (yang [x]) tercentang.
     final boxes = tester
         .widgetList<Checkbox>(find.byType(Checkbox))
         .map((c) => c.value)
         .toList();
     expect(boxes, [true, false]);
+    // Beralih ke Nomor: semua baris menjadi daftar bernomor.
+    await tester.tap(find.text('Nomor'));
+    await tester.pump();
+    expect(find.byType(Checkbox), findsNothing);
+    expect(find.text('1.'), findsOneWidget);
+    expect(find.text('2.'), findsOneWidget);
+    // Kembali ke Bebas: isi utuh lagi dalam satu kolom teks,
+    // lengkap dengan penanda nomornya.
+    await tester.tap(find.text('Bebas'));
+    await tester.pump();
+    final free = tester.widget<TextField>(find.byType(TextField).last);
+    expect(free.controller?.text, contains('1. AKIK — Rp298.527'));
+    expect(free.controller?.text, contains('2. SAMIN B MAIL — Rp41.649'));
   });
 
-  testWidgets('editor catatan: simpan dari mode Bebas menyimpan '
-      'teks apa adanya (AN)', (tester) async {
+  testWidgets('editor catatan: simpan dari gaya Bebas menyimpan '
+      'teks apa adanya (AT)', (tester) async {
     await tester.runAsync(() => AppDb.deleteAllData());
     await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
     await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'GALANGAN');
-    await tester.tap(find.text('Bebas'));
-    await tester.pump();
     await tester.enterText(find.byType(TextField).last,
         'Baris satu\nBaris dua — Rp1.000');
     await tester.pump();
@@ -1114,12 +1134,39 @@ void anTests() {
       await AppDb.deleteAllData();
     });
   });
+
+  testWidgets('editor catatan: tombol Salin menyalin judul + isi '
+      'ke clipboard (AT)', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied =
+              (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'GALANGAN');
+    await tester.enterText(
+        find.byType(TextField).last, 'akim 62.559');
+    await tester.tap(find.byIcon(Icons.content_copy));
+    await tester.pump();
+    expect(copied, contains('GALANGAN'));
+    expect(copied, contains('akim 62.559'));
+    expect(find.text('Catatan tersalin — tinggal tempel.'), findsOneWidget);
+  });
 }
 
 // ---------- Revisi AO: Cari Dokumen dua tab + kalender tanggal ----------
 void aoTests() {
-  testWidgets('cari dokumen: kalender memilih hari + tab Dokumen '
-      'terpisah (AO)', (tester) async {
+  testWidgets('cari dokumen: kalender memilih hari + tab Detail '
+      'rekap kunjungan (AO/AR)', (tester) async {
     final now = DateTime.now();
     String iso(DateTime t) => t.toIso8601String();
     await tester.runAsync(() async {
@@ -1153,12 +1200,198 @@ void aoTests() {
     await tester.pump();
     expect(find.text('ORANG KEMARIN'), findsOneWidget);
     expect(find.text('ORANG HARI INI'), findsNothing);
-    // Tab Dokumen terpisah: tidak ada kartu kunjungan di sana,
-    // yang tampil keadaan kosong dokumen.
-    await tester.tap(find.text('Dokumen'));
+    // Tab Detail (Revisi AR — menggantikan tab Dokumen): rekap
+    // kunjungan tanggal terpilih (kemarin: 1 kunjungan, sudah
+    // dikunjungi) tampil sebagai kartu angka; tidak ada kartu
+    // catatan di sana.
+    await tester.tap(find.text('Detail'));
     await tester.pump();
-    expect(find.text('Belum ada dokumen'), findsOneWidget);
+    expect(find.text('Total Kunjungan'), findsOneWidget);
+    expect(find.text('Sudah dikunjungi'), findsOneWidget);
+    expect(find.text('Janji bayar'), findsOneWidget);
+    expect(find.text('Lunas'), findsOneWidget);
     expect(find.text('ORANG KEMARIN'), findsNothing);
+    await tester.runAsync(() => AppDb.deleteAllData());
+  });
+}
+
+// ---------- Revisi AQ: format struk mengikuti lebar kertas ----------
+void aqTests() {
+  test('format struk 58mm: semua baris ≤32 karakter, token panjang '
+      'dipotong rapi (AQ)', () {
+    expect(receiptCharsPerLine(58), 32);
+    expect(receiptCharsPerLine(80), 48);
+    const raw = 'REF          : 034060200040801201234567890123456789\n'
+        'PLN MENYATAKAN STRUK INI SEBAGAI BUKTI PEMBAYARAN YANG SAH';
+    final out = formatReceiptForPrint(raw, 58);
+    final lines = out.split('\n');
+    for (final l in lines) {
+      expect(l.length, lessThanOrEqualTo(32), reason: 'baris: "$l"');
+    }
+    // Kalimat panjang dibungkus per kata, bukan dipotong di
+    // tengah kata.
+    expect(lines, contains('PLN MENYATAKAN STRUK INI SEBAGAI'));
+    expect(lines, contains('BUKTI PEMBAYARAN YANG SAH'));
+    // Baris pendek tidak berubah sama sekali.
+    expect(formatReceiptForPrint('Nama : BUDI', 58), 'Nama : BUDI');
+    // Kertas 80mm menampung 48 karakter per baris.
+    final wide = formatReceiptForPrint(raw, 80).split('\n');
+    for (final l in wide) {
+      expect(l.length, lessThanOrEqualTo(48), reason: 'baris: "$l"');
+    }
+  });
+}
+
+// ---------- Revisi AP: tipografi Detail Pelanggan ----------
+void apTests() {
+  testWidgets('detail pelanggan: nilai kolom lebih besar dari label '
+      'tetapi tidak melebihi nama (AP)', (tester) async {
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await tester.pumpWidget(const MaterialApp(
+        home: CustomerDetailScreen(
+          customer: Customer(
+            id: 1,
+            idpel: '123456789',
+            name: 'UJI NAMA',
+            kddk: 'TDCCCHD24600',
+            tariff: 'B1',
+            powerVa: 900,
+            address: 'Jalan Uji No. 1',
+          ),
+        ),
+      ));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    final nameStyle = tester.widget<Text>(find.text('UJI NAMA')).style;
+    final tariffStyle = tester.widget<Text>(find.text('B1')).style;
+    expect(nameStyle?.fontSize, 21);
+    expect(tariffStyle?.fontSize, 17);
+    expect(tariffStyle!.fontSize!, lessThan(nameStyle!.fontSize!));
+    await tester.runAsync(() => AppDb.deleteAllData());
+  });
+}
+
+// ---------- Revisi AS: Riwayat Cetak bisa diklik + grafik per hari ----------
+void asTests() {
+  test('documentByNumber: dokumen ketemu dari nomornya, nomor asing '
+      'kosong (AS)', () async {
+    await AppDb.deleteAllData();
+    await AppDb.insertDocument(ReceiptDocument(
+      number: 'DOK-UJI-AS',
+      customerId: 0,
+      customerName: 'Uji AS',
+      period: '2026-12',
+      amount: 1000,
+      adminFee: 3000,
+      renderedText: 'struk',
+      createdAt: '2026-12-03T01:00:00',
+    ));
+    final found = await AppDb.documentByNumber('DOK-UJI-AS');
+    expect(found?.customerName, 'Uji AS');
+    expect(await AppDb.documentByNumber('DOK-TIDAK-ADA'), isNull);
+    await AppDb.deleteAllData();
+  });
+
+  testWidgets('riwayat cetak: grafik bawaan per hari, bisa beralih '
+      'per bulan (AS)', (tester) async {
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await AppDb.insertPrintLog(PrintLogEntry(
+        printedAt: DateTime.now().toIso8601String(),
+        documentNumber: 'DOK-AS-1',
+        customerName: 'UJI AS',
+        total: 53000,
+      ));
+    });
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+          const MaterialApp(home: PrintHistoryScreen()));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    expect(find.byType(DailyPrintBarChart), findsOneWidget);
+    expect(find.byType(MonthlyPrintBarChart), findsNothing);
+    await tester.tap(find.text('Per bulan'));
+    await tester.pump();
+    expect(find.byType(MonthlyPrintBarChart), findsOneWidget);
+    await tester.runAsync(() => AppDb.deleteAllData());
+  });
+
+  testWidgets('riwayat cetak: ketuk catatan membuka Rincian Tagihan '
+      'dokumennya (AS)', (tester) async {
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await AppDb.insertDocument(ReceiptDocument(
+        number: 'DOK-AS-2',
+        customerId: 0,
+        customerName: 'UJI BUKA',
+        period: '2026-12',
+        amount: 50000,
+        adminFee: 3000,
+        renderedText: 'STRUK UJI',
+        createdAt: '2026-12-03T01:00:00',
+      ));
+      await AppDb.insertPrintLog(PrintLogEntry(
+        printedAt: DateTime.now().toIso8601String(),
+        documentNumber: 'DOK-AS-2',
+        customerName: 'UJI BUKA',
+        total: 53000,
+      ));
+    });
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(
+          home: PrintEntryListScreen.forDay(day: DateTime.now())));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    expect(find.text('UJI BUKA'), findsOneWidget);
+    await tester.tap(find.text('UJI BUKA'));
+    // Buka entri menelusuri dua kueri DB berurutan (dokumen lalu
+    // pelanggan) sebelum navigasi — beri dua putaran waktu asli.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(ReceiptScreen), findsOneWidget);
+    await tester.runAsync(() => AppDb.deleteAllData());
+  });
+}
+
+// ---------- Revisi AU: bagikan struk (gambar/teks) ----------
+void auTests() {
+  testWidgets('rincian tagihan: tombol bagikan membuka pilihan gambar '
+      'atau teks (AU)', (tester) async {
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await tester.pumpWidget(const MaterialApp(
+        home: ReceiptScreen(
+          customer: Customer(idpel: '111', name: 'UJI BAGI'),
+          document: ReceiptDocument(
+            number: 'DOK-AU-1',
+            customerId: 0,
+            customerName: 'UJI BAGI',
+            period: '2026-12',
+            amount: 50000,
+            adminFee: 3000,
+            renderedText: 'STRUK UJI BAGI',
+            createdAt: '2026-12-03T01:00:00',
+          ),
+        ),
+      ));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    expect(find.byIcon(Icons.share), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.share));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Bagikan sebagai gambar'), findsOneWidget);
+    expect(find.text('Bagikan sebagai teks'), findsOneWidget);
     await tester.runAsync(() => AppDb.deleteAllData());
   });
 }

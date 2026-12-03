@@ -534,6 +534,20 @@ class AppDb {
     return rows.map(ReceiptDocument.fromMap).toList();
   }
 
+  /// Cari dokumen dari nomornya (Revisi AS: baris Riwayat
+  /// Cetak diketuk → buka dokumen rincian tagihannya).
+  static Future<ReceiptDocument?> documentByNumber(String number) async {
+    final d = await db;
+    final rows = await d.query(
+      'documents',
+      where: 'number = ?',
+      whereArgs: [number],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return ReceiptDocument.fromMap(rows.first);
+  }
+
   static Future<List<ReceiptDocument>> searchDocuments(String query) async {
     final d = await db;
     final rows = query.isEmpty

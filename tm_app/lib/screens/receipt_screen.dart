@@ -1,4 +1,10 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../db.dart';
 import '../models.dart';
@@ -25,6 +31,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
   String _template = kDefaultTemplate;
   int _paper = 58;
   bool _busy = false;
+
+  /// Kunci batas tangkap pratinjau kertas untuk dibagikan
+  /// sebagai gambar (Revisi AU).
+  final GlobalKey _paperKey = GlobalKey();
 
   @override
   void initState() {
@@ -229,6 +239,87 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     );
   }
 
+  /// Bagikan struk secara digital (Revisi AU — permintaan user
+  /// 2026-12-03: hasil cetak bisa dibagikan ke orang lain,
+  /// mis. via WhatsApp, bukan hanya struk fisik). Pilihan:
+  /// sebagai GAMBAR (tangkapan PNG pratinjau kertas — sesudah
+  /// Revisi AQ tampilannya sama persis dengan hasil cetak)
+  /// atau sebagai TEKS (isi struk yang sudah diformat selebar
+  /// kertas). Keduanya lewat lembar berbagi Android. Seperti
+  /// mencetak, struk dirender ulang dulu agar tanggal/jamnya
+  /// mutakhir (Revisi G).
+  Future<void> _share() async {
+    final doc = _doc;
+    if (doc == null) return;
+    final mode = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('Bagikan sebagai gambar'),
+              subtitle: const Text(
+                  'Tampilan struk seperti hasil cetak (PNG)'),
+              onTap: () => Navigator.pop(ctx, 'image'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.text_snippet_outlined),
+              title: const Text('Bagikan sebagai teks'),
+              subtitle:
+                  const Text('Isi struk sebagai pesan teks biasa'),
+              onTap: () => Navigator.pop(ctx, 'text'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mode == null || !mounted) return;
+    final fresh = doc.copyWith(renderedText: _render(doc));
+    await AppDb.updateDocument(fresh);
+    if (mounted) setState(() => _doc = fresh);
+    if (mode == 'text') {
+      await Share.share(
+        formatReceiptForPrint(fresh.renderedText, _paper),
+        subject: 'Struk ${fresh.number}',
+      );
+      return;
+    }
+    try {
+      // Tunggu pratinjau menggambar teks segar sebelum ditangkap.
+      await WidgetsBinding.instance.endOfFrame;
+      final boundary = _paperKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) {
+        if (mounted) {
+          showTmSnackBar(context, 'Pratinjau struk belum siap.');
+        }
+        return;
+      }
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final bytes =
+          await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) {
+        if (mounted) {
+          showTmSnackBar(context, 'Gagal membuat gambar struk.');
+        }
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/struk-${fresh.number}.png');
+      await file.writeAsBytes(bytes.buffer.asUint8List());
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: 'Struk pembayaran ${fresh.number}',
+      );
+    } catch (e) {
+      if (mounted) {
+        showTmSnackBar(context, 'Gagal membagikan gambar struk: $e');
+      }
+    }
+  }
+
   Future<void> _print() async {
     final doc = _doc;
     if (doc == null) return;
@@ -278,7 +369,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           final fresh = doc.copyWith(renderedText: _render(doc));
           await AppDb.updateDocument(fresh);
           if (mounted) setState(() => _doc = fresh);
-          final okPrint = await PrinterService.printText(fresh.renderedText);
+          // Revisi AQ: kirim teks yang sudah diformat mengikuti
+          // lebar kertas terpilih (pemotongan baris di aplikasi,
+          // bukan oleh printer) agar hasil cetak sejajar dan
+          // rapi seperti susunan template + pratinjau.
+          final okPrint = await PrinterService.printText(
+              formatReceiptForPrint(fresh.renderedText, _paper));
           if (okPrint) {
             // Riwayat Cetak: satu pengiriman terkirim = satu lembar.
             // Cetak ulang menekan tombol ini lagi = lembar baru.
@@ -408,8 +504,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                         ),
                         const SizedBox(height: 12),
                         Center(
-                          child: ReceiptPaper(
-                              text: doc.renderedText, widthMm: _paper),
+                          child: RepaintBoundary(
+                            key: _paperKey,
+                            child: ReceiptPaper(
+                                text: doc.renderedText, widthMm: _paper),
+                          ),
                         ),
                         const SizedBox(height: 80),
                       ],
@@ -417,11 +516,33 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: PillButton(
-                      label: 'Cetak Struk',
-                      icon: Icons.print,
-                      busy: _busy,
-                      onPressed: _print,
+                    child: Row(
+                      children: [
+                        // Revisi AU: bagikan struk secara digital
+                        // (gambar/teks lewat WhatsApp dsb.).
+                        Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: TmColors.card,
+                            border: Border.all(color: TmColors.edge),
+                          ),
+                          child: IconButton(
+                            tooltip: 'Bagikan struk',
+                            icon: Icon(Icons.share,
+                                color: TmColors.text),
+                            onPressed: _busy ? null : _share,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: PillButton(
+                            label: 'Cetak Struk',
+                            icon: Icons.print,
+                            busy: _busy,
+                            onPressed: _print,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
