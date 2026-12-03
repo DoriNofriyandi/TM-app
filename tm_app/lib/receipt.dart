@@ -173,6 +173,11 @@ String sanitizeReceiptText(String text) {
 /// kosong umpan kertas seperti sebelumnya.
 List<int> buildReceiptPrintBytes(String formattedText) => [
       0x1B, 0x40, // ESC @ — inisialisasi printer
+      // ESC a 0 — rata KIRI tegas (Revisi AZ): sebagian printer
+      // (dilaporkan pada Epson, 2026-12-03) bawaan/keadaan
+      // terakhirnya rata tengah dan ESC @ saja tidak selalu
+      // mengembalikannya, sehingga struk tercetak ke tengah.
+      0x1B, 0x61, 0x00,
       0x1B, 0x4D, 0x00, // ESC M 0 — Font A
       0x1D, 0x21, 0x00, // GS ! 0 — ukuran normal
       0x1B, 0x32, // ESC 2 — jarak baris bawaan

@@ -793,6 +793,7 @@ void main() {
   avTests();
   awTests();
   axTests();
+  azTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1416,11 +1417,17 @@ void avTests() {
       'kertas (AV)', () {
     final bytes = buildReceiptPrintBytes('HALO');
     expect(
-      bytes.sublist(0, 10),
-      [0x1B, 0x40, 0x1B, 0x4D, 0x00, 0x1D, 0x21, 0x00, 0x1B, 0x32],
+      bytes.sublist(0, 13),
+      [
+        0x1B, 0x40, // ESC @
+        0x1B, 0x61, 0x00, // ESC a 0 — rata kiri (AZ)
+        0x1B, 0x4D, 0x00, // ESC M 0
+        0x1D, 0x21, 0x00, // GS ! 0
+        0x1B, 0x32, // ESC 2
+      ],
     );
     expect(bytes.sublist(bytes.length - 3), [0x0A, 0x0A, 0x0A]);
-    expect(String.fromCharCodes(bytes.sublist(10, 14)), 'HALO');
+    expect(String.fromCharCodes(bytes.sublist(13, 17)), 'HALO');
   });
 }
 
@@ -1511,5 +1518,15 @@ void axTests() {
     expect(rows[1][1], 'WACIM'); // teks dipangkas
     expect(rows[2][0], '900'); // 900.0 menjadi '900'
     expect(rows[2][1], '12.5');
+  });
+}
+
+// ---------- Revisi AZ: rata kiri tegas untuk printer Epson ----------
+void azTests() {
+  test('muatan cetak memuat perintah rata kiri ESC a 0 tepat setelah '
+      'inisialisasi (AZ)', () {
+    final bytes = buildReceiptPrintBytes('STRUK');
+    // ESC @ di 0..1, lalu ESC a 0 di 2..4 — sebelum font/ukuran.
+    expect(bytes.sublist(0, 5), [0x1B, 0x40, 0x1B, 0x61, 0x00]);
   });
 }
