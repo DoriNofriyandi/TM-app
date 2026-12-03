@@ -4,6 +4,10 @@ Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), bu
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
+## Revisi Admin-AB — Batas Waktu Panggilan Server (oleh DN, 2026-12-03 sore)
+
+Laporan user 2026-12-03 17:41 (build Admin-AA sudah terpasang): menekan Masuk membuat tombol berputar lama tanpa hasil; bilah status HP menunjukkan 0 B/s — jaringan menggantung. Perbaikan izin AA terbukti bekerja (tidak lagi gagal seketika), tetapi panggilan http DN tidak punya batas waktu sehingga putaran bisa selamanya. Kini semua panggilan SupabaseAdminApi dibatasi 20 detik (TimeoutException → pesan ramah "Server terlalu lama menjawab…"). flutter analyze bersih; flutter test 15/15. Menunggu build ulang oleh OpenCode; build AA sendiri tetap bisa masuk begitu jaringan normal.
+
 ## Revisi Admin-AA — Izin Internet Hilang di Build Release (oleh DN, 2026-12-03 sore)
 
 Uji langsung user 2026-12-03 16:39–16:51: TM Admin v1 terpasang dan penyiapan server tersimpan, tetapi masuk selalu gagal "Failed host lookup: knydukyocpwqeuobudzv.supabase.co" — padahal peramban + TM lama di HP yang sama menjangkau server dengan baik, dan kata sandi admin berhasil direset lewat email pemulihan Supabase (dikirim dari dashboard oleh browser DN atas izin user). **Akar masalah (kesalahan DN)**: manifes utama tm_admin_app TIDAK menyatakan izin INTERNET — di TM izin itu ikut terbawa manifes plugin (permission_handler dkk.), sedangkan TM Admin tidak memakai plugin semacam itu, jadi build release-nya tidak bisa menjangkau jaringan sama sekali. flutter analyze bersih; flutter test 15/15 (14 + uji regresi manifes).

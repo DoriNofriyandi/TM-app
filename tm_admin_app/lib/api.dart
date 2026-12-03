@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -73,23 +74,38 @@ class SupabaseAdminApi implements AdminBackend {
   /// tidak ada internet) menjadi pesan ramah — bukan teks
   /// ClientException mentah (Revisi Admin-AA; laporan user
   /// 2026-12-03: pesan error panjang membingungkan).
+  /// Batas tunggu tiap panggilan server (Revisi Admin-AB):
+  /// tanpa ini, jaringan yang menggantung membuat tombol
+  /// Masuk berputar selamanya (laporan user 2026-12-03 17:41).
+  static const _timeout = Duration(seconds: 20);
+
   Future<http.Response> _post(Uri uri,
       {Map<String, String>? headers, Object? body}) async {
     try {
-      return await http.post(uri, headers: headers, body: body);
+      return await http
+          .post(uri, headers: headers, body: body)
+          .timeout(_timeout);
     } on http.ClientException {
       throw const AdminApiException(
           'Tidak dapat terhubung ke server. Periksa koneksi '
+          'internet lalu coba lagi.');
+    } on TimeoutException {
+      throw const AdminApiException(
+          'Server terlalu lama menjawab. Periksa koneksi '
           'internet lalu coba lagi.');
     }
   }
 
   Future<http.Response> _get(Uri uri, {Map<String, String>? headers}) async {
     try {
-      return await http.get(uri, headers: headers);
+      return await http.get(uri, headers: headers).timeout(_timeout);
     } on http.ClientException {
       throw const AdminApiException(
           'Tidak dapat terhubung ke server. Periksa koneksi '
+          'internet lalu coba lagi.');
+    } on TimeoutException {
+      throw const AdminApiException(
+          'Server terlalu lama menjawab. Periksa koneksi '
           'internet lalu coba lagi.');
     }
   }
