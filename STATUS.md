@@ -4,6 +4,10 @@ Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), bu
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
+## Revisi Admin-AD — TERCATAT, belum dikerjakan (dicatat oleh DN, 2026-12-03 malam)
+
+Keputusan user 2026-12-03 18:08 dari mockup pilihan (~/workspace/your_files/mockup-tema-admin.png + mockup-menu-admin.png): pakai **Gaya A — navigasi bawah** (tab Beranda | Buat Kode | Riwayat | Lainnya; tombol melayang Buat kode hilang, Buat Kode jadi tab) dan **semua kolom/kartu berbentuk KOTAK** — sudut tajam/persegi (radius kecil), BUKAN oval/bulat (kartu statistik, spanduk, baris perangkat, kotak Device ID, tombol, lencana status ikut dikotakkan). User berkata "simpan dulu revisi ini" — dicatat dulu, dikerjakan saat user memberi aba-aba (pola catat-dulu seperti batch AP–AU). Pilihan TEMA (1/2/3) belum diputuskan user — masih terbuka.
+
 ## Revisi Admin-AC — Daftar Minimalis + Hapus Perangkat (oleh DN, 2026-12-03 malam)
 
 Permintaan user 2026-12-03 17:57: (1) tampilan daftar pengguna/perangkat dibuat minimalis; (2) fungsi hapus user; (3) tema tetap Midnight Neon seperti TM. flutter analyze bersih; flutter test 17/17 (15 lama + hapus demo + widget daftar→detail).
