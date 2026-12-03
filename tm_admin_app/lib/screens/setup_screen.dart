@@ -80,10 +80,10 @@ class _SetupScreenState extends State<SetupScreen> {
               const Text('TM Admin',
                   style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('Pusat aktivasi dan monitoring perangkat TM.',
+              Text('Pusat aktivasi dan monitoring perangkat TM.',
                   style: TextStyle(color: AdminColors.textDim, fontSize: 14)),
               const SizedBox(height: 28),
-              const Text(
+              Text(
                 'Masukkan Project URL dan anon public key dari dashboard Supabase.',
                 style: TextStyle(color: AdminColors.textDim, fontSize: 13.5),
               ),
@@ -118,7 +118,7 @@ class _SetupScreenState extends State<SetupScreen> {
                   color: AdminColors.dangerBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
+                child: Text(
                   'Hanya tempel anon public key. Jangan pernah memasukkan '
                   'service_role key ke aplikasi ini.',
                   style: TextStyle(
@@ -126,7 +126,7 @@ class _SetupScreenState extends State<SetupScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Skema database harus sudah dijalankan di SQL Editor '
                 'Supabase sebelum aplikasi dipakai.',
                 style: TextStyle(color: AdminColors.textFaint, fontSize: 12),
@@ -141,7 +141,7 @@ class _SetupScreenState extends State<SetupScreen> {
               const SizedBox(height: 10),
               TextButton(
                 onPressed: _demo,
-                child: const Text('Coba Mode Demo',
+                child: Text('Coba Mode Demo',
                     style: TextStyle(color: AdminColors.accent)),
               ),
             ],

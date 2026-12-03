@@ -4,14 +4,17 @@ Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), bu
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
-## Revisi Admin-AD — TERCATAT, belum dikerjakan (dicatat oleh DN, 2026-12-03 malam)
+## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
-Keputusan user 2026-12-03 18:08 dari mockup pilihan (~/workspace/your_files/mockup-tema-admin.png + mockup-menu-admin.png): pakai **Gaya A — navigasi bawah** (tab Beranda | Buat Kode | Riwayat | Lainnya; tombol melayang Buat kode hilang, Buat Kode jadi tab) dan **semua kolom/kartu berbentuk KOTAK** — sudut tajam/persegi (radius kecil), BUKAN oval/bulat (kartu statistik, spanduk, baris perangkat, kotak Device ID, tombol, lencana status ikut dikotakkan). User berkata "simpan dulu revisi ini" — dicatat dulu, dikerjakan saat user memberi aba-aba (pola catat-dulu seperti batch AP–AU).
+Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).
 
-Keputusan lanjutan user 2026-12-03 18:10 (masih dicatat ke batch yang sama):
-- **Tema bawaan = Fintech Terang** (tema terang menjadi default TM Admin, menggantikan Midnight Neon sebagai tampilan awal).
-- **Pemilih tema seperti TM** (= Tema 2 dari mockup): 6 gaya yang sama dengan TM (Emerald Glass, Fintech Terang, Midnight Neon, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal), diterapkan seketika + tersimpan; arsitektur palet mengikuti pola TM (TmPalette) termasuk audit kontras WCAG per palet seperti Revisi AI TM.
-- **Teks berjalan (marquee) di bawah judul "TM Admin"** seperti TM ("TM design by DN"); mengetuk marquee membuka pemilih tema, persis pola TM.
+- **Navigasi bawah (Gaya A)**: kerangka baru AdminShell — tab Beranda | Buat Kode | Riwayat | Lainnya (IndexedStack). FAB "Buat kode" hilang; layar Buat Kode dipecah menjadi tab Buat Kode (formulir + hasil; "Selesai" kembali ke formulir) dan tab Riwayat (daftar kode). Tab Lainnya: kartu akun/server + baris Tema (membuka pemilih) + Ubah server + Keluar. Masuk/bootstrap kini mendarat di AdminShell.
+- **Kolom KOTAK**: konstanta AdminRadius.r = 6 diterapkan ke semua kartu, spanduk, baris, kotak Device ID, tombol, keping status, dialog, kolom isian, snackbar, contoh warna pemilih tema.
+- **Tema seperti TM**: arsitektur palet meniru Revisi AI TM — enum AdminThemeChoice (6 gaya TM, nilai warna sama dengan palet TM; hijau Fintech/Pastel digelapkan sedikit demi audit), AdminColors menjadi getter runtime, MaterialApp mendengarkan adminTheme. **Bawaan: Fintech Terang.** Pilihan disimpan di secure storage (tm_admin_theme), dimuat saat bootstrap. Jaminan anti-bug sama seperti TM: **audit kontras WCAG** atas 11 pasangan warna kritis × 6 palet + uji render berasap tiap tema pada lebar 360 — semua lulus.
+- **Teks berjalan**: AdminMarqueeStrip "TM DESIGN BY DN" di bawah judul Beranda (meniru MarqueeStrip TM); mengetuknya membuka pemilih tema → OK → diterapkan seketika + popup "Tema diterapkan". Pemilih tema juga tersedia di tab Lainnya.
+- Build ini menggabungkan AC + AD (build AC terpisah tidak perlu lagi). Menunggu build oleh OpenCode. Fitur Kirim Excel TIDAK termasuk — tetap beku menunggu izin khusus user.
+
+## Rencana Fitur — Kirim/Inject Excel dari TM Admin ke TM (skema oleh DN, 2026-12-03 malam; diminta user 18:11)
 
 ## Rencana Fitur — Kirim/Inject Excel dari TM Admin ke TM (skema oleh DN, 2026-12-03 malam; diminta user 18:11)
 

@@ -5,7 +5,7 @@ import '../api.dart';
 import '../config.dart';
 import '../main.dart';
 import '../theme.dart';
-import 'home_screen.dart';
+import 'admin_shell.dart';
 import 'setup_screen.dart';
 
 /// Masuk Admin: email + kata sandi akun admin Supabase
@@ -71,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const HomeScreen()),
+        MaterialPageRoute(builder: (_) => const AdminShell()),
       );
     } on AdminApiException catch (e) {
       if (mounted) showAdminSnackBar(context, e.message);
@@ -124,13 +124,13 @@ class _LoginScreenState extends State<LoginScreen> {
               const Text('TM Admin',
                   style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              const Text('Pusat aktivasi dan monitoring perangkat TM.',
+              Text('Pusat aktivasi dan monitoring perangkat TM.',
                   style: TextStyle(color: AdminColors.textDim, fontSize: 14)),
               const SizedBox(height: 28),
               const Text('Masuk Admin',
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Gunakan akun admin yang sudah terdaftar di server.',
                 style: TextStyle(color: AdminColors.textDim, fontSize: 13),
               ),
@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     color: AdminColors.greenBg,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Mode demo: email admin@tm.local dan kata sandi '
                     'admin123. Data hanya contoh dan tidak tersimpan.',
                     style: TextStyle(color: AdminColors.green, fontSize: 12.5),
@@ -180,7 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     activeColor: AdminColors.accent,
                     onChanged: (v) => setState(() => _remember = v ?? false),
                   ),
-                  const Text('Ingat saya',
+                  Text('Ingat saya',
                       style: TextStyle(color: AdminColors.textDim)),
                 ],
               ),
@@ -194,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
               if (!_isDemo)
                 TextButton(
                   onPressed: _changeServer,
-                  child: const Text('Ubah server',
+                  child: Text('Ubah server',
                       style: TextStyle(color: AdminColors.textDim)),
                 ),
             ],

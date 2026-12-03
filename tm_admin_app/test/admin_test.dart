@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tm_admin_app/api.dart';
 import 'package:tm_admin_app/main.dart';
+import 'package:tm_admin_app/screens/admin_shell.dart';
 import 'package:tm_admin_app/screens/device_detail_screen.dart';
 import 'package:tm_admin_app/screens/home_screen.dart';
 import 'package:tm_admin_app/theme.dart';
@@ -206,7 +208,7 @@ void main() {
         (tester) async {
       final api = await signedInDemo();
       final devices = await api.devices();
-      await tester.pumpWidget(app(const HomeScreen()));
+      await tester.pumpWidget(app(const Scaffold(body: HomeScreen())));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       // Baris minimalis menampilkan nama + status, BUKAN kotak
@@ -220,6 +222,143 @@ void main() {
       expect(find.text('Detail Perangkat'), findsOneWidget);
       expect(find.text('Hapus perangkat'), findsOneWidget);
       expect(find.text(devices.first.deviceId), findsOneWidget);
+    });
+  });
+
+  group('Revisi Admin-AD — navigasi bawah + tema + kotak', () {
+    double luminance(Color c) {
+      double lin(double channel) {
+        final s = channel / 255.0;
+        return s <= 0.03928
+            ? s / 12.92
+            : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+      }
+
+      return 0.2126 * lin(c.r * 255) +
+          0.7152 * lin(c.g * 255) +
+          0.0722 * lin(c.b * 255);
+    }
+
+    double contrast(Color a, Color b) {
+      final la = luminance(a);
+      final lb = luminance(b);
+      final hi = math.max(la, lb);
+      final lo = math.min(la, lb);
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    test('tema bawaan adalah Fintech Terang', () {
+      expect(adminTheme.value, AdminThemeChoice.fintechTerang);
+      expect(AdminPalette.fintechTerang.brightness, Brightness.light);
+    });
+
+    test('audit kontras WCAG semua palet (jaminan anti-bug)', () {
+      for (final c in AdminThemeChoice.values) {
+        final p = adminPaletteFor(c);
+        final name = adminThemeLabel(c);
+        expect(contrast(p.text, p.background), greaterThanOrEqualTo(4.5),
+            reason: '$name text/background');
+        expect(contrast(p.text, p.card), greaterThanOrEqualTo(4.5),
+            reason: '$name text/card');
+        expect(contrast(p.textDim, p.background), greaterThanOrEqualTo(4.5),
+            reason: '$name textDim/background');
+        expect(contrast(p.textFaint, p.background), greaterThanOrEqualTo(3.0),
+            reason: '$name textFaint/background');
+        expect(contrast(p.accent, p.card), greaterThanOrEqualTo(3.0),
+            reason: '$name accent/card');
+        expect(contrast(p.money, p.card), greaterThanOrEqualTo(3.0),
+            reason: '$name money/card');
+        expect(contrast(p.green, p.successBg), greaterThanOrEqualTo(3.0),
+            reason: '$name green/successBg');
+        expect(contrast(p.onAccent, p.green), greaterThanOrEqualTo(4.5),
+            reason: '$name onAccent/green');
+        expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5),
+            reason: '$name onAccent/accent');
+        expect(contrast(p.dangerText, p.dangerBg), greaterThanOrEqualTo(4.5),
+            reason: '$name dangerText/dangerBg');
+        expect(contrast(p.danger, p.card), greaterThanOrEqualTo(3.0),
+            reason: '$name danger/card');
+      }
+    });
+
+    test('radius kotak kecil (bukan oval/bulat)', () {
+      expect(AdminRadius.r, lessThanOrEqualTo(8));
+    });
+
+    Future<DemoAdminApi> signedInDemo() async {
+      final api = DemoAdminApi();
+      await api.signIn('admin@tm.local', 'admin123');
+      AdminRuntime.backend = api;
+      return api;
+    }
+
+    Widget app(Widget home) => MaterialApp(
+          theme: buildAdminTheme(),
+          locale: const Locale('id', 'ID'),
+          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: home,
+        );
+
+    testWidgets('kerangka navigasi bawah 4 tab berpindah isi',
+        (tester) async {
+      await signedInDemo();
+      await tester.pumpWidget(app(const AdminShell()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Perangkat TM'), findsOneWidget);
+      await tester.tap(find.text('Buat Kode'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Buat Kode Aktivasi'), findsOneWidget);
+      await tester.tap(find.text('Riwayat'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Riwayat Kode'), findsOneWidget);
+      await tester.tap(find.text('Lainnya'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.text('Ubah server'), findsOneWidget);
+      expect(find.text('Tema'), findsOneWidget);
+    });
+
+    testWidgets('ketuk teks berjalan membuka pemilih 6 tema',
+        (tester) async {
+      await signedInDemo();
+      await tester.pumpWidget(app(const Scaffold(body: HomeScreen())));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(find.byType(AdminMarqueeStrip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Pilih Tema'), findsOneWidget);
+      for (final c in AdminThemeChoice.values) {
+        expect(find.text(adminThemeLabel(c)), findsOneWidget);
+      }
+      await tester.tap(find.text('Batal'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+    });
+
+    testWidgets('render berasap di semua tema pada lebar 360',
+        (tester) async {
+      await signedInDemo();
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      for (final c in AdminThemeChoice.values) {
+        adminTheme.value = c;
+        await tester.pumpWidget(app(const AdminShell()));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(find.text('TM Admin'), findsOneWidget, reason: c.name);
+      }
+      adminTheme.value = AdminThemeChoice.fintechTerang;
     });
   });
 }

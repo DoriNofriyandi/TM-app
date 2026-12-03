@@ -6,26 +6,23 @@ import '../main.dart';
 import '../models.dart';
 import '../theme.dart';
 
-/// Buat Kode Aktivasi (mengikuti aplikasi lama, tangkapan
-/// layar user 2026-12-03): spanduk petunjuk + kartu formulir
+/// Tab Buat Kode (Revisi Admin-AD: dulu layar tersendiri,
+/// kini tab navigasi bawah): spanduk petunjuk + kartu formulir
 /// (Device ID bertempel, masa berlaku dropdown, tombol Buat
-/// Kode) + Riwayat kode di layar yang sama. Kode dibuat
-/// server dan tampil SATU kali.
-class CreateCodeScreen extends StatefulWidget {
-  final String? prefillDeviceId;
-  const CreateCodeScreen({super.key, this.prefillDeviceId});
+/// Kode). Kode dibuat server dan tampil SATU kali; selesai
+/// menekan "Selesai" kembali ke formulir.
+class CreateCodeTab extends StatefulWidget {
+  const CreateCodeTab({super.key});
 
   @override
-  State<CreateCodeScreen> createState() => _CreateCodeScreenState();
+  State<CreateCodeTab> createState() => _CreateCodeTabState();
 }
 
-class _CreateCodeScreenState extends State<CreateCodeScreen> {
-  late final TextEditingController _deviceId;
+class _CreateCodeTabState extends State<CreateCodeTab> {
+  final TextEditingController _deviceId = TextEditingController();
   int _hours = 72;
   bool _busy = false;
   CreatedCode? _created;
-  List<ActivationCode> _codes = [];
-  bool _loadingCodes = true;
 
   static const _choices = [1, 24, 72, 168];
   static String _label(int h) => switch (h) {
@@ -36,30 +33,9 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
       };
 
   @override
-  void initState() {
-    super.initState();
-    _deviceId = TextEditingController(text: widget.prefillDeviceId ?? '');
-    _loadCodes();
-  }
-
-  @override
   void dispose() {
     _deviceId.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadCodes() async {
-    setState(() => _loadingCodes = true);
-    try {
-      final c = await AdminRuntime.backend!.codes();
-      if (!mounted) return;
-      setState(() {
-        _codes = c;
-        _loadingCodes = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _loadingCodes = false);
-    }
   }
 
   Future<void> _paste() async {
@@ -80,7 +56,6 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
           await AdminRuntime.backend!.createCode(_deviceId.text, _hours);
       if (!mounted) return;
       setState(() => _created = c);
-      _loadCodes();
     } on AdminApiException catch (e) {
       if (mounted) showAdminSnackBar(context, e.message);
     } catch (e) {
@@ -101,52 +76,22 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
   @override
   Widget build(BuildContext context) {
     final created = _created;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Buat Kode Aktivasi')),
-      body: created != null
-          ? SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: _resultView(created),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              children: [
-                _banner(),
-                const SizedBox(height: 14),
-                _formCard(),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text('Riwayat kode',
-                          style: TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh, size: 20),
-                      tooltip: 'Muat ulang riwayat',
-                      onPressed: _loadCodes,
-                    ),
-                  ],
-                ),
-                if (_loadingCodes)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 24),
-                    child: Center(
-                      child: CircularProgressIndicator(
-                          color: AdminColors.accent),
-                    ),
-                  )
-                else if (_codes.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 12),
-                    child: Text('Belum ada kode aktivasi yang dibuat.',
-                        style: TextStyle(color: AdminColors.textDim)),
-                  )
-                else
-                  for (final c in _codes) _historyRow(c),
-              ],
-            ),
+    if (created != null) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: _resultView(created),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      children: [
+        const Text('Buat Kode Aktivasi',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        _banner(),
+        const SizedBox(height: 14),
+        _formCard(),
+      ],
     );
   }
 
@@ -155,15 +100,14 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: AdminColors.greenBg,
-        borderRadius: BorderRadius.circular(14),
-        border:
-            Border.all(color: AdminColors.green.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(AdminRadius.r),
+        border: Border.all(color: AdminColors.green.withValues(alpha: 0.35)),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.info_outline, color: AdminColors.green, size: 19),
-          SizedBox(width: 10),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               'Buka TM di perangkat baru, salin Device ID yang tampil '
@@ -182,7 +126,7 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AdminColors.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AdminRadius.r),
         border: Border.all(color: AdminColors.fieldEdge),
       ),
       child: Column(
@@ -229,81 +173,15 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
     );
   }
 
-  Widget _historyRow(ActivationCode c) {
-    final label = c.stateLabel();
-    final color = switch (label) {
-      'Terpakai' => AdminColors.green,
-      'Belum dipakai' => AdminColors.accent,
-      'Dicabut' => AdminColors.danger,
-      _ => AdminColors.textFaint,
-    };
-    final shortId =
-        c.deviceId.length > 30 ? '${c.deviceId.substring(0, 30)}…' : c.deviceId;
-    final sub = c.usedAt != null
-        ? 'Dipakai ${formatDateTimeId(c.usedAt!)}'
-        : c.createdAt != null
-            ? 'Dibuat ${formatDateTimeId(c.createdAt!)}'
-            : '';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: BoxDecoration(
-        color: AdminColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AdminColors.fieldEdge),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: AdminColors.greenBg,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child:
-                const Icon(Icons.vpn_key, color: AdminColors.green, size: 19),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(shortId,
-                    style: const TextStyle(
-                        fontFamily: 'monospace', fontSize: 12.5),
-                    overflow: TextOverflow.ellipsis),
-                if (sub.isNotEmpty)
-                  Text(sub,
-                      style: const TextStyle(
-                          color: AdminColors.textDim, fontSize: 12)),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: color.withValues(alpha: 0.55)),
-            ),
-            child: Text(label,
-                style: TextStyle(
-                    color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _resultView(CreatedCode c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Row(
+        Row(
           children: [
             Icon(Icons.check_circle, color: AdminColors.green, size: 22),
-            SizedBox(width: 8),
-            Text('Kode aktivasi dibuat',
+            const SizedBox(width: 8),
+            const Text('Kode aktivasi dibuat',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ],
         ),
@@ -312,17 +190,17 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 14),
           decoration: BoxDecoration(
             color: AdminColors.card,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AdminRadius.r),
             border: Border.all(color: AdminColors.edge),
           ),
           child: Column(
             children: [
-              const Text('Kode',
+              Text('Kode',
                   style: TextStyle(color: AdminColors.textDim, fontSize: 12)),
               const SizedBox(height: 6),
               Text(
                 c.code,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 30,
                   fontWeight: FontWeight.w800,
@@ -333,12 +211,12 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
               const SizedBox(height: 10),
               Text('Device ID: ${c.deviceId}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AdminColors.textDim, fontSize: 12)),
+                  style:
+                      TextStyle(color: AdminColors.textDim, fontSize: 12)),
               if (c.expiresAt != null)
                 Text('Berlaku sampai: ${formatDateTimeId(c.expiresAt!)}',
-                    style: const TextStyle(
-                        color: AdminColors.textDim, fontSize: 12)),
+                    style:
+                        TextStyle(color: AdminColors.textDim, fontSize: 12)),
             ],
           ),
         ),
@@ -347,9 +225,9 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: AdminColors.dangerBg,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AdminRadius.r),
           ),
-          child: const Text(
+          child: Text(
             'Catat kode sekarang. Server hanya menyimpan hash, jadi '
             'kode tidak dapat ditampilkan lagi setelah halaman ini '
             'ditutup.',
@@ -371,8 +249,10 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
                 label: const Text('Salin kode'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AdminColors.accent,
-                  side: const BorderSide(color: AdminColors.edge),
+                  side: BorderSide(color: AdminColors.edge),
                   padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AdminRadius.r)),
                 ),
               ),
             ),
@@ -390,8 +270,10 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
                 label: const Text('Salin detail'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AdminColors.accent,
-                  side: const BorderSide(color: AdminColors.edge),
+                  side: BorderSide(color: AdminColors.edge),
                   padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AdminRadius.r)),
                 ),
               ),
             ),
@@ -400,9 +282,164 @@ class _CreateCodeScreenState extends State<CreateCodeScreen> {
         const SizedBox(height: 12),
         AdminPrimaryButton(
           label: 'Selesai',
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => setState(() {
+            _created = null;
+            _deviceId.clear();
+          }),
         ),
       ],
+    );
+  }
+}
+
+/// Tab Riwayat kode (Revisi Admin-AD: dulu menyatu di layar
+/// Buat Kode, kini tab sendiri di navigasi bawah).
+class HistoryTab extends StatefulWidget {
+  const HistoryTab({super.key});
+
+  @override
+  State<HistoryTab> createState() => _HistoryTabState();
+}
+
+class _HistoryTabState extends State<HistoryTab> {
+  List<ActivationCode> _codes = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final c = await AdminRuntime.backend!.codes();
+      if (!mounted) return;
+      setState(() {
+        _codes = c;
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: AdminColors.accent,
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('Riwayat Kode',
+                    style:
+                        TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh, size: 20),
+                tooltip: 'Muat ulang riwayat',
+                onPressed: _load,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_loading)
+            Padding(
+              padding: const EdgeInsets.only(top: 32),
+              child: Center(
+                child:
+                    CircularProgressIndicator(color: AdminColors.accent),
+              ),
+            )
+          else if (_codes.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text('Belum ada kode aktivasi yang dibuat.',
+                  style: TextStyle(color: AdminColors.textDim)),
+            )
+          else
+            for (final c in _codes) ActivationCodeRow(code: c),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris riwayat kode: ikon kunci + Device ID terpotong +
+/// waktu + keping status (KOTAK).
+class ActivationCodeRow extends StatelessWidget {
+  final ActivationCode code;
+  const ActivationCodeRow({super.key, required this.code});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = code;
+    final label = c.stateLabel();
+    final color = switch (label) {
+      'Terpakai' => AdminColors.green,
+      'Belum dipakai' => AdminColors.accent,
+      'Dicabut' => AdminColors.danger,
+      _ => AdminColors.textFaint,
+    };
+    final shortId =
+        c.deviceId.length > 30 ? '${c.deviceId.substring(0, 30)}…' : c.deviceId;
+    final sub = c.usedAt != null
+        ? 'Dipakai ${formatDateTimeId(c.usedAt!)}'
+        : c.createdAt != null
+            ? 'Dibuat ${formatDateTimeId(c.createdAt!)}'
+            : '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: AdminColors.card,
+        borderRadius: BorderRadius.circular(AdminRadius.r),
+        border: Border.all(color: AdminColors.fieldEdge),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AdminColors.greenBg,
+              borderRadius: BorderRadius.circular(AdminRadius.r),
+            ),
+            child: Icon(Icons.vpn_key, color: AdminColors.green, size: 19),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(shortId,
+                    style: const TextStyle(
+                        fontFamily: 'monospace', fontSize: 12.5),
+                    overflow: TextOverflow.ellipsis),
+                if (sub.isNotEmpty)
+                  Text(sub,
+                      style: TextStyle(
+                          color: AdminColors.textDim, fontSize: 12)),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AdminRadius.r),
+              border: Border.all(color: color.withValues(alpha: 0.55)),
+            ),
+            child: Text(label,
+                style: TextStyle(
+                    color: color, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -24,6 +24,9 @@ class AdminConfig {
   static const String kRefreshToken = 'tm_admin.session.refresh_token';
   static const String kSessionEmail = 'tm_admin.session.email';
   static const String kLoginEmail = 'tm_admin.login.email';
+
+  // Pilihan tema (Revisi Admin-AD): nama enum AdminThemeChoice.
+  static const String kTheme = 'tm_admin_theme';
 }
 
 /// Validasi isian layar penyiapan server (murni, teruji):

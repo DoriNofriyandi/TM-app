@@ -74,7 +74,7 @@ Future<bool> showLockDeviceDialog(
         TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child:
-                const Text('Kunci', style: TextStyle(color: AdminColors.danger))),
+                Text('Kunci', style: TextStyle(color: AdminColors.danger))),
       ],
     ),
   );
@@ -110,7 +110,7 @@ Future<bool> confirmDeleteDeviceDialog(
             child: const Text('Batal')),
         TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus',
+            child: Text('Hapus',
                 style: TextStyle(color: AdminColors.danger))),
       ],
     ),
@@ -207,7 +207,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: AdminColors.card,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AdminRadius.r),
                 border: Border.all(color: AdminColors.fieldEdge),
               ),
               child: Column(
@@ -232,7 +232,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                             horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: chipColor.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(AdminRadius.r),
                           border: Border.all(
                               color: chipColor.withValues(alpha: 0.5)),
                         ),
@@ -250,17 +250,17 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: AdminColors.background,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AdminRadius.r),
                       border: Border.all(color: AdminColors.fieldEdge),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.fingerprint,
+                        Icon(Icons.fingerprint,
                             color: AdminColors.textDim, size: 19),
                         const SizedBox(width: 9),
                         Expanded(
                           child: Text(d.deviceId,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontFamily: 'monospace',
                                   fontSize: 12.5,
                                   color: AdminColors.textDim)),
@@ -299,7 +299,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                         : '-',
                     trailing: d.hasLocation
                         ? IconButton(
-                            icon: const Icon(Icons.map_outlined,
+                            icon: Icon(Icons.map_outlined,
                                 color: AdminColors.green, size: 20),
                             tooltip: 'Buka di Google Maps',
                             onPressed: () {
@@ -344,7 +344,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
               ),
             ),
             const SizedBox(height: 22),
-            const Text('Zona bahaya',
+            Text('Zona bahaya',
                 style: TextStyle(
                     color: AdminColors.textDim,
                     fontSize: 13,
@@ -358,7 +358,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                   backgroundColor: AdminColors.danger,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                      borderRadius: BorderRadius.circular(AdminRadius.r)),
                 ),
                 icon: _deleting
                     ? const SizedBox(
@@ -372,7 +372,7 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Perangkat dan riwayat kodenya dihapus permanen dari '
               'server. TM di HP pengguna itu akan nonaktif.',
               style: TextStyle(color: AdminColors.textFaint, fontSize: 12),
@@ -398,7 +398,7 @@ class _DetailRow extends StatelessWidget {
           SizedBox(
             width: 118,
             child: Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     color: AdminColors.textDim, fontSize: 13)),
           ),
           Expanded(
