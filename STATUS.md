@@ -13,6 +13,16 @@ Keputusan lanjutan user 2026-12-03 18:10 (masih dicatat ke batch yang sama):
 - **Pemilih tema seperti TM** (= Tema 2 dari mockup): 6 gaya yang sama dengan TM (Emerald Glass, Fintech Terang, Midnight Neon, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal), diterapkan seketika + tersimpan; arsitektur palet mengikuti pola TM (TmPalette) termasuk audit kontras WCAG per palet seperti Revisi AI TM.
 - **Teks berjalan (marquee) di bawah judul "TM Admin"** seperti TM ("TM design by DN"); mengetuk marquee membuka pemilih tema, persis pola TM.
 
+## Rencana Fitur — Kirim/Inject Excel dari TM Admin ke TM (skema oleh DN, 2026-12-03 malam; diminta user 18:11)
+
+Status: SKEMA — belum dibangun. Fitur lintas tiga lapis (backend + TM Admin + TM). TM ikut berubah, jadi perlu build TM juga.
+
+- **Backend (Supabase)**: (1) bucket Storage privat `tm-imports` untuk berkas .xlsx; (2) tabel `tm_imports` (id, device_id tujuan, file_name nama Excel asli, storage_path, status pending/delivered/failed, created_at, ack_at, pesan hasil dari TM); (3) RLS: tulis hanya admin (tm_is_admin()); (4) dua RPC SECURITY DEFINER bergerbang TOKEN perangkat (pola tm_heartbeat): `tm_fetch_pending_imports` (mengembalikan URL unduh bertanda tangan berumur pendek + id + nama berkas) dan `tm_ack_import` (menandai delivered/failed + ringkasan hasil impor).
+- **TM Admin**: aksi "Kirim Excel" dari Detail Perangkat (pilih berkas .xlsx dari HP → unggah ke Storage + sisipkan baris tm_imports status pending) + daftar status kiriman (Menunggu / Terkirim ✓ / Gagal + alasan) di layar Riwayat/Lainnya.
+- **TM (aplikasi pengguna)**: saat heartbeat (2 menit) / aplikasi dibuka, TM menanyakan kiriman pending miliknya → unduh .xlsx → jalankan lewat PIPELINE IMPOR YANG SUDAH ADA (berkas muncul di Pilih File dengan nama Excel aslinya, persis impor lokal) → lapor balik lewat tm_ack_import. Idempoten: tiap id kiriman diproses tepat satu kali (TM menyimpan id yang sudah diproses).
+- **Keamanan**: bucket privat; hanya admin bisa mengunggah; TM hanya bisa mengambil kiriman untuk Device ID-nya sendiri (token aktivasi yang sudah ada); URL unduh kedaluwarsa dalam menit; hanya .xlsx, batas ±5 MB.
+- **Keputusan user yang masih terbuka**: (a) impor di sisi TM otomatis penuh vs ada ketuk konfirmasi dulu di TM (usul DN: pemberitahuan "Ada kiriman data dari admin" + satu ketuk proses, pemetaan kolom otomatis standar, layar pemetaan hanya bila kepala kolom berbeda); (b) impor Excel lokal di TM tetap boleh untuk pengguna akhir, atau dimatikan menjadi khusus admin; (c) satu berkas per kirim atau antrean banyak berkas (skema mendukung antrean).
+
 ## Revisi Admin-AC — Daftar Minimalis + Hapus Perangkat (oleh DN, 2026-12-03 malam)
 
 Permintaan user 2026-12-03 17:57: (1) tampilan daftar pengguna/perangkat dibuat minimalis; (2) fungsi hapus user; (3) tema tetap Midnight Neon seperti TM. flutter analyze bersih; flutter test 17/17 (15 lama + hapus demo + widget daftar→detail).
