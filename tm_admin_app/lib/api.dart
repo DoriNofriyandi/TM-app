@@ -44,6 +44,17 @@ abstract class AdminBackend {
   Future<void> renameDevice(String deviceId, String name);
   Future<void> lockDevice(String deviceId);
   Future<void> deleteDevice(String deviceId);
+
+  /// Fitur Kirim Excel: kirim satu berkas ke perangkat tujuan
+  /// (isi berkas sebagai base64 + pemetaan kolom + bulan).
+  Future<void> sendImport({
+    required String deviceId,
+    required String fileName,
+    required String fileBase64,
+    required Map<String, dynamic> mapping,
+    String? period,
+  });
+  Future<List<AdminImport>> listImports();
   Future<void> signOut();
 }
 
@@ -286,6 +297,45 @@ class SupabaseAdminApi implements AdminBackend {
   }
 
   @override
+  Future<void> sendImport({
+    required String deviceId,
+    required String fileName,
+    required String fileBase64,
+    required Map<String, dynamic> mapping,
+    String? period,
+  }) async {
+    final r = await _post(
+      Uri.parse('$baseUrl/rest/v1/tm_imports'),
+      headers: {..._headers(), 'Prefer': 'return=minimal'},
+      body: jsonEncode({
+        'device_id': deviceId,
+        'file_name': fileName,
+        'file_b64': fileBase64,
+        'mapping': mapping,
+        'period': period,
+      }),
+    );
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      var msg = 'Gagal mengirim (kode ${r.statusCode}).';
+      try {
+        final j = jsonDecode(r.body);
+        if (j is Map && j['message'] != null) msg = j['message'].toString();
+      } catch (_) {}
+      throw AdminApiException(msg);
+    }
+  }
+
+  @override
+  Future<List<AdminImport>> listImports() async {
+    final rows = await _getList(
+        '/rest/v1/tm_imports?select=*&order=created_at.desc&limit=100');
+    return [
+      for (final r in rows)
+        AdminImport.fromJson(Map<String, dynamic>.from(r as Map)),
+    ];
+  }
+
+  @override
   Future<void> signOut() async {
     try {
       if (_session != null) {
@@ -305,6 +355,8 @@ class SupabaseAdminApi implements AdminBackend {
 class DemoAdminApi implements AdminBackend {
   final List<AdminDevice> _devices;
   final List<ActivationCode> _codes;
+  final List<AdminImport> _imports = [];
+  var _importSeq = 0;
 
   DemoAdminApi()
       : _devices = [
@@ -409,6 +461,34 @@ class DemoAdminApi implements AdminBackend {
     _devices.removeAt(i);
     _codes.removeWhere((c) => c.deviceId == deviceId);
   }
+
+  @override
+  Future<void> sendImport({
+    required String deviceId,
+    required String fileName,
+    required String fileBase64,
+    required Map<String, dynamic> mapping,
+    String? period,
+  }) async {
+    if (!_devices.any((d) => d.deviceId == deviceId)) {
+      throw const AdminApiException('Perangkat tidak ditemukan');
+    }
+    _importSeq++;
+    _imports.insert(
+      0,
+      AdminImport(
+        id: 'demo-import-$_importSeq',
+        deviceId: deviceId,
+        fileName: fileName,
+        status: 'pending',
+        period: period,
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
+  @override
+  Future<List<AdminImport>> listImports() async => List.of(_imports);
 
   @override
   Future<void> signOut() async {}

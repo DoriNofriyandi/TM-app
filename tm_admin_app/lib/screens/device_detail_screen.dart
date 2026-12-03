@@ -6,6 +6,7 @@ import '../api.dart';
 import '../main.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'send_excel_screen.dart';
 
 /// Dialog ubah nama perangkat (dipakai layar detail).
 /// Mengembalikan true bila nama berhasil diubah di server.
@@ -341,6 +342,28 @@ class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
                     ],
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              height: 50,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        SendExcelScreen(backend: _api, device: _d),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AdminColors.accent,
+                  side: BorderSide(color: AdminColors.accent),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AdminRadius.r)),
+                ),
+                icon: const Icon(Icons.upload_file, size: 19),
+                label: const Text('Kirim Excel ke perangkat ini',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
             const SizedBox(height: 22),

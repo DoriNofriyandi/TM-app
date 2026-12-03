@@ -138,6 +138,43 @@ class ActivationService {
     if (r['ok'] as bool) await _markVerified();
   }
 
+  /// Fitur Kirim Excel: ambil kiriman yang menunggu untuk
+  /// perangkat ini (RPC tm_fetch_pending_imports — autentikasi
+  /// token sama seperti heartbeat). Daftar kosong bila tidak
+  /// ada kiriman / jaringan terganggu / token tidak ada.
+  Future<List<Map<String, dynamic>>> fetchPendingImports() async {
+    final t = await token();
+    if (t == null || t.isEmpty) return [];
+    final r = await _rpc('tm_fetch_pending_imports', {
+      'p_device_id': await deviceId(),
+      'p_token': t,
+    });
+    if (!(r['ok'] as bool)) return [];
+    final data = r['data'];
+    if (data is List) {
+      return [
+        for (final e in data)
+          if (e is Map) Map<String, dynamic>.from(e),
+      ];
+    }
+    return [];
+  }
+
+  /// Fitur Kirim Excel: lapor balik hasil satu kiriman
+  /// (RPC tm_ack_import): 'delivered' + ringkasan, atau
+  /// 'failed' + alasan.
+  Future<void> ackImport(String id, String status, String result) async {
+    final t = await token();
+    if (t == null || t.isEmpty) return;
+    await _rpc('tm_ack_import', {
+      'p_device_id': await deviceId(),
+      'p_token': t,
+      'p_import_id': id,
+      'p_status': status,
+      'p_result': result,
+    });
+  }
+
   Future<void> clear() async {
     await _store.delete(key: kToken);
     await _store.delete(key: kLastVerified);

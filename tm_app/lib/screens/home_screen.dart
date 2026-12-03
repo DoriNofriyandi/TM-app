@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../activation.dart';
 import '../admin_auth.dart';
+import '../admin_import.dart';
 import '../db.dart';
 import '../models.dart';
 import '../rupiah_input.dart';
@@ -283,9 +284,18 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _load();
     _activation.heartbeat();
+    // Fitur Kirim Excel: cek kiriman admin saat dibuka dan
+    // pada setiap detak heartbeat; pemberitahuan tampil
+    // sekali sebagai snackbar bila ada data baru masuk.
+    AdminImportProcessor.checkAndProcess(_activation)
+        .then((_) => _maybeShowAdminNotice());
     _heartbeatTimer = Timer.periodic(
       const Duration(minutes: 2),
-      (_) => _activation.heartbeat(),
+      (_) {
+        _activation.heartbeat();
+        AdminImportProcessor.checkAndProcess(_activation)
+            .then((_) => _maybeShowAdminNotice());
+      },
     );
     // Dialog izin lokasi sistem muncul saat pertama masuk (aplikasi lama).
     Permission.locationWhenInUse.request();
@@ -295,6 +305,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _heartbeatTimer?.cancel();
     super.dispose();
+  }
+
+  /// Pemberitahuan sekali tampil untuk data yang baru masuk
+  /// dari admin (fitur Kirim Excel): teksnya disimpan pemroses
+  /// di pengaturan; di sini ditampilkan lalu dibersihkan.
+  Future<void> _maybeShowAdminNotice() async {
+    final n = await AppDb.getSetting(AdminImportProcessor.noticeSettingKey);
+    if (n == null || n.isEmpty) return;
+    await AppDb.setSetting(AdminImportProcessor.noticeSettingKey, '');
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(n), duration: const Duration(seconds: 6)),
+    );
   }
 
   Future<void> _load() async {

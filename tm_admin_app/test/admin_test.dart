@@ -5,13 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tm_admin_app/api.dart';
+import 'package:tm_admin_app/excel_import.dart';
 import 'package:tm_admin_app/main.dart';
+import 'package:tm_admin_app/models.dart';
 import 'package:tm_admin_app/screens/admin_shell.dart';
+import 'package:tm_admin_app/screens/deliveries_screen.dart';
+import 'package:tm_admin_app/screens/send_excel_screen.dart';
 import 'package:tm_admin_app/screens/device_detail_screen.dart';
 import 'package:tm_admin_app/screens/home_screen.dart';
 import 'package:tm_admin_app/theme.dart';
 import 'package:tm_admin_app/config.dart';
-import 'package:tm_admin_app/models.dart';
 
 void main() {
   test('manifes utama menyatakan izin INTERNET (Admin-AA)', () {
@@ -220,8 +223,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(DeviceDetailScreen), findsOneWidget);
       expect(find.text('Detail Perangkat'), findsOneWidget);
-      expect(find.text('Hapus perangkat'), findsOneWidget);
       expect(find.text(devices.first.deviceId), findsOneWidget);
+      // Tombol Kirim Excel ada di atas zona bahaya (Admin-AE).
+      expect(find.text('Kirim Excel ke perangkat ini'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Hapus perangkat'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(DeviceDetailScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Hapus perangkat'), findsOneWidget);
     });
   });
 
@@ -359,6 +374,88 @@ void main() {
         expect(find.text('TM Admin'), findsOneWidget, reason: c.name);
       }
       adminTheme.value = AdminThemeChoice.fintechTerang;
+    });
+  });
+
+  group('Kirim Excel (Admin-AE)', () {
+    test('pemetaan otomatis kepala standar PLN RBM', () {
+      final header = [
+        'IDPEL', 'NAMA', 'TARIF', 'DAYA', 'ALAMAT', 'RPTAG', 'KDDK', 'BILLER'
+      ];
+      final m = autoImportMapping(header);
+      expect(m['idpel'], 0);
+      expect(m['name'], 1);
+      expect(m['tariff'], 2);
+      expect(m['power'], 3);
+      expect(m['address'], 4);
+      expect(m['amount'], 5);
+      expect(m['kddk'], 6);
+      expect(m['meter'], isNull);
+      expect(m['phone'], isNull);
+    });
+
+    test('baris kepala ditemukan di bawah baris judul', () {
+      final grid = [
+        ['LAPORAN RBM BULAN DESEMBER', '', ''],
+        ['IDPEL', 'NAMA', 'RPTAG'],
+        ['521', 'ANI', '45000'],
+      ];
+      expect(findImportHeaderRow(grid), 1);
+      expect(findImportHeaderRow([['A', 'B']]), -1);
+    });
+
+    test('demo: kirim lalu tercatat di daftar kiriman', () async {
+      final api = DemoAdminApi();
+      final devices = await api.devices();
+      await api.sendImport(
+        deviceId: devices.first.deviceId,
+        fileName: 'RBM_test.xlsx',
+        fileBase64: 'AAAA',
+        mapping: const {
+          'sheet': 'Sheet1',
+          'headerRow': 0,
+          'fields': {'idpel': 0, 'name': 1},
+        },
+        period: '2026-12',
+      );
+      final items = await api.listImports();
+      expect(items.length, 1);
+      expect(items.single.fileName, 'RBM_test.xlsx');
+      expect(items.single.status, 'pending');
+      expect(items.single.statusLabel, 'Menunggu');
+      expect(items.single.period, '2026-12');
+    });
+
+    test('model kiriman: label status', () {
+      AdminImport mk(String s) => AdminImport(
+          id: 'i', deviceId: 'd', fileName: 'f.xlsx', status: s);
+      expect(mk('pending').statusLabel, 'Menunggu');
+      expect(mk('delivered').statusLabel, 'Terkirim');
+      expect(mk('failed').statusLabel, 'Gagal');
+    });
+
+    testWidgets('layar Kirim Excel tampil untuk perangkat demo',
+        (tester) async {
+      final api = DemoAdminApi();
+      final devices = await api.devices();
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAdminTheme(),
+        home: SendExcelScreen(backend: api, device: devices.first),
+      ));
+      await tester.pump();
+      expect(find.text('Kirim Excel'), findsOneWidget);
+      expect(find.text('Pilih berkas Excel (.xlsx)'), findsOneWidget);
+    });
+
+    testWidgets('layar Kiriman Excel kosong tampil ramah', (tester) async {
+      final api = DemoAdminApi();
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAdminTheme(),
+        home: DeliveriesScreen(backend: api),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Belum ada kiriman Excel.'), findsOneWidget);
     });
   });
 }

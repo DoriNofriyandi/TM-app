@@ -173,3 +173,46 @@ class CreatedCode {
   final DateTime? expiresAt;
   const CreatedCode({required this.code, required this.deviceId, this.expiresAt});
 }
+
+/// Satu kiriman Excel dari admin ke perangkat TM (fitur Kirim
+/// Excel): berkas + pemetaan kolom + bulan tagihan, dikirim
+/// lewat tabel tm_imports; TM tujuan mengunduh, mengimpor,
+/// lalu melapor balik (status pending → delivered/failed).
+class AdminImport {
+  final String id;
+  final String deviceId;
+  final String fileName;
+  final String status; // 'pending' | 'delivered' | 'failed'
+  final String? result;
+  final String? period;
+  final DateTime? createdAt;
+  final DateTime? ackAt;
+
+  const AdminImport({
+    required this.id,
+    required this.deviceId,
+    required this.fileName,
+    required this.status,
+    this.result,
+    this.period,
+    this.createdAt,
+    this.ackAt,
+  });
+
+  factory AdminImport.fromJson(Map<String, dynamic> j) => AdminImport(
+        id: j['id']?.toString() ?? '',
+        deviceId: j['device_id']?.toString() ?? '',
+        fileName: j['file_name']?.toString() ?? '',
+        status: j['status']?.toString() ?? 'pending',
+        result: j['result']?.toString(),
+        period: j['period']?.toString(),
+        createdAt: _parseTs(j['created_at']),
+        ackAt: _parseTs(j['ack_at']),
+      );
+
+  String get statusLabel => switch (status) {
+        'delivered' => 'Terkirim',
+        'failed' => 'Gagal',
+        _ => 'Menunggu',
+      };
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../theme.dart';
+import 'deliveries_screen.dart';
 import 'login_screen.dart';
 import 'setup_screen.dart';
 
@@ -117,6 +118,19 @@ class OtherTab extends StatelessWidget {
             subtitle: adminThemeLabel(choice),
             onTap: () => _pickTheme(context),
           ),
+        ),
+        _MenuRow(
+          icon: Icons.outbox_outlined,
+          title: 'Kiriman Excel',
+          subtitle: 'Status berkas yang dikirim ke perangkat',
+          onTap: () {
+            final b = AdminRuntime.backend;
+            if (b == null) return;
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => DeliveriesScreen(backend: b)),
+            );
+          },
         ),
         _MenuRow(
           icon: Icons.dns_outlined,
