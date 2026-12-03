@@ -10,13 +10,14 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Revisi AH: muat pilihan tema tersimpan sebelum aplikasi
-  // tampil; gagal baca (basis data belum siap) memakai bawaan
-  // mode malam dan tidak boleh menghalangi aplikasi mulai.
+  // Revisi AI: muat pilihan tema tersimpan sebelum aplikasi
+  // tampil; nilai tak dikenal / gagal baca (basis data belum
+  // siap) memakai bawaan Midnight Neon dan tidak boleh
+  // menghalangi aplikasi mulai.
   try {
     final saved = await AppDb.getSetting('theme_mode');
-    if (saved == TmThemeMode.siang.name) {
-      tmThemeMode.value = TmThemeMode.siang;
+    for (final c in TmThemeChoice.values) {
+      if (c.name == saved) tmTheme.value = c;
     }
   } catch (_) {
     // Abaikan: tema bawaan dipakai.
@@ -29,11 +30,11 @@ class TmApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Revisi AH: dengarkan mode tema — berubah di Pengaturan,
-    // seluruh aplikasi dibangun ulang dengan palet mode itu.
-    return ValueListenableBuilder<TmThemeMode>(
-      valueListenable: tmThemeMode,
-      builder: (context, mode, _) => MaterialApp(
+    // Revisi AI: dengarkan tema aktif — berubah lewat pemilih
+    // tema, seluruh aplikasi dibangun ulang dengan palet itu.
+    return ValueListenableBuilder<TmThemeChoice>(
+      valueListenable: tmTheme,
+      builder: (context, choice, _) => MaterialApp(
         title: 'TM',
         debugShowCheckedModeBanner: false,
         theme: buildTmTheme(),

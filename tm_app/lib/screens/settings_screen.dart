@@ -45,42 +45,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showTmSnackBar(context, 'Pengaturan disimpan.');
   }
 
-  /// Pilih tema (Revisi AH): dialog dua pilihan — Mode malam
-  /// (Midnight Neon) atau Mode siang (Kertas Langit). Pilihan
-  /// langsung diterapkan ke seluruh aplikasi (notifier tema di
-  /// theme.dart didengarkan MaterialApp) dan disimpan agar
-  /// kembali seperti itu saat aplikasi dibuka lagi.
-  Future<void> _chooseTheme() async {
-    final chosen = await showDialog<TmThemeMode>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Tema aplikasi'),
-        children: [
-          for (final m in TmThemeMode.values)
-            ListTile(
-              leading: Icon(
-                m == TmThemeMode.siang
-                    ? Icons.light_mode_outlined
-                    : Icons.dark_mode_outlined,
-                color: TmColors.accent,
-              ),
-              title: Text(tmThemeModeLabel(m)),
-              subtitle: Text(tmThemeName(m)),
-              trailing: tmThemeMode.value == m
-                  ? Icon(Icons.check, color: TmColors.accent)
-                  : null,
-              onTap: () => Navigator.pop(ctx, m),
-            ),
-        ],
-      ),
-    );
-    if (chosen == null || chosen == tmThemeMode.value) return;
-    tmThemeMode.value = chosen;
-    await AppDb.setSetting('theme_mode', chosen.name);
-    if (!mounted) return;
-    setState(() {});
-  }
-
   Future<void> _deleteAll() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -149,15 +113,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 14),
                   PillButton(label: 'Simpan Pengaturan', onPressed: _save),
                   const SizedBox(height: 20),
-                  MenuRowCard(
-                    icon: tmThemeMode.value == TmThemeMode.siang
-                        ? Icons.light_mode_outlined
-                        : Icons.dark_mode_outlined,
-                    title: 'Tema',
-                    subtitle:
-                        '${tmThemeModeLabel(tmThemeMode.value)} — ${tmThemeName(tmThemeMode.value)}',
-                    onTap: _chooseTheme,
-                  ),
                   MenuRowCard(
                     icon: Icons.print,
                     title: 'Printer',

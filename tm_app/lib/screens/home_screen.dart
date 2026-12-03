@@ -437,6 +437,35 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Ganti tema (Revisi AI — keputusan user 2026-12-03): ketuk
+  /// teks berjalan "TM design by DN" membuka pemilih tema
+  /// manual (6 gaya). Pilihan diterapkan langsung ke seluruh
+  /// aplikasi — tanpa restart dan tanpa memasukkan password
+  /// lagi — lalu disimpan; popup konfirmasi menutup alurnya.
+  Future<void> _pickTheme() async {
+    final chosen = await showTmThemePicker(context);
+    if (chosen == null || chosen == tmTheme.value) return;
+    tmTheme.value = chosen;
+    await AppDb.setSetting('theme_mode', chosen.name);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tema diterapkan'),
+        content: Text(
+          'Tema "${tmThemeLabel(chosen)}" sudah diterapkan ke '
+          'seluruh aplikasi.',
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Siap'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showMenu() {
     showModalBottomSheet<void>(
       context: context,
@@ -529,7 +558,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           SizedBox(height: 10),
-                          MarqueeStrip(),
+                          MarqueeStrip(onTap: _pickTheme),
                         ],
                       ),
                     ),

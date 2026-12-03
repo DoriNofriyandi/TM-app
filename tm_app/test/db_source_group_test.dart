@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -600,26 +602,175 @@ void main() {
     expect(result, isTrue);
   });
 
-  // ---------- Revisi AH: dua tema (mode malam & mode siang) ----------
-  test('tema: palet berganti mengikuti mode + pilihan tersimpan (AH)',
+  // ---------- Revisi AI: pemilih tema manual (6 gaya) ----------
+  test('tema: 6 gaya terdaftar, bawaan Midnight Neon, palet berganti (AI)',
       () async {
-    // Bawaan: mode malam Midnight Neon.
-    tmThemeMode.value = TmThemeMode.malam;
+    expect(TmThemeChoice.values, hasLength(6));
+    // Bawaan: Midnight Neon (gaya pilihan user 2026-12-02).
+    tmTheme.value = TmThemeChoice.midnightNeon;
     expect(TmColors.background, const Color(0xFF050914));
-    expect(TmColors.text, const Color(0xFFFFFFFF));
     expect(buildTmTheme().brightness, Brightness.dark);
-    // Mode siang Kertas Langit: palet berbeda, ThemeData terang.
-    tmThemeMode.value = TmThemeMode.siang;
-    expect(TmColors.background, const Color(0xFFF2F5F9));
-    expect(TmColors.card, const Color(0xFFFFFFFF));
-    expect(TmColors.text, const Color(0xFF10233F));
+    // Tema terang: Fintech Terang.
+    tmTheme.value = TmThemeChoice.fintechTerang;
+    expect(TmColors.background, const Color(0xFFF5F8FC));
     expect(buildTmTheme().brightness, Brightness.light);
-    expect(tmThemeModeLabel(TmThemeMode.siang), 'Mode siang');
-    expect(tmThemeName(TmThemeMode.malam), 'Midnight Neon');
+    // Tema lain punya aksen khasnya.
+    tmTheme.value = TmThemeChoice.cyberTerminal;
+    expect(TmColors.accent, const Color(0xFF33FF66));
+    expect(tmThemeLabel(TmThemeChoice.royalHitamEmas), 'Royal Hitam-Emas');
     // Pilihan tema bertahan lewat settings (dimuat main.dart).
-    await AppDb.setSetting('theme_mode', TmThemeMode.siang.name);
-    expect(await AppDb.getSetting('theme_mode'), 'siang');
+    await AppDb.setSetting('theme_mode', TmThemeChoice.royalHitamEmas.name);
+    expect(await AppDb.getSetting('theme_mode'), 'royalHitamEmas');
     // Kembalikan bawaan agar tes lain tidak terpengaruh.
-    tmThemeMode.value = TmThemeMode.malam;
+    tmTheme.value = TmThemeChoice.midnightNeon;
+  });
+
+  testWidgets('pemilih tema: 6 pilihan tampil, OK mengembalikan pilihan (AI)',
+      (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    TmThemeChoice? result;
+    tmTheme.value = TmThemeChoice.midnightNeon;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                result = await showTmThemePicker(context);
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih Tema'), findsOneWidget);
+    for (final c in TmThemeChoice.values) {
+      expect(find.text(tmThemeLabel(c)), findsWidgets);
+    }
+    await tester.tap(find.text('Pastel Estetik'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(result, TmThemeChoice.pastelEstetik);
+    tmTheme.value = TmThemeChoice.midnightNeon;
+  });
+
+  testWidgets('teks berjalan bisa diketuk (AI)', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: MarqueeStrip(onTap: () => taps++)),
+    ));
+    await tester.pump();
+    await tester.tap(find.byType(MarqueeStrip));
+    expect(taps, 1);
+  });
+
+  // ---------- Revisi AI: setiap tema bebas bug keterbacaan ----------
+  // Keputusan user 2026-12-03: tema apa pun yang dipakai tidak
+  // boleh membuat bug seperti nama tertutup/tidak terbaca. Dua
+  // lapis pemeriksaan: (1) kontras WCAG pasangan warna kritis di
+  // SETIAP palet; (2) tes asap merender contoh elemen kunci di
+  // lebar HP sempit (360) untuk setiap tema — overflow/error
+  // render apa pun menggagalkan tes.
+  test('kontras warna kritis aman di semua tema (AI)', () {
+    double lum(Color c) {
+      double lin(double v) =>
+          v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4).toDouble();
+      return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
+
+    double contrast(Color a, Color b) {
+      final la = lum(a), lb = lum(b);
+      final hi = la > lb ? la : lb, lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    final failures = <String>[];
+    void check(TmThemeChoice c, String what, Color fg, Color bg, double min) {
+      final v = contrast(fg, bg);
+      if (v < min) {
+        failures.add('${tmThemeLabel(c)}: $what kontrasnya '
+            '${v.toStringAsFixed(2)} < $min');
+      }
+    }
+
+    for (final c in TmThemeChoice.values) {
+      final p = tmPaletteFor(c);
+      // Teks utama & sekunder di atas permukaan-permukaan utama.
+      for (final surface in [p.background, p.card, p.cardSoft]) {
+        check(c, 'teks', p.text, surface, 4.5);
+        check(c, 'teks redup', p.textDim, surface, 4.5);
+      }
+      // Detail sekunder kecil (alamat, ID) — lantai 3.0.
+      check(c, 'teks samar', p.textFaint, p.card, 3.0);
+      check(c, 'teks samar', p.textFaint, p.background, 3.0);
+      // Aksen & angka uang (teks/ikon besar) — lantai 3.0.
+      check(c, 'aksen', p.accent, p.card, 3.0);
+      check(c, 'aksen', p.accent, p.background, 3.0);
+      check(c, 'uang', p.money, p.card, 3.0);
+      check(c, 'uang', p.money, p.background, 3.0);
+      // Teks di atas tombol aksen.
+      check(c, 'teks di aksen', p.onAccent, p.accent, 4.5);
+      // Pasangan khusus.
+      check(c, 'bahaya', p.dangerText, p.dangerBg, 4.5);
+      check(c, 'info', p.infoText, p.infoBg, 4.5);
+      // Huruf avatar (besar, tebal) di atas kartu.
+      for (final a in p.avatarPalette) {
+        check(c, 'avatar', a, p.card, 3.0);
+      }
+    }
+    expect(failures, isEmpty, reason: failures.join('\n'));
+  });
+
+  testWidgets('semua tema merender elemen kunci tanpa error (AI)',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    for (final c in TmThemeChoice.values) {
+      tmTheme.value = c;
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTmTheme(),
+        home: Scaffold(
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              const ScreenTitle('Pelanggan', showBack: false),
+              MenuRowCard(
+                icon: Icons.search,
+                title: 'Cari Dokumen',
+                subtitle: 'Cari dokumen rincian tagihan yang sudah dibuat.',
+                onTap: () {},
+              ),
+              Card(
+                child: ListTile(
+                  leading: const NeonAvatar(name: 'ADI', size: 46),
+                  title: Text('A D I',
+                      style: TextStyle(
+                          color: TmColors.text,
+                          fontSize: 18.5,
+                          fontWeight: FontWeight.w700)),
+                  subtitle: Text('ID: 534680481220 • Tarif: R1M • Daya: 900 VA',
+                      style: TextStyle(color: TmColors.textFaint)),
+                ),
+              ),
+              PillButton(label: 'Import Excel', onPressed: () {}),
+              const SizedBox(height: 12),
+              const InfoCard('Catatan info untuk memeriksa pasangan warna.'),
+            ],
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull,
+          reason: '${tmThemeLabel(c)} melempar error render');
+      expect(find.text('A D I'), findsOneWidget);
+    }
+    tmTheme.value = TmThemeChoice.midnightNeon;
   });
 }

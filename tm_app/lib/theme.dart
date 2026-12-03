@@ -1,30 +1,53 @@
 import 'package:flutter/material.dart';
 
-/// Mode tema (Revisi AH — keputusan user 2026-12-03: aplikasi punya
-/// DUA tema: mode malam dan mode siang yang BERBEDA rasa, bukan
-/// sekadar terang/gelap dari tema yang sama).
-enum TmThemeMode { malam, siang }
+/// Pilihan tema (Revisi AI — keputusan user 2026-12-03, menggantikan
+/// skema "mode siang/malam" Revisi AH): tema dipilih MANUAL dari
+/// daftar gaya yang pernah ditawarkan DN (6 gaya, 2026-12-02),
+/// lewat ketukan pada teks berjalan "TM design by DN" di kepala
+/// layar Pelanggan. Tidak ada pergantian otomatis siang/malam.
+enum TmThemeChoice {
+  emeraldGlass,
+  fintechTerang,
+  midnightNeon,
+  pastelEstetik,
+  royalHitamEmas,
+  cyberTerminal,
+}
 
-/// Mode tema yang sedang aktif. Pengaturan → Tema mengubahnya;
-/// MaterialApp di main.dart mendengarkan notifier ini dan membangun
-/// ulang seluruh aplikasi dengan palet + ThemeData yang sesuai.
-/// Pilihan disimpan di settings (kunci 'theme_mode') dan dimuat
-/// kembali saat aplikasi dimulai.
-final ValueNotifier<TmThemeMode> tmThemeMode =
-    ValueNotifier<TmThemeMode>(TmThemeMode.malam);
+/// Tema yang sedang aktif (bawaan: Midnight Neon — gaya pilihan
+/// user 2026-12-02). MaterialApp di main.dart mendengarkan
+/// notifier ini dan membangun ulang seluruh aplikasi dengan palet
+/// + ThemeData yang sesuai. Pilihan disimpan di settings (kunci
+/// 'theme_mode') dan dimuat kembali saat aplikasi dimulai.
+final ValueNotifier<TmThemeChoice> tmTheme =
+    ValueNotifier<TmThemeChoice>(TmThemeChoice.midnightNeon);
 
-/// Label mode untuk Pengaturan.
-String tmThemeModeLabel(TmThemeMode m) =>
-    m == TmThemeMode.siang ? 'Mode siang' : 'Mode malam';
+/// Nama tampil tiap tema (sesuai nama gaya aslinya).
+String tmThemeLabel(TmThemeChoice c) => switch (c) {
+      TmThemeChoice.emeraldGlass => 'Emerald Glass',
+      TmThemeChoice.fintechTerang => 'Fintech Terang',
+      TmThemeChoice.midnightNeon => 'Midnight Neon',
+      TmThemeChoice.pastelEstetik => 'Pastel Estetik',
+      TmThemeChoice.royalHitamEmas => 'Royal Hitam-Emas',
+      TmThemeChoice.cyberTerminal => 'Cyber Terminal',
+    };
 
-/// Nama rasa tema tiap mode.
-String tmThemeName(TmThemeMode m) =>
-    m == TmThemeMode.siang ? 'Kertas Langit' : 'Midnight Neon';
+/// Keterangan rasa tiap tema untuk daftar pemilih.
+String tmThemeTagline(TmThemeChoice c) => switch (c) {
+      TmThemeChoice.emeraldGlass => 'Hijau-teal gelap berkaca, evolusi TM lama',
+      TmThemeChoice.fintechTerang =>
+        'Terang ala aplikasi bank, nyaman di luar ruangan',
+      TmThemeChoice.midnightNeon => 'Navy-hitam + cyan neon menyala',
+      TmThemeChoice.pastelEstetik => 'Peach–lavender lembut, kalem estetik',
+      TmThemeChoice.royalHitamEmas => 'Hitam pekat + emas, premium',
+      TmThemeChoice.cyberTerminal => 'Hitam + hijau fosfor ala terminal',
+    };
 
 /// Satu set warna lengkap untuk satu mode. [TmColors] meneruskan
 /// ke palet aktif, jadi cara pakai di seluruh layar tidak berubah —
 /// cukup paletnya yang berganti.
 class TmPalette {
+  final Brightness brightness;
   final Color background;
   final Color card;
   final Color cardSoft;
@@ -46,6 +69,7 @@ class TmPalette {
   final List<Color> avatarPalette;
 
   const TmPalette({
+    required this.brightness,
     required this.background,
     required this.card,
     required this.cardSoft,
@@ -67,12 +91,13 @@ class TmPalette {
     required this.avatarPalette,
   });
 
-  /// Mode malam: "Midnight Neon" (keputusan user 2026-12-02 malam,
-  /// menggantikan tampang aplikasi lama secara visual; fungsi tetap
-  /// setia spesifikasi): background navy-hitam sangat gelap, aksen
-  /// cyan neon menyala, amber khusus angka uang, kartu navy gelap
-  /// bertepian cyan tipis.
-  static const malam = TmPalette(
+  /// Gaya 3 — "Midnight Neon" (pilihan user 2026-12-02 malam,
+  /// menggantikan tampang aplikasi lama secara visual; fungsi
+  /// tetap setia spesifikasi): background navy-hitam sangat
+  /// gelap, aksen cyan neon menyala, amber khusus angka uang,
+  /// kartu navy gelap bertepian cyan tipis.
+  static const midnightNeon = TmPalette(
+    brightness: Brightness.dark,
     background: Color(0xFF050914), // navy-hitam
     card: Color(0xFF0B1226), // navy gelap
     cardSoft: Color(0xFF131F3E),
@@ -99,41 +124,173 @@ class TmPalette {
     ],
   );
 
-  /// Mode siang: "Kertas Langit" (Revisi AH) — kertas terang
-  /// kebiruan, kartu putih bersih, aksen biru langit pekat, amber
-  /// uang digelapkan agar terbaca di atas terang, teks navy pekat.
-  /// Sengaja berbeda rasa dari Midnight Neon.
-  static const siang = TmPalette(
-    background: Color(0xFFF2F5F9), // kertas kebiruan
-    card: Color(0xFFFFFFFF), // kartu putih
-    cardSoft: Color(0xFFE7EEF6),
-    accent: Color(0xFF0284C7), // biru langit pekat
-    money: Color(0xFFB45309), // amber gelap — angka uang/total
-    onAccent: Color(0xFFFFFFFF), // teks di atas aksen biru
-    edge: Color(0xFFB9CCDF), // tepian kartu lembut
-    teal: Color(0xFFDCE9F5), // permukaan aksen terang
-    text: Color(0xFF10233F), // navy pekat
-    textDim: Color(0xFF5B7290),
-    textFaint: Color(0xFF8498B0),
-    dangerBg: Color(0xFFFDECEC),
-    dangerText: Color(0xFFB3261E),
-    warningText: Color(0xFFB45309),
-    infoBg: Color(0xFFE1EEFB),
-    infoText: Color(0xFF1D4E79),
-    green: Color(0xFF1E9E4A),
-    fieldEdge: Color(0xFFC9D6E4),
+  /// Gaya 1 — "Emerald Glass": evolusi tampang TM lama (keluarga
+  /// hijau-teal gelap) dengan rasa kaca; aksen zamrud, avatar
+  /// inisial warna-warni.
+  static const emeraldGlass = TmPalette(
+    brightness: Brightness.dark,
+    background: Color(0xFF06120D),
+    card: Color(0xFF0C1F16),
+    cardSoft: Color(0xFF143325),
+    accent: Color(0xFF34D399), // zamrud
+    money: Color(0xFFFFB020),
+    onAccent: Color(0xFF052E1B),
+    edge: Color(0xFF1E5C40),
+    teal: Color(0xFF0E4D4A), // teal aplikasi lama
+    text: Color(0xFFFFFFFF),
+    textDim: Color(0xFF9CC5AE),
+    textFaint: Color(0xFF739C85),
+    dangerBg: Color(0xFF33182B),
+    dangerText: Color(0xFFF2A7B0),
+    warningText: Color(0xFFFFB020),
+    infoBg: Color(0xFF0E2E22),
+    infoText: Color(0xFFBFE8D2),
+    green: Color(0xFF2FD65F),
+    fieldEdge: Color(0xFF1E4630),
     avatarPalette: <Color>[
-      Color(0xFF0284C7), // biru langit
-      Color(0xFFD97706), // amber
-      Color(0xFFDB2777), // magenta
-      Color(0xFF16A34A), // hijau
+      Color(0xFF34D399),
+      Color(0xFFFFB020),
+      Color(0xFF38BDF8),
+      Color(0xFFF472B6),
+    ],
+  );
+
+  /// Gaya 2 — "Fintech Terang": rasa aplikasi bank modern —
+  /// terang, lega, kartu putih, aksen biru; paling nyaman dibaca
+  /// di luar ruangan.
+  static const fintechTerang = TmPalette(
+    brightness: Brightness.light,
+    background: Color(0xFFF5F8FC),
+    card: Color(0xFFFFFFFF),
+    cardSoft: Color(0xFFEAF1F9),
+    accent: Color(0xFF1B6EF3), // biru fintech
+    money: Color(0xFFB45309), // amber digelapkan agar terbaca
+    onAccent: Color(0xFFFFFFFF),
+    edge: Color(0xFFD3E0EE),
+    teal: Color(0xFFDCEBFB),
+    text: Color(0xFF12263F),
+    textDim: Color(0xFF4A617C),
+    textFaint: Color(0xFF6B88A6),
+    dangerBg: Color(0xFFFDECEC),
+    dangerText: Color(0xFFC62828),
+    warningText: Color(0xFFD97706),
+    infoBg: Color(0xFFE3EFFC),
+    infoText: Color(0xFF175CD3),
+    green: Color(0xFF12A150),
+    fieldEdge: Color(0xFFCBDAEA),
+    avatarPalette: <Color>[
+      Color(0xFF1B6EF3),
+      Color(0xFFD97706),
+      Color(0xFFEC4899),
+      Color(0xFF0E9F6E),
+    ],
+  );
+
+  /// Gaya 4 — "Pastel Estetik": peach–lavender–biru langit
+  /// lembut, kartu putih di atas kertas krem, aksen violet
+  /// pastel; kalem dan estetik.
+  static const pastelEstetik = TmPalette(
+    brightness: Brightness.light,
+    background: Color(0xFFFBF6F2), // krem hangat
+    card: Color(0xFFFFFFFF),
+    cardSoft: Color(0xFFF6E9F0),
+    accent: Color(0xFF8B52D6), // violet pastel (cukup pekat utk teks)
+    money: Color(0xFFC05621), // peach bakar — angka uang
+    onAccent: Color(0xFFFFFFFF),
+    edge: Color(0xFFEBD9E4),
+    teal: Color(0xFFE4E9F7),
+    text: Color(0xFF3D3350), // plum-navy lembut
+    textDim: Color(0xFF6F6191),
+    textFaint: Color(0xFF8F81A8),
+    dangerBg: Color(0xFFFDECEC),
+    dangerText: Color(0xFFB02A52),
+    warningText: Color(0xFFC05621),
+    infoBg: Color(0xFFE6E9FB),
+    infoText: Color(0xFF4B4BC4),
+    green: Color(0xFF3FA46A),
+    fieldEdge: Color(0xFFEADCE8),
+    avatarPalette: <Color>[
+      Color(0xFFEC4899),
+      Color(0xFFA855F7),
+      Color(0xFF3B82F6),
+      Color(0xFF0E9F6E),
+    ],
+  );
+
+  /// Gaya 5 — "Royal Hitam-Emas": hitam pekat hangat + aksen
+  /// emas di mana-mana (bingkai, tombol, avatar); premium.
+  static const royalHitamEmas = TmPalette(
+    brightness: Brightness.dark,
+    background: Color(0xFF0A0906), // hitam hangat
+    card: Color(0xFF14110A),
+    cardSoft: Color(0xFF1F1A10),
+    accent: Color(0xFFD4AF37), // emas
+    money: Color(0xFFFFD34D), // emas terang — angka uang
+    onAccent: Color(0xFF1A1405),
+    edge: Color(0xFF6B5A2A), // tepian emas redup
+    teal: Color(0xFF241C0D),
+    text: Color(0xFFF7F0DC), // putih hangat
+    textDim: Color(0xFFC9B98F),
+    textFaint: Color(0xFF9A8A63),
+    dangerBg: Color(0xFF33182B),
+    dangerText: Color(0xFFF2A7B0),
+    warningText: Color(0xFFFFC94D),
+    infoBg: Color(0xFF221B0E),
+    infoText: Color(0xFFEAD9A0),
+    green: Color(0xFF4CAF6D),
+    fieldEdge: Color(0xFF3A3018),
+    avatarPalette: <Color>[
+      Color(0xFFFFD34D),
+      Color(0xFFD4AF37),
+      Color(0xFFF7F0DC),
+      Color(0xFFB08D2E),
+    ],
+  );
+
+  /// Gaya 6 — "Cyber Terminal": hitam pekat + hijau fosfor ala
+  /// layar terminal komputer jadul; amber fosfor untuk uang.
+  static const cyberTerminal = TmPalette(
+    brightness: Brightness.dark,
+    background: Color(0xFF000000), // hitam pekat
+    card: Color(0xFF050805),
+    cardSoft: Color(0xFF0A120A),
+    accent: Color(0xFF33FF66), // hijau fosfor
+    money: Color(0xFFFFB000), // amber fosfor — angka uang
+    onAccent: Color(0xFF001A05),
+    edge: Color(0xFF1A3D24),
+    teal: Color(0xFF071A0D),
+    text: Color(0xFFA7F3C0), // hijau fosfor lembut
+    textDim: Color(0xFF4ADE80),
+    textFaint: Color(0xFF2E7D4F),
+    dangerBg: Color(0xFF2B0E0E),
+    dangerText: Color(0xFFFF6B6B),
+    warningText: Color(0xFFFFB000),
+    infoBg: Color(0xFF071A0D),
+    infoText: Color(0xFF7DFF9E),
+    green: Color(0xFF33FF66),
+    fieldEdge: Color(0xFF1A3D24),
+    avatarPalette: <Color>[
+      Color(0xFF33FF66),
+      Color(0xFFFFB000),
+      Color(0xFF00E5FF),
+      Color(0xFFFF4DFF),
     ],
   );
 }
 
-/// Palet yang sedang aktif mengikuti [tmThemeMode].
-TmPalette get tmPalette =>
-    tmThemeMode.value == TmThemeMode.siang ? TmPalette.siang : TmPalette.malam;
+/// Palet untuk satu tema tertentu (daftar pemilih tema memakai
+/// ini untuk contoh warna tiap gaya).
+TmPalette tmPaletteFor(TmThemeChoice c) => switch (c) {
+      TmThemeChoice.emeraldGlass => TmPalette.emeraldGlass,
+      TmThemeChoice.fintechTerang => TmPalette.fintechTerang,
+      TmThemeChoice.midnightNeon => TmPalette.midnightNeon,
+      TmThemeChoice.pastelEstetik => TmPalette.pastelEstetik,
+      TmThemeChoice.royalHitamEmas => TmPalette.royalHitamEmas,
+      TmThemeChoice.cyberTerminal => TmPalette.cyberTerminal,
+    };
+
+/// Palet yang sedang aktif mengikuti [tmTheme].
+TmPalette get tmPalette => tmPaletteFor(tmTheme.value);
 
 /// Warna-warna aplikasi. Dulu konstanta Midnight Neon; sejak
 /// Revisi AH setiap nilai adalah getter ke palet mode aktif —
@@ -185,12 +342,10 @@ String initialsForName(String name) {
 }
 
 ThemeData buildTmTheme() {
-  // Revisi AH: ThemeData dibangun dari palet mode aktif — kecerahan,
-  // aksen, permukaan, dan tepian mengikuti mode malam/siang.
+  // Revisi AI: ThemeData dibangun dari palet tema aktif —
+  // kecerahan, aksen, permukaan, dan tepian mengikuti tema.
   final palette = tmPalette;
-  final brightness = tmThemeMode.value == TmThemeMode.siang
-      ? Brightness.light
-      : Brightness.dark;
+  final brightness = palette.brightness;
   final scheme = ColorScheme.fromSeed(
     seedColor: palette.accent,
     brightness: brightness,
@@ -549,15 +704,19 @@ class NeonAvatar extends StatelessWidget {
 
 /// Strip teks berjalan (marquee) "TM DESIGN BY DN" di kepala layar
 /// Pelanggan — Revisi M, keputusan user 2026-12-02 malam. Teks bergeser
-/// terus-menerus dan berulang dengan pemisah " • ", warna cyan neon,
-/// di dalam strip ramping berbingkai cyan bercahaya halus. Murni widget
-/// Flutter bawaan (AnimationController), tanpa dependensi baru.
-/// Animasi berhenti otomatis saat layar tertutup rute lain karena
-/// ticker dibisukan oleh TickerMode (dan dicek eksplisit di
-/// [didChangeDependencies]).
+/// terus-menerus dan berulang dengan pemisah " • ", warna aksen tema
+/// aktif, di dalam strip ramping berbingkai aksen bercahaya halus.
+/// Murni widget Flutter bawaan (AnimationController), tanpa
+/// dependensi baru. Animasi berhenti otomatis saat layar tertutup
+/// rute lain karena ticker dibisukan oleh TickerMode (dan dicek
+/// eksplisit di [didChangeDependencies]).
+///
+/// Revisi AI: strip bisa DITEKUK — ketukan membuka pemilih tema
+/// manual (lihat [showTmThemePicker]).
 class MarqueeStrip extends StatefulWidget {
   final String text;
-  const MarqueeStrip({super.key, this.text = 'TM DESIGN BY DN'});
+  final VoidCallback? onTap;
+  const MarqueeStrip({super.key, this.text = 'TM DESIGN BY DN', this.onTap});
 
   @override
   State<MarqueeStrip> createState() => _MarqueeStripState();
@@ -568,8 +727,8 @@ class _MarqueeStripState extends State<MarqueeStrip>
   late final AnimationController _controller;
   double _unitWidth = 0;
 
-  // Revisi AH: gaya strip mengikuti palet aktif (dulu konstanta
-  // neon) — aksen mode aktif + bayangan aksen 50%.
+  // Revisi AI: gaya strip mengikuti palet aktif (dulu konstanta
+  // neon) — aksen tema aktif + bayangan aksen 50%.
   TextStyle get _style => TextStyle(
         color: TmColors.accent,
         fontSize: 12.5,
@@ -621,7 +780,7 @@ class _MarqueeStripState extends State<MarqueeStrip>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final strip = Container(
       height: 30,
       decoration: BoxDecoration(
         color: TmColors.card,
@@ -664,6 +823,13 @@ class _MarqueeStripState extends State<MarqueeStrip>
         ),
       ),
     );
+    // Revisi AI: strip bisa diketuk (pemilih tema manual).
+    if (widget.onTap == null) return strip;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: widget.onTap,
+      child: strip,
+    );
   }
 }
 
@@ -682,6 +848,82 @@ class InfoCard extends StatelessWidget {
       ),
       child: Text(text,
           style: TextStyle(color: TmColors.infoText, fontSize: 13)),
+    );
+  }
+}
+
+/// Pemilih tema manual (Revisi AI — keputusan user 2026-12-03):
+/// daftar 6 gaya dengan contoh warna tiap tema; user menandai
+/// satu lalu menekan OK. Mengembalikan pilihan yang dikonfirmasi
+/// OK, atau null bila dibatalkan. Penerapan + penyimpanan
+/// dilakukan pemanggil (layar Pelanggan).
+Future<TmThemeChoice?> showTmThemePicker(BuildContext context) {
+  var selected = tmTheme.value;
+  return showDialog<TmThemeChoice>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) => AlertDialog(
+        title: const Text('Pilih Tema'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final c in TmThemeChoice.values)
+                  ListTile(
+                    leading: _ThemeSwatch(choice: c),
+                    title: Text(tmThemeLabel(c)),
+                    subtitle: Text(tmThemeTagline(c)),
+                    trailing: selected == c
+                        ? Icon(Icons.check_circle, color: TmColors.accent)
+                        : Icon(Icons.circle_outlined,
+                            color: TmColors.textFaint),
+                    onTap: () => setState(() => selected = c),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, selected),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Contoh warna satu tema di daftar pemilih (Revisi AI):
+/// lingkaran latar tema + bingkai aksen + titik warna uang.
+class _ThemeSwatch extends StatelessWidget {
+  final TmThemeChoice choice;
+  const _ThemeSwatch({required this.choice});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = tmPaletteFor(choice);
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: p.background,
+        border: Border.all(color: p.accent, width: 2),
+      ),
+      child: Center(
+        child: Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: p.money),
+        ),
+      ),
     );
   }
 }
