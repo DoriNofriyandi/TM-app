@@ -1,6 +1,6 @@
 # Status Proyek TM
 
-Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu, serta build release AB–AD sukses oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN; revisi AC (perbaikan printer Bluetooth: aplikasi kini meminta izin Bluetooth runtime sendiri — akar masalah "tidak mau cari" adalah izin BLUETOOTH_CONNECT yang belum diberikan dan error yang ditelan diam-diam) oleh DN; revisi AD (form printer: daftar perangkat Bluetooth menjadi kotak kecil rapi sejajar kolom isian + penanda terpilih yang jelas, tombol Pilih perangkat Bluetooth ikut berkotak) oleh DN; revisi AE (pustaka printer diganti ke bluetooth_classic — pustaka yang sama dengan aplikasi lama menurut bedah APK; print_bluetooth_thermal terbukti gagal mengirim data ke RPP02N — plus pemindaian perangkat baru di pemilih printer) oleh DN
+Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), build release + cadangan debug (termasuk build release2 0ade80f), dan build release arm64 sukses via shim gen_snapshot qemu oleh OpenCode; revisi D/E/F oleh DN; revisi G/H oleh DN; revisi I (Riwayat Cetak) oleh DN; revisi J (hapus tambah pelanggan manual) oleh DN; revisi K (geser kiri hapus pelanggan) oleh DN; revisi L (Detail Pelanggan dibersihkan) oleh DN; tema Midnight Neon + Revisi M (teks berjalan) oleh DN; revisi N (kepala layar: total tagihan hilang, total pelanggan per berkas) dan O (avatar satu huruf awal) oleh DN; revisi P (ganti nama kelompok sumber dari sheet Pilih File) oleh DN; revisi Q (Detail Pelanggan disederhanakan total: tanpa sunting, tanpa arsip, satu kartu) oleh DN; revisi R (Rincian Tagihan: nominal TIDAK otomatis dari tagihan — selalu mulai kosong, tampil "-"; menggantikan aturan sembunyi-baris Revisi A) oleh DN; revisi S (font tampilan gaya iPhone: Inter terbundel menggantikan SF Pro) oleh DN; revisi T (template struk bisa dibagikan & diimpor antar perangkat/install) oleh DN; revisi U (Hasil Import hanya ringkasan — daftar pelanggan terimpor dihapus) oleh DN; revisi V (Total bayar kuning tema + tombol TM mengikuti Midnight Neon, teks TM kuning) oleh DN; revisi W (pemisah ribuan langsung saat mengetik nominal di semua kolom rupiah) oleh DN; revisi X (hapus data per berkas Excel dari sheet Pilih File — tombol tempat sampah per kelompok sumber) oleh DN; revisi Y (tombol Import Excel, tombol Pilih RBM, dan pill pemilih berkas di halaman Pelanggan dibuat lebih kecil/ringkas) oleh DN; revisi Z (Riwayat Import bisa dihapus: geser kiri per entri + tombol Hapus semua — hanya catatan riwayat, data pelanggan tidak terpengaruh) oleh DN; ikon launcher TM (konsep 6B final tanpa titik amber, via flutter_launcher_icons) oleh DN; perbaikan build release R8 (aturan ProGuard -dontwarn kelas skrip ML Kit + shrinkResources nonaktif) oleh DN; revisi AA (hierarki teks kartu pelanggan: nama paling menonjol, alamat + ID/tarif/daya lebih kecil dan lebih redup) oleh DN; revisi AB (Cari Dokumen bisa dihapus: geser kiri per dokumen + tombol Hapus semua untuk yang sedang tampil — hanya dokumennya, data pelanggan/tagihan/Riwayat Cetak tidak terpengaruh) oleh DN; revisi AC (perbaikan printer Bluetooth: aplikasi kini meminta izin Bluetooth runtime sendiri — akar masalah "tidak mau cari" adalah izin BLUETOOTH_CONNECT yang belum diberikan dan error yang ditelan diam-diam) oleh DN; revisi AD (form printer: daftar perangkat Bluetooth menjadi kotak kecil rapi sejajar kolom isian + penanda terpilih yang jelas, tombol Pilih perangkat Bluetooth ikut berkotak) oleh DN; revisi AE (pustaka printer diganti ke bluetooth_classic — pustaka yang sama dengan aplikasi lama menurut bedah APK; print_bluetooth_thermal terbukti gagal mengirim data ke RPP02N — plus pemindaian perangkat baru di pemilih printer) oleh DN; build release arm64 untuk AB+AC+AD+AE (commit f43a41f) sukses oleh OpenCode via init script Gradle compileSdk 37 di luar repo
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
@@ -1183,14 +1183,44 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
   Varian lain: `app-armeabi-v7a-release.apk` 27.404.832 byte,
   `app-x86_64-release.apk` 35.755.171 byte. Shim `gen_snapshot`, signing,
   dan kode aplikasi TIDAK diubah.
+- Build RELEASE `--split-per-abi` (OpenCode, commit f43a41f, revisi
+  AB+AC+AD+AE) GAGAL pada percobaan pertama di
+  `:bluetooth_classic:checkReleaseAarMetadata`: `20 issues were found when
+  checking AAR metadata`, dependensi seperti `androidx.fragment:fragment:1.7.1`
+  dan `androidx.window:window:1.2.0` mensyaratkan compileSdk >= 34 sedangkan
+  `:bluetooth_classic is currently compiled against android-31`;
+  `BUILD FAILED in 971,6 s` (log `~/tm-build-release-ae.log`). Bukan masalah
+  signing/AOT (AOT dan R8 sudah lewat); signing dan kode aplikasi TIDAK
+  diubah.
+- Cadangan darurat APK debug untuk commit f43a41f juga GAGAL dengan akar
+  masalah sama (`:bluetooth_classic:checkDebugAarMetadata`,
+  `BUILD FAILED in 3m 3s`, log `~/tm-build-cadangan-ae.log`) — APK debug lama
+  di folder build tidak dipakai karena bukan hasil commit f43a41f.
+- Build RELEASE `--split-per-abi` BERHASIL (OpenCode, commit f43a41f: revisi
+  AB+AC+AD+AE — Cari Dokumen bisa dihapus, izin Bluetooth runtime, kotak
+  perangkat printer, dan pustaka printer `bluetooth_classic`):
+  `flutter build apk --release --split-per-abi` selesai dalam 361,9 s (log
+  `~/tm-build-release-ae2.log`). Hasil arm64 disalin ke
+  `/sdcard/Download/TM-release-arm64.apk`: 33.738.405 byte, package
+  `com.tm.customermanager` versi 1.0.0 (versionCode 2001), minSdk 24/
+  targetSdk 36/compileSdk 37, SHA-256
+  `f156ce451b5e97773f387176f5863cbce535954698d7afdf2c0f4fa31010628e`.
+  Varian lain: `app-armeabi-v7a-release.apk` 27.260.355 byte,
+  `app-x86_64-release.apk` 35.594.310 byte. Signing dan kode aplikasi TIDAK
+  diubah.
+  **Workaround toolchain (di luar repo):** plugin `bluetooth_classic-0.0.4`
+  mematok `compileSdkVersion 31` di pub-cache. Dibuat init script Gradle
+  `/root/.gradle/init.d/compile-sdk-37.gradle` yang menaikkan compileSdk
+  semua subproject ke 37 pada `afterEvaluate` — tanpa mengubah kode aplikasi,
+  plugin di pub-cache, signing, atau shim `gen_snapshot`.
 - Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
   jalur build = HP user.
 
 ## Berikutnya
 
-1. APK **RELEASE arm64** terbaru sudah tersedia di
-   `/sdcard/Download/TM-release-arm64.apk` (Revisi AB+AC+AD, commit
-   b11d8b5). Instal di samping aplikasi lama, lalu bandingkan layar per
+1. APK **RELEASE arm64** sudah tersedia di
+   `/sdcard/Download/TM-release-arm64.apk` (commit f43a41f: revisi
+   AB+AC+AD+AE). Instal di samping aplikasi lama, lalu bandingkan layar per
    layar dengan aplikasi lama.
 2. Uji nyata: aktivasi kode asli, impor berkas WO asli, cetak RPP02N,
    OCR template dari foto struk asli.
