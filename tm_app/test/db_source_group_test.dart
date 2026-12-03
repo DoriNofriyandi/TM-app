@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:tm_app/db.dart';
+import 'package:tm_app/main.dart' as app;
 import 'package:tm_app/models.dart';
 import 'package:tm_app/screens/documents_screen.dart';
 import 'package:tm_app/screens/home_screen.dart';
@@ -776,6 +777,7 @@ void main() {
 
   ajTests();
   akTests();
+  alTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -928,5 +930,39 @@ void akTests() {
     await tester.tap(find.text('Lunas'));
     await tester.pumpAndSettle();
     expect(result, kVisitPaid);
+  });
+}
+
+// ---------- Revisi AL: lokalisasi bahasa Indonesia ----------
+void alTests() {
+  testWidgets('kalender pemilih tanggal berbahasa Indonesia (AL)',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: app.tmLocale,
+      supportedLocales: app.tmSupportedLocales,
+      localizationsDelegates: app.tmLocalizationsDelegates,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () => showDatePicker(
+                context: context,
+                initialDate: DateTime(2026, 12, 6),
+                firstDate: DateTime(2026, 1, 1),
+                lastDate: DateTime(2027, 12, 31),
+              ),
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    // Kepala kalender memakai nama bulan Indonesia.
+    expect(find.text('Desember 2026'), findsOneWidget);
+    expect(find.text('December 2026'), findsNothing);
+    // Kepala tanggal terpilih juga Indonesia (6 Des 2026 = Minggu).
+    expect(find.text('Min, 6 Des'), findsOneWidget);
   });
 }

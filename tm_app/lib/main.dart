@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'activation.dart';
 import 'admin_auth.dart';
@@ -7,6 +8,19 @@ import 'screens/activation_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'theme.dart';
+
+/// Lokalisasi aplikasi (Revisi AL — permintaan user 2026-12-03):
+/// seluruh widget Material (kalender pemilih tanggal janji
+/// bayar, dialog, dsb.) berbahasa Indonesia — nama bulan/hari
+/// tidak lagi Inggris. Locale dipatok 'id' agar tampil
+/// Indonesia di HP mana pun.
+const Locale tmLocale = Locale('id', 'ID');
+const List<Locale> tmSupportedLocales = [Locale('id', 'ID'), Locale('en')];
+const List<LocalizationsDelegate<dynamic>> tmLocalizationsDelegates = [
+  GlobalMaterialLocalizations.delegate,
+  GlobalWidgetsLocalizations.delegate,
+  GlobalCupertinoLocalizations.delegate,
+];
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +52,10 @@ class TmApp extends StatelessWidget {
         title: 'TM',
         debugShowCheckedModeBanner: false,
         theme: buildTmTheme(),
+        // Revisi AL: bahasa Indonesia untuk semua widget Material.
+        locale: tmLocale,
+        supportedLocales: tmSupportedLocales,
+        localizationsDelegates: tmLocalizationsDelegates,
         home: const GateScreen(),
       ),
     );
