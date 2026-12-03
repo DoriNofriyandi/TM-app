@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 6,
+      version: 8,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -61,6 +61,19 @@ class AppDb {
         if (oldV < 6) {
           // Revisi AK: catatan status kunjungan/pembayaran.
           await _createVisitStatus(d);
+        }
+        if (oldV < 7) {
+          // Revisi AM: potret nama berkas Excel asal pelanggan
+          // pada catatan status.
+          await d.execute(
+            "ALTER TABLE visit_status ADD COLUMN source_file TEXT DEFAULT ''",
+          );
+        }
+        if (oldV < 8) {
+          // Revisi AM: jam janji bayar pada catatan status.
+          await d.execute(
+            "ALTER TABLE visit_status ADD COLUMN promise_time TEXT DEFAULT ''",
+          );
         }
       },
     );
@@ -180,7 +193,9 @@ class AppDb {
       customer_name TEXT DEFAULT '',
       status TEXT NOT NULL,
       promise_date TEXT DEFAULT '',
-      created_at TEXT DEFAULT ''
+      promise_time TEXT DEFAULT '',
+      created_at TEXT DEFAULT '',
+      source_file TEXT DEFAULT ''
     )''');
 
   // ---------- settings ----------
@@ -741,6 +756,19 @@ class AppDb {
   static Future<void> deleteVisitStatus(int id) async {
     final d = await db;
     await d.delete('visit_status', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Peta idpel -> nama berkas Excel asal pelanggan (Revisi
+  /// AM): melengkapi keterangan sumber pada catatan status
+  /// lama yang belum menyimpan potret sumbernya.
+  static Future<Map<String, String>> customerSourceByIdpel() async {
+    final d = await db;
+    final rows =
+        await d.query('customers', columns: ['idpel', 'source_file']);
+    return {
+      for (final r in rows)
+        (r['idpel'] ?? '').toString(): (r['source_file'] ?? '').toString(),
+    };
   }
 
   static Future<void> deleteNote(int id) async {

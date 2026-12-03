@@ -161,6 +161,8 @@ class DocumentSearchScreen extends StatefulWidget {
 class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   List<ReceiptDocument> _docs = [];
   List<VisitRecord> _records = [];
+  Map<String, String> _sourceByKey = {};
+  String? _statusFilter; // Revisi AM: null = semua status
   String _query = '';
   bool _loading = true;
 
@@ -182,13 +184,22 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
         .toList();
   }
 
+  /// Catatan status setelah saringan tombol status (Revisi AM).
+  List<VisitRecord> get _visibleRecords {
+    final f = _statusFilter;
+    if (f == null) return _filteredRecords;
+    return _filteredRecords.where((r) => r.status == f).toList();
+  }
+
   Future<void> _load() async {
     final docs = await AppDb.searchDocuments(_query);
     final records = await AppDb.visitStatuses();
+    final sources = await AppDb.customerSourceByIdpel();
     if (!mounted) return;
     setState(() {
       _docs = docs;
       _records = records;
+      _sourceByKey = sources;
       _loading = false;
     });
   }
@@ -258,7 +269,13 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
 
   /// Satu kartu catatan status kunjungan/pembayaran (Revisi
   /// AK): geser ke kiri = hapus, pola sama dengan dokumen.
+  /// Revisi AM: kartu menyertakan keterangan berkas Excel asal
+  /// pelanggannya — potret saat dicatat; catatan lama tanpa
+  /// potret dilengkapi dari data pelanggan berjalan.
   Widget _recordTile(VisitRecord rec) {
+    final source = rec.sourceFile.isNotEmpty
+        ? rec.sourceFile
+        : (_sourceByKey[rec.customerKey] ?? '');
     return Dismissible(
       key: ValueKey('visit-${rec.id}'),
       direction: DismissDirection.endToStart,
@@ -291,12 +308,70 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                 'Dicatat ${formatUpdatedAt(rec.createdAt)}',
                 style: TextStyle(color: TmColors.textFaint, fontSize: 11.5),
               ),
+              Row(
+                children: [
+                  Icon(Icons.table_chart_outlined,
+                      size: 12, color: TmColors.textFaint),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      source.isEmpty ? 'Import awal' : source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: TmColors.textFaint, fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Baris tombol saring status (Revisi AM): Semua / Sudah
+  /// dikunjungi / Janji bayar / Lunas — menyaring seksi catatan
+  /// status saja, dokumen tidak ikut tersaring.
+  Widget _statusFilterChips() {
+    Widget chip(String label, String? value) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: ChoiceChip(
+            label: Text(label),
+            selected: _statusFilter == value,
+            onSelected: (_) => setState(() => _statusFilter = value),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            chip('Semua', null),
+            chip('Sudah dikunjungi', kVisitVisited),
+            chip('Janji bayar', kVisitPromise),
+            chip('Lunas', kVisitPaid),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Kepala kelompok kunjungan per hari (Revisi AM): nama hari
+  /// + tanggal + jumlah kunjungan hari itu.
+  Widget _dayHeader(VisitDayGroup g) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 2),
+        child: Text(
+          '${visitDayLabel(g.date, DateTime.now())} • '
+          '${g.records.length} kunjungan',
+          style: TextStyle(
+              color: TmColors.textDim,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -368,11 +443,29 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                               // Seksi catatan status (Revisi AK):
                               // hasil geser-kanan kartu pelanggan,
                               // terbaru dulu, bisa digeser-hapus.
+                              // Revisi AM: tombol saring per status
+                              // + pengelompokan kunjungan per hari.
                               if (_filteredRecords.isNotEmpty) ...[
                                 _sectionHeader(
                                     'STATUS KUNJUNGAN & PEMBAYARAN'),
-                                for (final rec in _filteredRecords)
-                                  _recordTile(rec),
+                                _statusFilterChips(),
+                                if (_visibleRecords.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 8),
+                                    child: Text(
+                                      'Tidak ada catatan dengan status ini.',
+                                      style: TextStyle(
+                                          color: TmColors.textDim,
+                                          fontSize: 12.5),
+                                    ),
+                                  ),
+                                for (final g in groupVisitRecordsByDay(
+                                    _visibleRecords)) ...[
+                                  _dayHeader(g),
+                                  for (final rec in g.records)
+                                    _recordTile(rec),
+                                ],
                               ],
                               if (_filteredRecords.isNotEmpty &&
                                   _docs.isNotEmpty)

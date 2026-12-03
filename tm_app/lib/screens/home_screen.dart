@@ -823,6 +823,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     var promiseDate = '';
+    var promiseTime = '';
     if (choice == kVisitPromise) {
       final now = DateTime.now();
       final picked = await showDatePicker(
@@ -838,18 +839,33 @@ class _HomeScreenState extends State<HomeScreen> {
       String two(int v) => v.toString().padLeft(2, '0');
       promiseDate =
           '${picked.year}-${two(picked.month)}-${two(picked.day)}';
+      // Revisi AM: jam janji bayar dipilih juga, bukan hanya
+      // tanggalnya. Batal di langkah jam = batal seluruhnya.
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay.now(),
+        helpText: 'Jam janji bayar',
+        cancelText: 'Batal',
+        confirmText: 'Pilih',
+      );
+      if (time == null || !mounted) return; // batal: tidak dicatat
+      promiseTime = '${two(time.hour)}:${two(time.minute)}';
     }
     await AppDb.insertVisitStatus(VisitRecord(
       customerKey: c.idpel,
       customerName: c.name,
       status: choice,
       promiseDate: promiseDate,
+      promiseTime: promiseTime,
       createdAt: DateTime.now().toIso8601String(),
+      // Revisi AM: potret berkas Excel asal pelanggan ini.
+      sourceFile: c.sourceFile,
     ));
     if (!mounted) return;
     showTmSnackBar(
       context,
-      'Tersimpan: ${c.name} — ${visitStatusLabel(choice, promiseDate)}. '
+      'Tersimpan: ${c.name} — '
+      '${visitStatusLabel(choice, promiseDate, promiseTime: promiseTime)}. '
       'Tercatat di Cari Dokumen.',
     );
     _load();

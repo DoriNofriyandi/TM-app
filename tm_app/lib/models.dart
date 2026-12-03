@@ -766,15 +766,18 @@ String formatDateId(String iso) {
 }
 
 /// Label status kunjungan (Revisi AK): janji bayar menyertakan
-/// tanggal janjinya.
-String visitStatusLabel(String status, String promiseDate) {
+/// tanggal janjinya — dan jamnya bila ada (Revisi AM).
+String visitStatusLabel(String status, String promiseDate,
+    {String promiseTime = ''}) {
   switch (status) {
     case kVisitPaid:
       return 'Lunas';
     case kVisitPromise:
-      return promiseDate.isEmpty
-          ? 'Janji bayar'
-          : 'Janji bayar: ${formatDateId(promiseDate)}';
+      if (promiseDate.isEmpty) return 'Janji bayar';
+      final time = promiseTime.isEmpty
+          ? ''
+          : ', ${promiseTime.replaceAll(':', '.')}';
+      return 'Janji bayar: ${formatDateId(promiseDate)}$time';
     case kVisitVisited:
       return 'Sudah dikunjungi';
     default:
@@ -794,7 +797,9 @@ class VisitRecord {
   final String customerName; // potret nama saat dicatat
   final String status; // kVisitVisited | kVisitPromise | kVisitPaid
   final String promiseDate; // 'yyyy-MM-dd'; '' bila bukan janji
+  final String promiseTime; // 'HH:mm'; '' bila tanpa jam (Revisi AM)
   final String createdAt; // ISO waktu dicatat
+  final String sourceFile; // potret nama berkas Excel asal pelanggan (Revisi AM)
 
   const VisitRecord({
     this.id,
@@ -802,11 +807,14 @@ class VisitRecord {
     required this.customerName,
     required this.status,
     this.promiseDate = '',
+    this.promiseTime = '',
     required this.createdAt,
+    this.sourceFile = '',
   });
 
   bool get isPaid => status == kVisitPaid;
-  String get label => visitStatusLabel(status, promiseDate);
+  String get label =>
+      visitStatusLabel(status, promiseDate, promiseTime: promiseTime);
 
   Map<String, Object?> toMap() => {
         if (id != null) 'id': id,
@@ -814,7 +822,9 @@ class VisitRecord {
         'customer_name': customerName,
         'status': status,
         'promise_date': promiseDate,
+        'promise_time': promiseTime,
         'created_at': createdAt,
+        'source_file': sourceFile,
       };
 
   factory VisitRecord.fromMap(Map<String, Object?> m) => VisitRecord(
@@ -823,6 +833,53 @@ class VisitRecord {
         customerName: (m['customer_name'] ?? '').toString(),
         status: (m['status'] ?? '').toString(),
         promiseDate: (m['promise_date'] ?? '').toString(),
+        promiseTime: (m['promise_time'] ?? '').toString(),
         createdAt: (m['created_at'] ?? '').toString(),
+        sourceFile: (m['source_file'] ?? '').toString(),
       );
+}
+
+const List<String> kWeekdayNamesId = [
+  'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu',
+];
+
+/// Label hari untuk pengelompokan catatan status per hari
+/// (Revisi AM): 'Kamis, 3 Desember 2026', diawali 'Hari ini • '
+/// bila tanggalnya hari ini dan 'Kemarin • ' bila kemarin.
+String visitDayLabel(String dateIso, DateTime now) {
+  final d = DateTime.tryParse(dateIso);
+  if (d == null) return dateIso;
+  final label =
+      '${kWeekdayNamesId[d.weekday - 1]}, ${formatDateId(dateIso)}';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(d.year, d.month, d.day);
+  if (day == today) return 'Hari ini • $label';
+  if (day == today.subtract(const Duration(days: 1))) {
+    return 'Kemarin • $label';
+  }
+  return label;
+}
+
+/// Satu kelompok catatan status pada satu hari (Revisi AM).
+class VisitDayGroup {
+  final String date; // 'yyyy-MM-dd'
+  final List<VisitRecord> records;
+  const VisitDayGroup(this.date, this.records);
+}
+
+/// Kelompokkan catatan status per hari (Revisi AM): urutan
+/// mengikuti daftar masuk (terbaru dulu); catatan pada hari
+/// yang sama dan berurutan menjadi satu kelompok.
+List<VisitDayGroup> groupVisitRecordsByDay(List<VisitRecord> records) {
+  final groups = <VisitDayGroup>[];
+  for (final r in records) {
+    final date =
+        r.createdAt.length >= 10 ? r.createdAt.substring(0, 10) : r.createdAt;
+    if (groups.isNotEmpty && groups.last.date == date) {
+      groups.last.records.add(r);
+    } else {
+      groups.add(VisitDayGroup(date, [r]));
+    }
+  }
+  return groups;
 }

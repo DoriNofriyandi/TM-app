@@ -778,6 +778,7 @@ void main() {
   ajTests();
   akTests();
   alTests();
+  amTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -964,5 +965,88 @@ void alTests() {
     expect(find.text('December 2026'), findsNothing);
     // Kepala tanggal terpilih juga Indonesia (6 Des 2026 = Minggu).
     expect(find.text('Min, 6 Des'), findsOneWidget);
+  });
+}
+
+// ---------- Revisi AM: keterangan Excel + saring status + per hari ----------
+void amTests() {
+  test('catatan status: kelompok per hari + label hari (AM)', () {
+    VisitRecord r(String at) => VisitRecord(
+        customerKey: '1', customerName: 'A', status: kVisitPaid, createdAt: at);
+    final groups = groupVisitRecordsByDay([
+      r('2026-12-03T10:30:00'),
+      r('2026-12-03T09:15:00'),
+      r('2026-12-02T16:00:00'),
+    ]);
+    expect(groups.length, 2);
+    expect(groups[0].date, '2026-12-03');
+    expect(groups[0].records.length, 2);
+    expect(groups[1].records.length, 1);
+    final now = DateTime(2026, 12, 3, 12, 0);
+    expect(visitDayLabel('2026-12-03', now),
+        'Hari ini • Kamis, 3 Desember 2026');
+    expect(visitDayLabel('2026-12-02', now),
+        'Kemarin • Rabu, 2 Desember 2026');
+    expect(visitDayLabel('2026-11-30', now), 'Senin, 30 November 2026');
+  });
+
+  test('catatan status: potret berkas Excel tersimpan (AM)', () async {
+    await AppDb.deleteAllData();
+    await AppDb.insertVisitStatus(const VisitRecord(
+        customerKey: '999',
+        customerName: 'Sumber',
+        status: kVisitPaid,
+        createdAt: '2026-12-03T10:00:00',
+        sourceFile: 'WO_KHUSUS.xlsx'));
+    final all = await AppDb.visitStatuses();
+    expect(all.single.sourceFile, 'WO_KHUSUS.xlsx');
+    await AppDb.deleteAllData();
+  });
+
+  test('janji bayar: label menyertakan jam (AM)', () {
+    expect(
+      visitStatusLabel(kVisitPromise, '2026-12-07', promiseTime: '14:30'),
+      'Janji bayar: 7 Desember 2026, 14.30',
+    );
+    // Tanpa jam, label tanggal saja (catatan lama tetap rapi).
+    expect(visitStatusLabel(kVisitPromise, '2026-12-07'),
+        'Janji bayar: 7 Desember 2026');
+  });
+
+  testWidgets('cari dokumen: saring status + keterangan Excel (AM)',
+      (tester) async {
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await AppDb.insertVisitStatus(const VisitRecord(
+          customerKey: '111',
+          customerName: 'LUNAS ORANG',
+          status: kVisitPaid,
+          createdAt: '2026-12-03T10:00:00',
+          sourceFile: 'EXCEL SATU.xlsx'));
+      await AppDb.insertVisitStatus(const VisitRecord(
+          customerKey: '222',
+          customerName: 'JANJI ORANG',
+          status: kVisitPromise,
+          promiseDate: '2026-12-07',
+          createdAt: '2026-12-03T09:00:00',
+          sourceFile: 'EXCEL DUA.xlsx'));
+    });
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+          const MaterialApp(home: DocumentSearchScreen()));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    // Kedua catatan + keterangan Excel-nya tampil, ada kepala hari.
+    expect(find.text('LUNAS ORANG'), findsOneWidget);
+    expect(find.text('JANJI ORANG'), findsOneWidget);
+    expect(find.text('EXCEL SATU.xlsx'), findsOneWidget);
+    expect(find.textContaining('kunjungan'), findsWidgets);
+    // Saring "Lunas": catatan janji bayar hilang dari daftar.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Lunas'));
+    await tester.pump();
+    expect(find.text('LUNAS ORANG'), findsOneWidget);
+    expect(find.text('JANJI ORANG'), findsNothing);
+    await tester.runAsync(() => AppDb.deleteAllData());
   });
 }
