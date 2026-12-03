@@ -284,24 +284,35 @@ class MenuRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Revisi AG: baris menu dibuat ringkas (keputusan user
+    // 2026-12-03: kolom menu jangan terlalu besar) — kotak ikon
+    // 34 (dari 42), ikon 19, judul 15, subjudul 12.5, padding
+    // rapat. Berlaku untuk Menu utama dan baris-baris Pengaturan.
     return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+      margin: const EdgeInsets.symmetric(vertical: 3),
       child: ListTile(
+        dense: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        minLeadingWidth: 34,
         leading: Container(
-          width: 42,
-          height: 42,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
             color: TmColors.cardSoft,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(icon, color: iconColor ?? TmColors.accent, size: 22),
+          child: Icon(icon, color: iconColor ?? TmColors.accent, size: 19),
         ),
         title: Text(title,
             style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w600)),
-        subtitle:
-            Text(subtitle, style: const TextStyle(color: TmColors.textDim)),
-        trailing: const Icon(Icons.chevron_right, color: TmColors.textDim),
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 15)),
+        subtitle: Text(subtitle,
+            style: const TextStyle(color: TmColors.textDim, fontSize: 12.5)),
+        trailing:
+            const Icon(Icons.chevron_right, color: TmColors.textDim, size: 20),
         onTap: onTap,
       ),
     );

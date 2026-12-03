@@ -7,6 +7,8 @@ import 'package:tm_app/models.dart';
 import 'package:tm_app/screens/documents_screen.dart';
 import 'package:tm_app/screens/home_screen.dart';
 import 'package:tm_app/screens/import_screen.dart';
+import 'package:tm_app/screens/notes_screen.dart';
+import 'package:tm_app/screens/print_history_screen.dart';
 
 /// Tes level DB untuk Revisi X (hapus data per berkas Excel) memakai
 /// factory ffi agar AppDb bisa berjalan di mesin tes. Berkas DB uji
@@ -419,5 +421,181 @@ void main() {
     await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
     expect(result, isFalse);
+  });
+
+  // ---------- Revisi AF: Riwayat Cetak ringkas + hapus catatan ----------
+  test('deletePrintLogEntry: satu catatan hilang, total ikut turun (AF)',
+      () async {
+    final idTester = await AppDb.insertPrintLog(const PrintLogEntry(
+      printedAt: '2026-12-03T07:07:00',
+      documentNumber: 'DOK-20261203-2747',
+      customerName: 'ADI TESTER',
+      total: 33000,
+    ));
+    await AppDb.insertPrintLog(const PrintLogEntry(
+      printedAt: '2026-12-03T08:00:00',
+      documentNumber: 'DOK-20261203-3000',
+      customerName: 'BUDI ASLI',
+      total: 20000,
+    ));
+    await AppDb.deletePrintLogEntry(idTester);
+    final remaining = await AppDb.printLog();
+    expect(remaining, hasLength(1));
+    expect(remaining.single.customerName, 'BUDI ASLI');
+    // Total rupiah + lembar dihitung dari tabel ini: cetakan tester
+    // yang terhapus tidak lagi masuk penjumlahan (inti Revisi AF).
+    final summary = summarizePrintEntries(remaining);
+    expect(summary.sheets, 1);
+    expect(summary.totalRupiah, 20000);
+  });
+
+  testWidgets('dialog hapus catatan cetak menyebut dokumen + akibatnya (AF)',
+      (tester) async {
+    bool? result;
+    const entry = PrintLogEntry(
+      id: 7,
+      printedAt: '2026-12-03T07:07:00',
+      documentNumber: 'DOK-20261203-2747',
+      customerName: 'ADI',
+      total: 33000,
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                result = await confirmDeletePrintEntryDialog(context, entry);
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus catatan cetak ini?'), findsOneWidget);
+    expect(find.textContaining('DOK-20261203-2747'), findsOneWidget);
+    expect(find.textContaining('Rp 33.000'), findsWidgets);
+    expect(find.textContaining('tidak lagi dihitung'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+  });
+
+  testWidgets('Riwayat Cetak: hari ini di balik baris yang diketuk (AF)',
+      (tester) async {
+    // Semua sentuhan DB harus di dalam runAsync: di zona async
+    // palsu testWidgets, await I/O asli (sqflite ffi) tidak pernah
+    // selesai dan tes menggantung sampai batas waktu.
+    await tester.runAsync(() async {
+      await AppDb.insertPrintLog(PrintLogEntry(
+        printedAt: DateTime.now().toIso8601String(),
+        documentNumber: 'DOK-TESTER-AF',
+        customerName: 'PELANGGAN TESTER AF',
+        total: 33000,
+      ));
+    });
+    await tester.pumpWidget(
+      const MaterialApp(home: PrintHistoryScreen()),
+    );
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    // Nama pelanggan TIDAK berderet panjang di layar utama — yang
+    // ada hanya baris pintasnya (inti Revisi AF).
+    expect(find.text('Lihat pelanggan yang dicetak'), findsOneWidget);
+    expect(find.text('PELANGGAN TESTER AF'), findsNothing);
+    // Ketuk barisnya → rincian hari ini menampilkan pelanggan itu.
+    await tester.tap(find.text('Lihat pelanggan yang dicetak'));
+    await tester.pump();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Dicetak Hari Ini'), findsOneWidget);
+    expect(find.text('PELANGGAN TESTER AF'), findsOneWidget);
+  });
+
+  // ---------- Revisi AG: menu Catatan ----------
+  test('catatan: simpan, urut terakhir diubah, ubah, hapus (AG)', () async {
+    final id1 = await AppDb.insertNote(const NoteEntry(
+      title: 'Ingat beli kabel',
+      body: 'Kabel 2x1,5 untuk gardu',
+      updatedAt: '2026-12-03T07:00:00',
+    ));
+    await AppDb.insertNote(const NoteEntry(
+      title: '',
+      body: 'Hubungi Pak RT soal jadwal',
+      updatedAt: '2026-12-03T08:00:00',
+    ));
+    var all = await AppDb.notes();
+    expect(all, hasLength(2));
+    // Urut terakhir diubah dulu; judul kosong memakai baris
+    // pertama isi sebagai judul tampil.
+    expect(all.first.displayTitle, 'Hubungi Pak RT soal jadwal');
+    expect(all.last.id, id1);
+    await AppDb.updateNote(NoteEntry(
+      id: id1,
+      title: 'Ingat beli kabel',
+      body: 'Kabel 3x2,5 untuk gardu',
+      updatedAt: '2026-12-03T09:00:00',
+    ));
+    all = await AppDb.notes();
+    expect(all.first.id, id1);
+    expect(all.first.body, contains('3x2,5'));
+    await AppDb.deleteNote(id1);
+    all = await AppDb.notes();
+    expect(all, hasLength(1));
+  });
+
+  test('nama + isi berkas ekspor catatan dibersihkan (AG)', () {
+    const n = NoteEntry(
+      title: 'Ingat: Beli Kabel & Klem!',
+      body: 'Untuk gardu B',
+      updatedAt: '2026-12-03T07:00:00',
+    );
+    expect(noteExportFileName(n), 'ingat-beli-kabel-klem.txt');
+    expect(noteExportText(n), 'Ingat: Beli Kabel & Klem!\n\nUntuk gardu B');
+    const untitled = NoteEntry(
+      title: '',
+      body: 'Catatan tanpa judul',
+      updatedAt: '2026-12-03T07:00:00',
+    );
+    expect(noteExportFileName(untitled), 'catatan-tanpa-judul.txt');
+    expect(noteExportText(untitled), 'Catatan tanpa judul');
+  });
+
+  testWidgets('dialog hapus catatan menyebut judul tampil (AG)',
+      (tester) async {
+    bool? result;
+    const note = NoteEntry(
+      id: 3,
+      title: 'Ingat beli kabel',
+      body: 'Kabel 2x1,5',
+      updatedAt: '2026-12-03T07:00:00',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                result = await confirmDeleteNoteDialog(context, note);
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus catatan ini?'), findsOneWidget);
+    expect(find.textContaining('Ingat beli kabel'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
   });
 }

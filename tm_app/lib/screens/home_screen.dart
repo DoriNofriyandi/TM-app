@@ -12,6 +12,7 @@ import '../theme.dart';
 import 'customers_screen.dart';
 import 'documents_screen.dart';
 import 'import_screen.dart';
+import 'notes_screen.dart';
 import 'print_history_screen.dart';
 import 'settings_screen.dart';
 
@@ -470,6 +471,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () {
                   Navigator.pop(ctx);
                   _open(const PrintHistoryScreen());
+                },
+              ),
+              MenuRowCard(
+                icon: Icons.note_alt_outlined,
+                title: 'Catatan',
+                subtitle: 'Catatan kecil untuk pengingat.',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _open(const NotesScreen());
                 },
               ),
               MenuRowCard(

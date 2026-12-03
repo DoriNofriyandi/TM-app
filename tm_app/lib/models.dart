@@ -585,3 +585,90 @@ String formatUpdatedAt(String iso) {
   String two(int v) => v.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
+
+/// Catatan kecil dari menu Catatan (Revisi AG — keputusan user
+/// 2026-12-03): teks bebas untuk pengingat, tersimpan lokal di
+/// tabel notes. Bisa dihapus, dan bisa disimpan sebagai berkas
+/// .txt di HP lewat tombol bagikan di editornya.
+class NoteEntry {
+  final int? id;
+  final String title;
+  final String body;
+  final String updatedAt; // ISO waktu terakhir diubah
+
+  const NoteEntry({
+    this.id,
+    required this.title,
+    required this.body,
+    required this.updatedAt,
+  });
+
+  DateTime? get updatedDate => DateTime.tryParse(updatedAt);
+
+  /// Judul untuk daftar: judul isian; bila kosong, baris pertama
+  /// isi; bila dua-duanya kosong, penanda catatan kosong.
+  String get displayTitle {
+    final t = title.trim();
+    if (t.isNotEmpty) return t;
+    for (final line in body.split('\n')) {
+      final l = line.trim();
+      if (l.isNotEmpty) return l;
+    }
+    return '(Catatan kosong)';
+  }
+
+  /// Cuplikan isi satu baris untuk daftar ('' bila tidak ada).
+  /// Bila judul tampil berasal dari baris pertama isi, cuplikan
+  /// mulai dari baris berikutnya agar tidak mengulang.
+  String get preview {
+    final lines = body
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return '';
+    if (title.trim().isEmpty) {
+      return lines.length > 1 ? lines[1] : '';
+    }
+    return lines.first;
+  }
+
+  factory NoteEntry.fromMap(Map<String, Object?> m) => NoteEntry(
+        id: m['id'] as int?,
+        title: (m['title'] ?? '').toString(),
+        body: (m['body'] ?? '').toString(),
+        updatedAt: (m['updated_at'] ?? '').toString(),
+      );
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'title': title,
+        'body': body,
+        'updated_at': updatedAt,
+      };
+}
+
+/// Nama berkas .txt saat catatan disimpan ke HP (Revisi AG):
+/// dari judul tampil, dibersihkan ke karakter aman, maks 40
+/// karakter; 'catatan' bila hasil bersihnya kosong.
+String noteExportFileName(NoteEntry n) {
+  var base = n.displayTitle
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  if (base.length > 40) {
+    base = base.substring(0, 40).replaceAll(RegExp(r'-+$'), '');
+  }
+  if (base.isEmpty) base = 'catatan';
+  return '$base.txt';
+}
+
+/// Isi berkas .txt catatan (Revisi AG): judul lalu isi, apa
+/// adanya; bagian yang kosong dilewati.
+String noteExportText(NoteEntry n) {
+  final t = n.title.trim();
+  final b = n.body.trim();
+  if (t.isEmpty) return b;
+  if (b.isEmpty) return t;
+  return '$t\n\n$b';
+}

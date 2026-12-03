@@ -9,9 +9,13 @@ import '../theme.dart';
 
 /// Riwayat Cetak — menggantikan menu "Tampilkan Pelanggan Arsip"
 /// (keputusan user 2026-12-02): struk yang dicetak HARI INI (total
-/// rupiah + jumlah lembar + daftarnya) dan REKAP BULANAN (grafik batang
-/// total rupiah per bulan + daftar bulan; ketuk bulan/bar batang untuk
-/// melihat rincian cetakan bulan itu).
+/// rupiah + jumlah lembar; daftar pelanggannya di balik satu baris
+/// yang bisa diketuk — Revisi AF, tidak lagi berderet panjang di
+/// sini) dan REKAP BULANAN (grafik batang total rupiah per bulan +
+/// daftar bulan; ketuk bulan/bar batang untuk melihat rincian
+/// cetakan bulan itu). Di layar rincian, setiap catatan bisa
+/// digeser kiri untuk dihapus (Revisi AF) agar cetakan percobaan
+/// tidak ikut terhitung.
 class PrintHistoryScreen extends StatefulWidget {
   const PrintHistoryScreen({super.key});
 
@@ -38,11 +42,23 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
     });
   }
 
-  void _openMonth(PrintMonthSummary month) {
-    Navigator.push(
+  /// Buka rincian satu cakupan (hari ini / satu bulan); setelah
+  /// kembali, muat ulang — di rincian catatan bisa dihapus
+  /// (Revisi AF) dan total di layar ini harus ikut berubah.
+  Future<void> _openEntries(Widget screen) async {
+    await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => PrintMonthDetailScreen(month: month)),
+      MaterialPageRoute(builder: (_) => screen),
     );
+    _load();
+  }
+
+  void _openMonth(PrintMonthSummary month) {
+    _openEntries(PrintEntryListScreen.forMonth(period: month.period));
+  }
+
+  void _openToday() {
+    _openEntries(PrintEntryListScreen.forDay(day: DateTime.now()));
   }
 
   @override
@@ -75,7 +91,41 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                               ),
                             )
                           else
-                            for (final e in today) _entryRow(e),
+                            // Revisi AF: daftar hari ini TIDAK lagi
+                            // berderet panjang di layar ini — cukup
+                            // satu baris yang bisa diketuk untuk
+                            // melihat pelanggan yang dicetak (pola
+                            // sama dengan baris bulan di bawah).
+                            Card(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              child: ListTile(
+                                title: const Text(
+                                  'Lihat pelanggan yang dicetak',
+                                  style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                                subtitle: Text(
+                                  '${todaySummary.sheets} lembar',
+                                  style: const TextStyle(
+                                      color: TmColors.textDim),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      formatRupiah(todaySummary.totalRupiah),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                    const Icon(Icons.chevron_right,
+                                        color: TmColors.textDim),
+                                  ],
+                                ),
+                                onTap: _openToday,
+                              ),
+                            ),
                           const SizedBox(height: 20),
                           const _SectionHeader('Rekap Bulanan'),
                           if (months.isEmpty)
@@ -130,32 +180,6 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
     );
   }
 
-  Widget _entryRow(PrintLogEntry e) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      child: ListTile(
-        leading: Text(
-          printClockLabel(e.printedAt),
-          style: const TextStyle(
-            color: TmColors.accent,
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ),
-        ),
-        title: Text(e.customerName,
-            style: const TextStyle(
-                color: Colors.white, fontWeight: FontWeight.w600)),
-        subtitle: Text(e.documentNumber,
-            style: const TextStyle(
-                fontFamily: 'monospace', color: TmColors.textDim)),
-        trailing: Text(
-          e.total == null ? '-' : formatRupiah(e.total!),
-          style:
-              const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
 }
 
 class _SectionHeader extends StatelessWidget {
@@ -308,13 +332,150 @@ class MonthlyPrintBarChart extends StatelessWidget {
   }
 }
 
-/// Rincian cetakan satu bulan (dari ketuk bulan / batang grafik).
-class PrintMonthDetailScreen extends StatelessWidget {
-  final PrintMonthSummary month;
-  const PrintMonthDetailScreen({super.key, required this.month});
+/// Dialog konfirmasi hapus SATU catatan cetak (Revisi AF —
+/// keputusan user 2026-12-03: cetakan percobaan/tester harus bisa
+/// dikeluarkan dari Riwayat Cetak). Menyebut nomor dokumen + nama
+/// pelanggan dan menegaskan akibatnya: catatan ini tidak lagi
+/// dihitung dalam total rupiah dan jumlah lembar. Pola sama dengan
+/// dialog hapus lain: Batal tombol teks, Hapus merah. Mengembalikan
+/// true HANYA bila user menekan Hapus.
+Future<bool> confirmDeletePrintEntryDialog(
+  BuildContext context,
+  PrintLogEntry e,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus catatan cetak ini?'),
+      content: Text(
+        "Catatan cetak dokumen '${e.documentNumber}' untuk "
+        '${e.customerName}'
+        '${e.total == null ? '' : ' (${formatRupiah(e.total!)})'} '
+        'akan dihapus. Catatan yang dihapus tidak lagi dihitung '
+        'dalam total rupiah dan jumlah lembar.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Latar yang tersingkap saat baris catatan cetak digeser ke kiri
+/// (Revisi AF): merah, ikon tempat sampah di kanan — pola yang sama
+/// dengan latar geser-hapus daftar Pelanggan, Riwayat Import, dan
+/// Cari Dokumen.
+class _PrintDeleteBackground extends StatelessWidget {
+  const _PrintDeleteBackground();
 
   @override
   Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.redAccent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 22),
+      child: const Icon(Icons.delete, color: Colors.white),
+    );
+  }
+}
+
+/// Rincian catatan cetak satu cakupan: HARI INI (dari baris "Lihat
+/// pelanggan yang dicetak") atau SATU BULAN (dari Rekap Bulanan).
+/// Menggantikan layar rincian bulan statis sebelumnya. Setiap
+/// baris bisa digeser kiri untuk dihapus (Revisi AF) — ringkasan
+/// di kepala layar ini langsung berubah, dan layar Riwayat Cetak
+/// memuat ulang setelah kembali dari sini.
+class PrintEntryListScreen extends StatefulWidget {
+  final String title;
+  final bool Function(PrintLogEntry) inScope;
+  final bool showClock;
+
+  const PrintEntryListScreen._({
+    required this.title,
+    required this.inScope,
+    required this.showClock,
+  });
+
+  factory PrintEntryListScreen.forDay({required DateTime day}) {
+    return PrintEntryListScreen._(
+      title: 'Dicetak Hari Ini',
+      inScope: (e) {
+        final d = e.printedDate;
+        return d != null &&
+            d.year == day.year &&
+            d.month == day.month &&
+            d.day == day.day;
+      },
+      showClock: true,
+    );
+  }
+
+  factory PrintEntryListScreen.forMonth({required String period}) {
+    return PrintEntryListScreen._(
+      title: periodLabel(period),
+      inScope: (e) {
+        final d = e.printedDate;
+        if (d == null) return false;
+        final p = '${d.year}-${d.month.toString().padLeft(2, '0')}';
+        return p == period;
+      },
+      showClock: false,
+    );
+  }
+
+  @override
+  State<PrintEntryListScreen> createState() => _PrintEntryListScreenState();
+}
+
+class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
+  List<PrintLogEntry> _entries = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final all = await AppDb.printLog();
+    if (!mounted) return;
+    setState(() {
+      _entries = all.where(widget.inScope).toList()
+        ..sort((a, b) => b.printedAt.compareTo(a.printedAt));
+      _loading = false;
+    });
+  }
+
+  /// Hapus satu catatan setelah geseran dikonfirmasi user (Revisi
+  /// AF): keluarkan dari daftar lebih dulu (syarat Dismissible),
+  /// lalu hapus baris print_log-nya dan muat ulang. Hanya catatan
+  /// cetaknya — dokumen dan data pelanggan tidak disentuh.
+  Future<void> _deleteEntry(PrintLogEntry e) async {
+    setState(() => _entries.removeWhere((x) => x.id == e.id));
+    if (e.id != null) await AppDb.deletePrintLogEntry(e.id!);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = summarizePrintEntries(_entries);
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -322,41 +483,85 @@ class PrintMonthDetailScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ScreenTitle(periodLabel(month.period)),
+              ScreenTitle(widget.title),
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                 child: Text(
-                  '${month.sheets} lembar • ${formatRupiah(month.totalRupiah)}',
+                  '${summary.sheets} lembar • '
+                  '${formatRupiah(summary.totalRupiah)}',
                   style: const TextStyle(color: TmColors.textDim),
                 ),
               ),
               Expanded(
-                child: ListView.builder(
-                  itemCount: month.entries.length,
-                  itemBuilder: (ctx, i) {
-                    final e = month.entries[i];
-                    return Card(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      child: ListTile(
-                        title: Text(e.customerName,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600)),
-                        subtitle: Text(
-                          '${formatUpdatedAt(e.printedAt)} • '
-                          '${e.documentNumber}',
-                          style: const TextStyle(color: TmColors.textDim),
-                        ),
-                        trailing: Text(
-                          e.total == null ? '-' : formatRupiah(e.total!),
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _entries.isEmpty
+                        ? const EmptyState(
+                            icon: Icons.print_outlined,
+                            title: 'Belum ada catatan cetak',
+                            message:
+                                'Catatan cetak pada cakupan ini tampil '
+                                'di sini.',
+                          )
+                        : ListView.builder(
+                            itemCount: _entries.length,
+                            itemBuilder: (ctx, i) {
+                              final e = _entries[i];
+                              // Revisi AF: geser ke kiri = hapus
+                              // catatan, pola sama dengan layar
+                              // lain — dialog konfirmasi menentukan
+                              // jadi/tidak; Batal mengembalikan
+                              // baris ke posisi semula.
+                              return Dismissible(
+                                key: ValueKey('print-log-${e.id}'),
+                                direction: DismissDirection.endToStart,
+                                background: const _PrintDeleteBackground(),
+                                confirmDismiss: (_) =>
+                                    confirmDeletePrintEntryDialog(context, e),
+                                onDismissed: (_) => _deleteEntry(e),
+                                child: Card(
+                                  margin:
+                                      const EdgeInsets.symmetric(vertical: 4),
+                                  child: ListTile(
+                                    leading: widget.showClock
+                                        ? Text(
+                                            printClockLabel(e.printedAt),
+                                            style: const TextStyle(
+                                              color: TmColors.accent,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 15,
+                                            ),
+                                          )
+                                        : null,
+                                    title: Text(e.customerName,
+                                        style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600)),
+                                    subtitle: Text(
+                                      widget.showClock
+                                          ? e.documentNumber
+                                          : '${formatUpdatedAt(e.printedAt)} • '
+                                              '${e.documentNumber}',
+                                      style: TextStyle(
+                                        fontFamily: widget.showClock
+                                            ? 'monospace'
+                                            : null,
+                                        color: TmColors.textDim,
+                                      ),
+                                    ),
+                                    trailing: Text(
+                                      e.total == null
+                                          ? '-'
+                                          : formatRupiah(e.total!),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
               ),
             ],
           ),

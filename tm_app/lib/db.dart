@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 4,
+      version: 5,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -22,6 +22,7 @@ class AppDb {
         await _createTemplates(d);
         await _createPrinters(d);
         await _createPrintLog(d);
+        await _createNotes(d);
       },
       onUpgrade: (d, oldV, newV) async {
         if (oldV < 2) {
@@ -51,6 +52,10 @@ class AppDb {
         if (oldV < 4) {
           // Riwayat Cetak: catatan kejadian cetak struk.
           await _createPrintLog(d);
+        }
+        if (oldV < 5) {
+          // Revisi AG: menu Catatan.
+          await _createNotes(d);
         }
       },
     );
@@ -147,6 +152,15 @@ class AppDb {
       document_number TEXT DEFAULT '',
       customer_name TEXT DEFAULT '',
       total INTEGER
+    )''');
+
+  /// Menu Catatan (Revisi AG): catatan teks bebas milik user.
+  static Future<void> _createNotes(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS notes(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT DEFAULT '',
+      body TEXT DEFAULT '',
+      updated_at TEXT DEFAULT ''
     )''');
 
   // ---------- settings ----------
@@ -360,6 +374,7 @@ class AppDb {
     await d.delete('documents');
     await d.delete('import_history');
     await d.delete('print_log');
+    await d.delete('notes');
   }
 
   // ---------- bills ----------
@@ -645,5 +660,41 @@ class AppDb {
       orderBy: 'printed_at DESC, id DESC',
     );
     return rows.map(PrintLogEntry.fromMap).toList();
+  }
+
+  /// Revisi AF: hapus SATU catatan cetak (geser kiri di rincian
+  /// Riwayat Cetak) — untuk cetakan percobaan/tester yang tidak
+  /// boleh ikut terhitung. Karena semua total rupiah dan jumlah
+  /// lembar dihitung dari tabel ini, baris yang terhapus otomatis
+  /// keluar dari penjumlahan hari ini maupun rekap bulanan. Hanya
+  /// baris print_log itu yang dihapus; dokumen dan data pelanggan
+  /// TIDAK disentuh.
+  static Future<void> deletePrintLogEntry(int id) async {
+    final d = await db;
+    await d.delete('print_log', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ---------- catatan (menu Catatan, Revisi AG) ----------
+  static Future<int> insertNote(NoteEntry n) async {
+    final d = await db;
+    final map = n.toMap()..remove('id');
+    return d.insert('notes', map);
+  }
+
+  static Future<void> updateNote(NoteEntry n) async {
+    final d = await db;
+    await d.update('notes', n.toMap(), where: 'id = ?', whereArgs: [n.id]);
+  }
+
+  /// Seluruh catatan, urut terakhir diubah dulu.
+  static Future<List<NoteEntry>> notes() async {
+    final d = await db;
+    final rows = await d.query('notes', orderBy: 'updated_at DESC, id DESC');
+    return rows.map(NoteEntry.fromMap).toList();
+  }
+
+  static Future<void> deleteNote(int id) async {
+    final d = await db;
+    await d.delete('notes', where: 'id = ?', whereArgs: [id]);
   }
 }
