@@ -2,12 +2,25 @@ import 'package:flutter/material.dart';
 
 import 'activation.dart';
 import 'admin_auth.dart';
+import 'db.dart';
 import 'screens/activation_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
 import 'theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Revisi AH: muat pilihan tema tersimpan sebelum aplikasi
+  // tampil; gagal baca (basis data belum siap) memakai bawaan
+  // mode malam dan tidak boleh menghalangi aplikasi mulai.
+  try {
+    final saved = await AppDb.getSetting('theme_mode');
+    if (saved == TmThemeMode.siang.name) {
+      tmThemeMode.value = TmThemeMode.siang;
+    }
+  } catch (_) {
+    // Abaikan: tema bawaan dipakai.
+  }
   runApp(const TmApp());
 }
 
@@ -16,11 +29,16 @@ class TmApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'TM',
-      debugShowCheckedModeBanner: false,
-      theme: buildTmTheme(),
-      home: const GateScreen(),
+    // Revisi AH: dengarkan mode tema — berubah di Pengaturan,
+    // seluruh aplikasi dibangun ulang dengan palet mode itu.
+    return ValueListenableBuilder<TmThemeMode>(
+      valueListenable: tmThemeMode,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'TM',
+        debugShowCheckedModeBanner: false,
+        theme: buildTmTheme(),
+        home: const GateScreen(),
+      ),
     );
   }
 }

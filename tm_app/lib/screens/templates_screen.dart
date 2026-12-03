@@ -186,14 +186,14 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                 margin:
                                     const EdgeInsets.symmetric(vertical: 4),
                                 child: ListTile(
-                                  leading: const Icon(Icons.receipt_long,
+                                  leading: Icon(Icons.receipt_long,
                                       color: TmColors.accent),
                                   title: Row(
                                     children: [
                                       Expanded(
                                         child: Text(t.name,
-                                            style: const TextStyle(
-                                                color: Colors.white,
+                                            style: TextStyle(
+                                                color: TmColors.text,
                                                 fontWeight:
                                                     FontWeight.w600)),
                                       ),
@@ -211,21 +211,21 @@ class _TemplatesScreenState extends State<TemplatesScreen> {
                                     t.content.split('\n').first,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         color: TmColors.textDim),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                             Icons.share_outlined,
                                             color: TmColors.textDim),
                                         tooltip: 'Bagikan template',
                                         onPressed: () => _share(t),
                                       ),
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                             Icons.delete_outline,
                                             color: TmColors.textDim),
                                         onPressed: () async {
@@ -331,7 +331,7 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
                 widget.existing == null ? 'Template Baru' : 'Ubah Template'),
             TextField(
               controller: _name,
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: TmColors.text),
               decoration: const InputDecoration(
                 labelText: 'Nama template',
                 hintText: 'Contoh: Struk PLN 58 mm',
@@ -339,9 +339,9 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
             ),
             const SizedBox(height: 8),
             SwitchListTile(
-              title: const Text('Jadikan template default',
-                  style: TextStyle(color: Colors.white)),
-              subtitle: const Text(
+              title: Text('Jadikan template default',
+                  style: TextStyle(color: TmColors.text)),
+              subtitle: Text(
                 'Template default dipakai untuk rincian tagihan baru.',
                 style: TextStyle(color: TmColors.textDim),
               ),
@@ -351,17 +351,17 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
               onChanged: (v) => setState(() => _isDefault = v),
             ),
             const SizedBox(height: 8),
-            const Text('Isi template',
+            Text('Isi template',
                 style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white)),
+                    color: TmColors.text)),
             const SizedBox(height: 8),
             TextField(
               controller: _content,
               maxLines: 14,
-              style: const TextStyle(
-                  fontFamily: 'monospace', fontSize: 12.5, color: Colors.white),
+              style: TextStyle(
+                  fontFamily: 'monospace', fontSize: 12.5, color: TmColors.text),
               decoration: const InputDecoration(
                 helperText:
                     'Gunakan {{placeholder}} untuk nilai otomatis.',
@@ -379,14 +379,14 @@ class _TemplateEditorScreenState extends State<TemplateEditorScreen> {
                     label: Text(p['label']!),
                     backgroundColor: TmColors.card,
                     labelStyle:
-                        const TextStyle(color: Colors.white, fontSize: 12.5),
+                        TextStyle(color: TmColors.text, fontSize: 12.5),
                     labelPadding:
                         const EdgeInsets.symmetric(horizontal: 5),
                     padding: const EdgeInsets.symmetric(
                         horizontal: 3, vertical: 0),
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
-                    side: const BorderSide(color: Color(0xFF2A3D66)),
+                    side: BorderSide(color: TmColors.fieldEdge),
                     onPressed: () => _insert(p['value']!),
                   ),
               ],

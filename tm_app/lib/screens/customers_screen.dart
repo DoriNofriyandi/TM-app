@@ -88,17 +88,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                       const SizedBox(width: 14),
                       Expanded(
                         child: Text(c.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white)),
+                                color: TmColors.text)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   _dataRow('ID pelanggan', c.idpel,
                       trailing: IconButton(
-                        icon: const Icon(Icons.copy,
+                        icon: Icon(Icons.copy,
                             color: TmColors.accent, size: 20),
                         onPressed: _copyId,
                       )),
@@ -125,7 +125,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               },
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Rincian dibuat dari data tagihan terbaru.',
               textAlign: TextAlign.center,
               style: TextStyle(color: TmColors.textDim, fontSize: 12),
@@ -148,10 +148,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: TmColors.textDim, fontSize: 12)),
                 const SizedBox(height: 2),
-                Text(value, style: const TextStyle(color: Colors.white)),
+                Text(value, style: TextStyle(color: TmColors.text)),
               ],
             ),
           ),

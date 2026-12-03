@@ -121,6 +121,7 @@ class ReceiptPaper extends StatelessWidget {
       width: widthMm == 58 ? 264 : 368,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       decoration: BoxDecoration(
+        // Kertas struk selalu putih di kedua mode tema (Revisi AH).
         color: Colors.white,
         borderRadius: BorderRadius.circular(4),
         boxShadow: const [
@@ -152,7 +153,7 @@ class PaperWidthToggle extends StatelessWidget {
     return Row(
       children: [
         Text('Pratinjau ${value}mm',
-            style: const TextStyle(color: Colors.white)),
+            style: TextStyle(color: TmColors.text)),
         const Spacer(),
         SegmentedButton<int>(
           segments: const [
@@ -164,8 +165,8 @@ class PaperWidthToggle extends StatelessWidget {
           style: SegmentedButton.styleFrom(
             selectedBackgroundColor: TmColors.accent,
             selectedForegroundColor: TmColors.onAccent,
-            foregroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFF2A3D66)),
+            foregroundColor: TmColors.text,
+            side: BorderSide(color: TmColors.fieldEdge),
             visualDensity: VisualDensity.compact,
           ),
         ),

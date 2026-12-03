@@ -150,8 +150,8 @@ class _NotesScreenState extends State<NotesScreen> {
                                       n.displayTitle,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: TmColors.text,
                                           fontWeight: FontWeight.w600,
                                           fontSize: 15),
                                     ),
@@ -162,7 +162,7 @@ class _NotesScreenState extends State<NotesScreen> {
                                               '$preview',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: TmColors.textDim,
                                           fontSize: 12),
                                     ),
@@ -290,7 +290,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   IconButton(
                     iconSize: 20,
                     tooltip: 'Simpan sebagai berkas .txt',
-                    icon: const Icon(Icons.share_outlined,
+                    icon: Icon(Icons.share_outlined,
                         color: TmColors.textDim),
                     onPressed: _share,
                   ),
@@ -306,8 +306,8 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
               ),
               TextField(
                 controller: _titleCtl,
-                style: const TextStyle(
-                    color: Colors.white,
+                style: TextStyle(
+                    color: TmColors.text,
                     fontSize: 16,
                     fontWeight: FontWeight.w600),
                 decoration: const InputDecoration(
@@ -315,14 +315,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                   border: InputBorder.none,
                 ),
               ),
-              const Divider(height: 1, color: TmColors.edge),
+              Divider(height: 1, color: TmColors.edge),
               Expanded(
                 child: TextField(
                   controller: _bodyCtl,
                   expands: true,
                   maxLines: null,
                   textAlignVertical: TextAlignVertical.top,
-                  style: const TextStyle(color: Colors.white, fontSize: 14),
+                  style: TextStyle(color: TmColors.text, fontSize: 14),
                   decoration: const InputDecoration(
                     hintText: 'Tulis catatan…',
                     border: InputBorder.none,

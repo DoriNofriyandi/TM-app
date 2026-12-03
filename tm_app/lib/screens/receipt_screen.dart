@@ -191,12 +191,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               Card(
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  title: const Text('Bulan',
-                      style: TextStyle(color: Colors.white)),
+                  title: Text('Bulan',
+                      style: TextStyle(color: TmColors.text)),
                   subtitle: Text(periodLabel(doc.period),
-                      style: const TextStyle(color: TmColors.textDim)),
+                      style: TextStyle(color: TmColors.textDim)),
                   trailing:
-                      const Icon(Icons.edit, color: TmColors.accent),
+                      Icon(Icons.edit, color: TmColors.accent),
                   onTap: () {
                     Navigator.pop(ctx);
                     _editPeriod();
@@ -207,15 +207,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
               Card(
                 margin: EdgeInsets.zero,
                 child: ListTile(
-                  title: const Text('Rupiah tagihan',
-                      style: TextStyle(color: Colors.white)),
+                  title: Text('Rupiah tagihan',
+                      style: TextStyle(color: TmColors.text)),
                   subtitle: Text(
                       doc.amount == null
                           ? '-'
                           : formatRupiah(doc.amount!),
-                      style: const TextStyle(color: TmColors.textDim)),
+                      style: TextStyle(color: TmColors.textDim)),
                   trailing:
-                      const Icon(Icons.edit, color: TmColors.accent),
+                      Icon(Icons.edit, color: TmColors.accent),
                   onTap: () {
                     Navigator.pop(ctx);
                     _editAmount();
@@ -322,15 +322,15 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                             Expanded(
                               child: Text(
                                 'Nomor dokumen: ${doc.number}',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'monospace',
-                                  color: Colors.white,
+                                  color: TmColors.text,
                                 ),
                               ),
                             ),
                             TextButton(
                               onPressed: _reload,
-                              child: const Text('Muat ulang',
+                              child: Text('Muat ulang',
                                   style:
                                       TextStyle(color: TmColors.accent)),
                             ),
@@ -346,11 +346,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Text('Rincian tagihan',
+                              Text('Rincian tagihan',
                                   style: TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w600,
-                                      color: Colors.white)),
+                                      color: TmColors.text)),
                               const SizedBox(height: 12),
                               _billRow('Bulan', periodLabel(doc.period)),
                               // Revisi R: baris Rupiah tagihan SELALU
@@ -374,17 +374,17 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                                 ),
                                 child: Row(
                                   children: [
-                                    const Expanded(
+                                    Expanded(
                                       child: Text('Total bayar',
                                           style: TextStyle(
-                                              color: Colors.white,
+                                              color: TmColors.text,
                                               fontWeight: FontWeight.w600)),
                                     ),
                                     Text(
                                       doc.total == null
                                           ? '-'
                                           : formatRupiah(doc.total!),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           // Revisi V: nilai Total bayar
                                           // kuning tema (amber uang);
                                           // labelnya tetap putih.
@@ -449,10 +449,10 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   onPressed: _showEditSheet,
                   backgroundColor: TmColors.card,
                   foregroundColor: TmColors.money,
-                  shape: const CircleBorder(
+                  shape: CircleBorder(
                     side: BorderSide(color: TmColors.accent, width: 1.4),
                   ),
-                  child: const Text('TM',
+                  child: Text('TM',
                       style: TextStyle(
                           color: TmColors.money,
                           fontWeight: FontWeight.w800,
@@ -470,11 +470,11 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         children: [
           Expanded(
             child: Text(label,
-                style: const TextStyle(color: TmColors.textDim)),
+                style: TextStyle(color: TmColors.textDim)),
           ),
           Text(value,
-              style: const TextStyle(
-                  color: Colors.white,
+              style: TextStyle(
+                  color: TmColors.text,
                   // Revisi S: angka tabular agar digit nominal sejajar.
                   fontFeatures: [FontFeature.tabularFigures()])),
         ],

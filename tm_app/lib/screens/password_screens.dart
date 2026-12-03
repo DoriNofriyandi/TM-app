@@ -22,7 +22,7 @@ class _PasswordFieldState extends State<PasswordField> {
     return TextField(
       controller: widget.controller,
       obscureText: !_show,
-      style: const TextStyle(color: Colors.white),
+      style: TextStyle(color: TmColors.text),
       decoration: InputDecoration(
         labelText: widget.label,
         suffixIcon: IconButton(
@@ -72,19 +72,19 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.lock, size: 72, color: TmColors.accent),
+              Icon(Icons.lock, size: 72, color: TmColors.accent),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Buat Password Administrator',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: TmColors.text,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Password ini dipakai untuk membuka menu administrator pada '
                 'aplikasi TM di perangkat ini. Simpan baik-baik; password '
                 'hanya tersimpan lokal.',
@@ -98,7 +98,7 @@ class _CreatePasswordScreenState extends State<CreatePasswordScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!,
-                    style: const TextStyle(color: TmColors.dangerText)),
+                    style: TextStyle(color: TmColors.dangerText)),
               ],
               const SizedBox(height: 24),
               PillButton(label: 'Buat Password', onPressed: _submit),
@@ -143,19 +143,19 @@ class _UnlockPasswordScreenState extends State<UnlockPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.lock, size: 72, color: TmColors.accent),
+              Icon(Icons.lock, size: 72, color: TmColors.accent),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Password Administrator',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: TmColors.text,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Masukkan password administrator untuk membuka aplikasi TM '
                 'di perangkat ini.',
                 textAlign: TextAlign.center,
@@ -166,7 +166,7 @@ class _UnlockPasswordScreenState extends State<UnlockPasswordScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!,
-                    style: const TextStyle(color: TmColors.dangerText)),
+                    style: TextStyle(color: TmColors.dangerText)),
               ],
               const SizedBox(height: 24),
               PillButton(label: 'Masuk', onPressed: _submit),
@@ -220,7 +220,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           children: [
             const ScreenTitle('Ganti Password'),
-            const Text(
+            Text(
               'Masukkan password saat ini dan password baru.',
               style: TextStyle(color: TmColors.textDim),
             ),
@@ -233,7 +233,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!,
-                  style: const TextStyle(color: TmColors.dangerText)),
+                  style: TextStyle(color: TmColors.dangerText)),
             ],
             const SizedBox(height: 24),
             PillButton(label: 'Simpan Password', onPressed: _submit),

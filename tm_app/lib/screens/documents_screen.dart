@@ -208,9 +208,9 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
               TextField(
                 decoration: InputDecoration(
                   prefixIcon:
-                      const Icon(Icons.search, color: TmColors.textDim),
+                      Icon(Icons.search, color: TmColors.textDim),
                   hintText: 'Cari nomor dokumen atau nama pelanggan',
-                  hintStyle: const TextStyle(color: TmColors.textDim),
+                  hintStyle: TextStyle(color: TmColors.textDim),
                   filled: true,
                   fillColor: TmColors.card,
                   border: OutlineInputBorder(
@@ -223,10 +223,10 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(28),
-                    borderSide: const BorderSide(color: TmColors.accent),
+                    borderSide: BorderSide(color: TmColors.accent),
                   ),
                 ),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: TmColors.text),
                 onChanged: (v) {
                   _query = v;
                   _load();
@@ -265,20 +265,20 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                                   margin:
                                       const EdgeInsets.symmetric(vertical: 4),
                                   child: ListTile(
-                                    leading: const Icon(Icons.description,
+                                    leading: Icon(Icons.description,
                                         color: TmColors.accent),
                                     title: Text(doc.number,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontFamily: 'monospace',
-                                            color: Colors.white)),
+                                            color: TmColors.text)),
                                     subtitle: Text(
                                       '${doc.customerName} • '
                                       '${periodLabel(doc.period)} • '
                                       '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: TmColors.textDim),
                                     ),
-                                    trailing: const Icon(Icons.chevron_right,
+                                    trailing: Icon(Icons.chevron_right,
                                         color: TmColors.textDim),
                                     onTap: () => _open(doc),
                                   ),

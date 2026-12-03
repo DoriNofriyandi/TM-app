@@ -9,6 +9,7 @@ import 'package:tm_app/screens/home_screen.dart';
 import 'package:tm_app/screens/import_screen.dart';
 import 'package:tm_app/screens/notes_screen.dart';
 import 'package:tm_app/screens/print_history_screen.dart';
+import 'package:tm_app/theme.dart';
 
 /// Tes level DB untuk Revisi X (hapus data per berkas Excel) memakai
 /// factory ffi agar AppDb bisa berjalan di mesin tes. Berkas DB uji
@@ -597,5 +598,28 @@ void main() {
     await tester.tap(find.text('Hapus'));
     await tester.pumpAndSettle();
     expect(result, isTrue);
+  });
+
+  // ---------- Revisi AH: dua tema (mode malam & mode siang) ----------
+  test('tema: palet berganti mengikuti mode + pilihan tersimpan (AH)',
+      () async {
+    // Bawaan: mode malam Midnight Neon.
+    tmThemeMode.value = TmThemeMode.malam;
+    expect(TmColors.background, const Color(0xFF050914));
+    expect(TmColors.text, const Color(0xFFFFFFFF));
+    expect(buildTmTheme().brightness, Brightness.dark);
+    // Mode siang Kertas Langit: palet berbeda, ThemeData terang.
+    tmThemeMode.value = TmThemeMode.siang;
+    expect(TmColors.background, const Color(0xFFF2F5F9));
+    expect(TmColors.card, const Color(0xFFFFFFFF));
+    expect(TmColors.text, const Color(0xFF10233F));
+    expect(buildTmTheme().brightness, Brightness.light);
+    expect(tmThemeModeLabel(TmThemeMode.siang), 'Mode siang');
+    expect(tmThemeName(TmThemeMode.malam), 'Midnight Neon');
+    // Pilihan tema bertahan lewat settings (dimuat main.dart).
+    await AppDb.setSetting('theme_mode', TmThemeMode.siang.name);
+    expect(await AppDb.getSetting('theme_mode'), 'siang');
+    // Kembalikan bawaan agar tes lain tidak terpengaruh.
+    tmThemeMode.value = TmThemeMode.malam;
   });
 }

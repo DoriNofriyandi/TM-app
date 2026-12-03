@@ -105,14 +105,14 @@ class _PrinterScreenState extends State<PrinterScreen> {
                                 margin:
                                     const EdgeInsets.symmetric(vertical: 4),
                                 child: ListTile(
-                                  leading: const Icon(Icons.print,
+                                  leading: Icon(Icons.print,
                                       color: TmColors.accent),
                                   title: Row(
                                     children: [
                                       Expanded(
                                         child: Text(p.name,
-                                            style: const TextStyle(
-                                                color: Colors.white,
+                                            style: TextStyle(
+                                                color: TmColors.text,
                                                 fontWeight:
                                                     FontWeight.w600)),
                                       ),
@@ -129,21 +129,21 @@ class _PrinterScreenState extends State<PrinterScreen> {
                                   subtitle: Text(
                                     '${p.deviceId.isEmpty ? '-' : p.deviceId} • '
                                     '${p.connectionType} • ${p.paperWidth} mm',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         color: TmColors.textDim),
                                   ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                             Icons.receipt_long,
                                             color: TmColors.accent),
                                         tooltip: 'Cetak uji',
                                         onPressed: () => _testPrint(p),
                                       ),
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                             Icons.delete_outline,
                                             color: TmColors.textDim),
                                         tooltip: 'Hapus printer',
@@ -208,7 +208,7 @@ class BondedDeviceTile extends StatelessWidget {
             color: selected ? TmColors.cardSoft : TmColors.card,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? TmColors.accent : const Color(0xFF26355A),
+              color: selected ? TmColors.accent : TmColors.fieldEdge,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -220,15 +220,15 @@ class BondedDeviceTile extends StatelessWidget {
                   children: [
                     Text(
                       device.name,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: TmColors.text,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
                       device.address,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: TmColors.textDim,
                         fontSize: 12,
                       ),
@@ -237,7 +237,7 @@ class BondedDeviceTile extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
+                Icon(
                   Icons.check_circle,
                   color: TmColors.accent,
                   size: 20,
@@ -389,14 +389,14 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF26355A)),
+                  border: Border.all(color: TmColors.fieldEdge),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.bluetooth,
+                    Icon(Icons.bluetooth,
                         color: TmColors.accent, size: 20),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Pilih perangkat Bluetooth',
                         style:
@@ -410,7 +410,7 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     else
-                      const Icon(Icons.expand_more,
+                      Icon(Icons.expand_more,
                           color: TmColors.textDim, size: 20),
                   ],
                 ),
@@ -457,8 +457,8 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
               onChanged: (v) => setState(() => _paper = v!),
             ),
             SwitchListTile(
-              title: const Text('Jadikan printer default',
-                  style: TextStyle(color: Colors.white)),
+              title: Text('Jadikan printer default',
+                  style: TextStyle(color: TmColors.text)),
               value: _isDefault,
               activeColor: TmColors.accent,
               contentPadding: EdgeInsets.zero,

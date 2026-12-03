@@ -504,16 +504,16 @@ class _ImportScreenState extends State<ImportScreen> {
                 ),
                 children: [
                   const ScreenTitle('Import Pelanggan'),
-                  const Text(
+                  Text(
                     '1. Pilih file',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      color: TmColors.text,
                     ),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Format .xlsx didukung. File .xls lama harus disimpan '
                     'ulang sebagai .xlsx terlebih dahulu.',
                     style: TextStyle(color: TmColors.textDim),
@@ -527,7 +527,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   const SizedBox(height: 12),
                   // Revisi 2: daftar berkas selalu terlihat + tombol hapus.
                   if (_jobs.isEmpty)
-                    const Text(
+                    Text(
                       'Belum ada berkas dipilih.',
                       style: TextStyle(color: TmColors.textDim),
                     ),
@@ -548,9 +548,9 @@ class _ImportScreenState extends State<ImportScreen> {
                     // Revisi E: kebijakan duplikat dipindah ke sini —
                     // tepat di atas tombol Import — karena langkah
                     // pratinjau dihapus.
-                    const Text(
+                    Text(
                       'Kebijakan duplikat',
-                      style: TextStyle(color: Colors.white),
+                      style: TextStyle(color: TmColors.text),
                     ),
                     const SizedBox(height: 8),
                     _policySelector(),
@@ -575,8 +575,8 @@ class _ImportScreenState extends State<ImportScreen> {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: const Icon(Icons.description_outlined, color: TmColors.accent),
-        title: Text(job.name, style: const TextStyle(color: Colors.white)),
+        leading: Icon(Icons.description_outlined, color: TmColors.accent),
+        title: Text(job.name, style: TextStyle(color: TmColors.text)),
         subtitle: Text(
           job.error ??
               job.sheets
@@ -584,10 +584,10 @@ class _ImportScreenState extends State<ImportScreen> {
                     (s) => s == job.sheet ? '$s: ${job.rows.length} baris' : s,
                   )
                   .join('\n'),
-          style: const TextStyle(color: TmColors.textDim),
+          style: TextStyle(color: TmColors.textDim),
         ),
         trailing: IconButton(
-          icon: const Icon(Icons.delete_outline, color: TmColors.textDim),
+          icon: Icon(Icons.delete_outline, color: TmColors.textDim),
           onPressed: () => setState(() => _jobs.removeAt(i)),
         ),
       ),
@@ -611,19 +611,19 @@ class _ImportScreenState extends State<ImportScreen> {
           const Divider(),
           Text(
             job.name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: TmColors.text,
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             '2. Pilih sheet dan baris header',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: TmColors.text,
             ),
           ),
           const SizedBox(height: 10),
@@ -669,12 +669,12 @@ class _ImportScreenState extends State<ImportScreen> {
           const SizedBox(height: 8),
           Text(
             'Header terdeteksi pada baris ${job.detectedHeaderRow + 1}.',
-            style: const TextStyle(color: TmColors.green),
+            style: TextStyle(color: TmColors.green),
           ),
           const SizedBox(height: 8),
           Text(
             job.columns.map((c) => '${c.letter} = ${c.name}').join(', '),
-            style: const TextStyle(color: TmColors.textDim, fontSize: 12),
+            style: TextStyle(color: TmColors.textDim, fontSize: 12),
           ),
           for (final w in job.warnings) ...[
             const SizedBox(height: 8),
@@ -688,15 +688,15 @@ class _ImportScreenState extends State<ImportScreen> {
             '(${periodLabel(currentPeriod())}); bulan pada file tidak '
             'dipakai. Bulan dapat diganti manual lewat field "Bulan '
             'tagihan" di bawah.',
-            style: const TextStyle(color: TmColors.textDim),
+            style: TextStyle(color: TmColors.textDim),
           ),
           const SizedBox(height: 20),
-          const Text(
+          Text(
             '3. Pemetaan kolom',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: TmColors.text,
             ),
           ),
           const SizedBox(height: 10),
@@ -722,7 +722,7 @@ class _ImportScreenState extends State<ImportScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Field kosong pada file tidak menghapus data lama saat mode '
             'perbarui dipakai.',
             style: TextStyle(color: TmColors.textDim, fontSize: 12),
@@ -770,7 +770,7 @@ class _ImportScreenState extends State<ImportScreen> {
             _kFieldLabels[field]!,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: TextStyle(color: TmColors.text, fontSize: 13),
           ),
         ),
         const SizedBox(width: 8),
@@ -782,7 +782,7 @@ class _ImportScreenState extends State<ImportScreen> {
             isDense: true,
             underline: const SizedBox.shrink(),
             dropdownColor: TmColors.card,
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_drop_down,
               color: TmColors.textDim,
               size: 20,
@@ -830,8 +830,8 @@ class _ImportScreenState extends State<ImportScreen> {
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: TmColors.accent,
         selectedForegroundColor: TmColors.onAccent,
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF2A3D66)),
+        foregroundColor: TmColors.text,
+        side: BorderSide(color: TmColors.fieldEdge),
       ),
     );
   }
@@ -883,11 +883,11 @@ class ImportResultScreen extends StatelessWidget {
             child: Container(
               width: 84,
               height: 84,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: TmColors.accent,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.check,
                 size: 44,
                 color: TmColors.onAccent,
@@ -895,20 +895,20 @@ class ImportResultScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
+          Text(
             'Import selesai',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w600,
-              color: Colors.white,
+              color: TmColors.text,
             ),
           ),
           const SizedBox(height: 4),
           Text(
             '${r.fileName} • ${r.sheetName}',
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TmColors.textDim),
+            style: TextStyle(color: TmColors.textDim),
           ),
           const SizedBox(height: 16),
           _statRow('Total baris', r.total),
@@ -930,9 +930,9 @@ class ImportResultScreen extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(label, style: const TextStyle(color: TmColors.textDim)),
+            child: Text(label, style: TextStyle(color: TmColors.textDim)),
           ),
-          Text('$value', style: const TextStyle(color: Colors.white)),
+          Text('$value', style: TextStyle(color: TmColors.text)),
         ],
       ),
     );
@@ -1138,24 +1138,24 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
                             child: Card(
                               margin: const EdgeInsets.symmetric(vertical: 4),
                               child: ListTile(
-                                leading: const Icon(
+                                leading: Icon(
                                   Icons.description_outlined,
                                   color: TmColors.accent,
                                 ),
                                 title: Text(
                                   r.fileName,
-                                  style: const TextStyle(color: Colors.white),
+                                  style: TextStyle(color: TmColors.text),
                                 ),
                                 subtitle: Text(
                                   '${r.sheetName} • '
                                   'Total ${r.total} • Ditambahkan ${r.added} • '
                                   'Diperbarui ${r.updated} • Dilewati ${r.skipped} • '
                                   'Gagal ${r.failed}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     color: TmColors.textDim,
                                   ),
                                 ),
-                                trailing: const Icon(
+                                trailing: Icon(
                                   Icons.chevron_right,
                                   color: TmColors.textDim,
                                 ),

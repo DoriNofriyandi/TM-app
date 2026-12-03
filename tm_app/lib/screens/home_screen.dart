@@ -280,11 +280,11 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Pilih RBM',
+              Text('Pilih RBM',
                   style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white)),
+                      color: TmColors.text)),
               const SizedBox(height: 8),
               for (final opt in <String?>[
                 null,
@@ -299,7 +299,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   groupValue: _rbm,
                   activeColor: TmColors.accent,
                   title: Text(opt == null ? 'Semua RBM' : 'RBM $opt',
-                      style: const TextStyle(color: Colors.white)),
+                      style: TextStyle(color: TmColors.text)),
                   onChanged: (v) => Navigator.pop(ctx, v ?? ''),
                 ),
             ],
@@ -343,18 +343,18 @@ class _HomeScreenState extends State<HomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Pilih File',
+                    Text('Pilih File',
                         style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white)),
+                            color: TmColors.text)),
                     const SizedBox(height: 8),
                     RadioListTile<String>(
                       value: _allSources,
                       groupValue: _source ?? _allSources,
                       activeColor: TmColors.accent,
-                      title: const Text('Semua file',
-                          style: TextStyle(color: Colors.white)),
+                      title: Text('Semua file',
+                          style: TextStyle(color: TmColors.text)),
                       onChanged: (v) => Navigator.pop(ctx, v),
                     ),
                     for (final raw in sheetSources)
@@ -363,12 +363,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         groupValue: _source ?? _allSources,
                         activeColor: TmColors.accent,
                         title: Text(sourceFileLabel(raw),
-                            style: const TextStyle(color: Colors.white)),
+                            style: TextStyle(color: TmColors.text)),
                         secondary: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.edit_outlined,
+                              icon: Icon(Icons.edit_outlined,
                                   color: TmColors.accent),
                               tooltip: 'Ganti nama file',
                               onPressed: () async {
@@ -516,7 +516,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -525,7 +525,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w700,
-                              color: Colors.white,
+                              color: TmColors.text,
                             ),
                           ),
                           SizedBox(height: 10),
@@ -537,7 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        const Text(
+                        Text(
                           'TOTAL PELANGGAN',
                           style: TextStyle(
                             color: TmColors.textDim,
@@ -549,12 +549,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 2),
                         Text(
                           '$_headerCount pelanggan',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: TmColors.accent,
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
                             shadows: [
-                              Shadow(color: Color(0x8000E5FF), blurRadius: 10),
+                              Shadow(color: TmColors.accent.withValues(alpha: 0.5), blurRadius: 10),
                             ],
                           ),
                         ),
@@ -566,9 +566,9 @@ class _HomeScreenState extends State<HomeScreen> {
               TextField(
                 decoration: InputDecoration(
                   prefixIcon:
-                      const Icon(Icons.search, color: TmColors.textDim),
+                      Icon(Icons.search, color: TmColors.textDim),
                   hintText: 'Cari nama, ID, alamat, atau KDDK',
-                  hintStyle: const TextStyle(color: TmColors.textDim),
+                  hintStyle: TextStyle(color: TmColors.textDim),
                   filled: true,
                   fillColor: TmColors.card,
                   border: OutlineInputBorder(
@@ -581,10 +581,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(28),
-                    borderSide: const BorderSide(color: TmColors.accent),
+                    borderSide: BorderSide(color: TmColors.accent),
                   ),
                 ),
-                style: const TextStyle(color: Colors.white),
+                style: TextStyle(color: TmColors.text),
                 onChanged: (v) {
                   _query = v;
                   _load();
@@ -625,7 +625,7 @@ class _HomeScreenState extends State<HomeScreen> {
               // Keterangan di atas tombol + panah pemilih di ujung kanan
               // memperjelas fungsinya (perilaku tidak berubah).
               // Revisi Y: pill ikut diringkas (tinggi 44, teks 14.5).
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 4),
                 child: Text(
                   'File Excel yang ditampilkan',
@@ -665,7 +665,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
                 child: Text(
                   '${_items.length} pelanggan',
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: TmColors.textDim, fontSize: 12),
                 ),
               ),
@@ -678,7 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Pill navy gelap bertepian cyan neon ala Midnight Neon.
         backgroundColor: TmColors.card,
         foregroundColor: TmColors.accent,
-        shape: const StadiumBorder(
+        shape: StadiumBorder(
           side: BorderSide(color: TmColors.accent, width: 1.4),
         ),
         icon: const Icon(Icons.grid_view),
@@ -709,8 +709,8 @@ class _HomeScreenState extends State<HomeScreen> {
           // alamat dan baris ID/tarif/daya lebih kecil + lebih redup
           // (TmColors.textFaint) agar mata langsung ke nama.
           title: Text(c.name,
-              style: const TextStyle(
-                  color: Colors.white,
+              style: TextStyle(
+                  color: TmColors.text,
                   fontSize: 18.5,
                   fontWeight: FontWeight.w700)),
           subtitle: Column(
@@ -719,14 +719,14 @@ class _HomeScreenState extends State<HomeScreen> {
               if (c.address.isNotEmpty)
                 Row(
                   children: [
-                    const Icon(Icons.location_on,
+                    Icon(Icons.location_on,
                         size: 13, color: TmColors.textFaint),
                     const SizedBox(width: 2),
                     Expanded(
                       child: Text(c.address,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               color: TmColors.textFaint, fontSize: 12)),
                     ),
                   ],
@@ -734,11 +734,11 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 'ID: ${c.idpel}${c.tariff.isEmpty ? '' : ' • Tarif: ${c.tariff}'}${c.powerVa == 0 ? '' : ' • Daya: ${c.powerVa} VA'}',
                 style:
-                    const TextStyle(color: TmColors.textFaint, fontSize: 11.5),
+                    TextStyle(color: TmColors.textFaint, fontSize: 11.5),
               ),
             ],
           ),
-          trailing: const Icon(Icons.chevron_right, color: TmColors.textDim),
+          trailing: Icon(Icons.chevron_right, color: TmColors.textDim),
           onTap: () async {
             await Navigator.push(
               context,

@@ -45,6 +45,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showTmSnackBar(context, 'Pengaturan disimpan.');
   }
 
+  /// Pilih tema (Revisi AH): dialog dua pilihan — Mode malam
+  /// (Midnight Neon) atau Mode siang (Kertas Langit). Pilihan
+  /// langsung diterapkan ke seluruh aplikasi (notifier tema di
+  /// theme.dart didengarkan MaterialApp) dan disimpan agar
+  /// kembali seperti itu saat aplikasi dibuka lagi.
+  Future<void> _chooseTheme() async {
+    final chosen = await showDialog<TmThemeMode>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Tema aplikasi'),
+        children: [
+          for (final m in TmThemeMode.values)
+            ListTile(
+              leading: Icon(
+                m == TmThemeMode.siang
+                    ? Icons.light_mode_outlined
+                    : Icons.dark_mode_outlined,
+                color: TmColors.accent,
+              ),
+              title: Text(tmThemeModeLabel(m)),
+              subtitle: Text(tmThemeName(m)),
+              trailing: tmThemeMode.value == m
+                  ? Icon(Icons.check, color: TmColors.accent)
+                  : null,
+              onTap: () => Navigator.pop(ctx, m),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || chosen == tmThemeMode.value) return;
+    tmThemeMode.value = chosen;
+    await AppDb.setSetting('theme_mode', chosen.name);
+    if (!mounted) return;
+    setState(() {});
+  }
+
   Future<void> _deleteAll() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -85,13 +121,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 children: [
                   const ScreenTitle('Pengaturan'),
-                  const Text('Biaya admin global',
+                  Text('Biaya admin global',
                       style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white)),
+                          color: TmColors.text)),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Nominal ini ditambahkan pada tampilan tagihan bulanan '
                     'dan struk baru tanpa mengubah data tagihan sumber. '
                     'Dokumen yang sudah tersimpan tetap memakai nilai '
@@ -103,7 +139,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     controller: _fee,
                     keyboardType: TextInputType.number,
                     inputFormatters: [RupiahInputFormatter()],
-                    style: const TextStyle(color: Colors.white),
+                    style: TextStyle(color: TmColors.text),
                     decoration: const InputDecoration(
                       labelText: 'Nominal biaya admin global',
                       helperText:
@@ -113,6 +149,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 14),
                   PillButton(label: 'Simpan Pengaturan', onPressed: _save),
                   const SizedBox(height: 20),
+                  MenuRowCard(
+                    icon: tmThemeMode.value == TmThemeMode.siang
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    title: 'Tema',
+                    subtitle:
+                        '${tmThemeModeLabel(tmThemeMode.value)} — ${tmThemeName(tmThemeMode.value)}',
+                    onTap: _chooseTheme,
+                  ),
                   MenuRowCard(
                     icon: Icons.print,
                     title: 'Printer',
@@ -161,22 +206,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: Colors.white10,
+                          // Revisi AH: dulu Colors.white10 (tak terlihat
+                          // di mode siang) — kini dangerBg palet.
+                          color: TmColors.dangerBg,
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.delete_forever,
+                        child: Icon(Icons.delete_forever,
                             color: TmColors.dangerText),
                       ),
-                      title: const Text('Hapus semua pelanggan',
+                      title: Text('Hapus semua pelanggan',
                           style: TextStyle(
                               color: TmColors.dangerText,
                               fontWeight: FontWeight.w600)),
-                      subtitle: const Text(
+                      subtitle: Text(
                         'Hapus permanen seluruh pelanggan, tagihan, dan '
                         'dokumen rincian.',
                         style: TextStyle(color: TmColors.dangerText),
                       ),
-                      trailing: const Icon(Icons.chevron_right,
+                      trailing: Icon(Icons.chevron_right,
                           color: TmColors.dangerText),
                       onTap: _deleteAll,
                     ),

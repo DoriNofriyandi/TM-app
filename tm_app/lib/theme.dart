@@ -1,34 +1,166 @@
 import 'package:flutter/material.dart';
 
-/// Palet "Midnight Neon" (keputusan user 2026-12-02 malam, menggantikan
-/// tampang aplikasi lama secara visual; fungsi tetap setia spesifikasi):
-/// background navy-hitam sangat gelap, aksen cyan neon menyala, amber
-/// khusus angka uang, kartu navy gelap bertepian cyan tipis.
-class TmColors {
-  static const background = Color(0xFF050914); // navy-hitam
-  static const card = Color(0xFF0B1226); // navy gelap
-  static const cardSoft = Color(0xFF131F3E);
-  static const accent = Color(0xFF00E5FF); // cyan neon
-  static const money = Color(0xFFFFB020); // amber — angka uang/total
-  static const onAccent = Color(0xFF02202B); // teks di atas aksen cyan
-  static const edge = Color(0xFF175A75); // tepian kartu bercahaya halus
-  static const teal = Color(0xFF0D2242); // permukaan aksen navy gelap
-  static const textDim = Color(0xFF93A5C7); // abu kebiruan
-  static const textFaint = Color(0xFF71809F); // lebih redup — detail sekunder kartu pelanggan
-  static const dangerBg = Color(0xFF33182B);
-  static const dangerText = Color(0xFFF2A7B0);
-  static const warningText = Color(0xFFFFB020);
-  static const infoBg = Color(0xFF0E2145);
-  static const green = Color(0xFF2FD65F);
+/// Mode tema (Revisi AH — keputusan user 2026-12-03: aplikasi punya
+/// DUA tema: mode malam dan mode siang yang BERBEDA rasa, bukan
+/// sekadar terang/gelap dari tema yang sama).
+enum TmThemeMode { malam, siang }
 
-  /// Palet neon untuk bingkai avatar inisial — bergantian secara
+/// Mode tema yang sedang aktif. Pengaturan → Tema mengubahnya;
+/// MaterialApp di main.dart mendengarkan notifier ini dan membangun
+/// ulang seluruh aplikasi dengan palet + ThemeData yang sesuai.
+/// Pilihan disimpan di settings (kunci 'theme_mode') dan dimuat
+/// kembali saat aplikasi dimulai.
+final ValueNotifier<TmThemeMode> tmThemeMode =
+    ValueNotifier<TmThemeMode>(TmThemeMode.malam);
+
+/// Label mode untuk Pengaturan.
+String tmThemeModeLabel(TmThemeMode m) =>
+    m == TmThemeMode.siang ? 'Mode siang' : 'Mode malam';
+
+/// Nama rasa tema tiap mode.
+String tmThemeName(TmThemeMode m) =>
+    m == TmThemeMode.siang ? 'Kertas Langit' : 'Midnight Neon';
+
+/// Satu set warna lengkap untuk satu mode. [TmColors] meneruskan
+/// ke palet aktif, jadi cara pakai di seluruh layar tidak berubah —
+/// cukup paletnya yang berganti.
+class TmPalette {
+  final Color background;
+  final Color card;
+  final Color cardSoft;
+  final Color accent;
+  final Color money;
+  final Color onAccent;
+  final Color edge;
+  final Color teal;
+  final Color text;
+  final Color textDim;
+  final Color textFaint;
+  final Color dangerBg;
+  final Color dangerText;
+  final Color warningText;
+  final Color infoBg;
+  final Color infoText;
+  final Color green;
+  final Color fieldEdge;
+  final List<Color> avatarPalette;
+
+  const TmPalette({
+    required this.background,
+    required this.card,
+    required this.cardSoft,
+    required this.accent,
+    required this.money,
+    required this.onAccent,
+    required this.edge,
+    required this.teal,
+    required this.text,
+    required this.textDim,
+    required this.textFaint,
+    required this.dangerBg,
+    required this.dangerText,
+    required this.warningText,
+    required this.infoBg,
+    required this.infoText,
+    required this.green,
+    required this.fieldEdge,
+    required this.avatarPalette,
+  });
+
+  /// Mode malam: "Midnight Neon" (keputusan user 2026-12-02 malam,
+  /// menggantikan tampang aplikasi lama secara visual; fungsi tetap
+  /// setia spesifikasi): background navy-hitam sangat gelap, aksen
+  /// cyan neon menyala, amber khusus angka uang, kartu navy gelap
+  /// bertepian cyan tipis.
+  static const malam = TmPalette(
+    background: Color(0xFF050914), // navy-hitam
+    card: Color(0xFF0B1226), // navy gelap
+    cardSoft: Color(0xFF131F3E),
+    accent: Color(0xFF00E5FF), // cyan neon
+    money: Color(0xFFFFB020), // amber — angka uang/total
+    onAccent: Color(0xFF02202B), // teks di atas aksen cyan
+    edge: Color(0xFF175A75), // tepian kartu bercahaya halus
+    teal: Color(0xFF0D2242), // permukaan aksen navy gelap
+    text: Color(0xFFFFFFFF),
+    textDim: Color(0xFF93A5C7), // abu kebiruan
+    textFaint: Color(0xFF71809F), // lebih redup — detail sekunder
+    dangerBg: Color(0xFF33182B),
+    dangerText: Color(0xFFF2A7B0),
+    warningText: Color(0xFFFFB020),
+    infoBg: Color(0xFF0E2145),
+    infoText: Color(0xFFBFD8F2),
+    green: Color(0xFF2FD65F),
+    fieldEdge: Color(0xFF26355A),
+    avatarPalette: <Color>[
+      Color(0xFF00E5FF), // cyan neon
+      Color(0xFFFFB020), // amber
+      Color(0xFFFF4DFF), // magenta neon
+      Color(0xFF4DFF88), // hijau neon
+    ],
+  );
+
+  /// Mode siang: "Kertas Langit" (Revisi AH) — kertas terang
+  /// kebiruan, kartu putih bersih, aksen biru langit pekat, amber
+  /// uang digelapkan agar terbaca di atas terang, teks navy pekat.
+  /// Sengaja berbeda rasa dari Midnight Neon.
+  static const siang = TmPalette(
+    background: Color(0xFFF2F5F9), // kertas kebiruan
+    card: Color(0xFFFFFFFF), // kartu putih
+    cardSoft: Color(0xFFE7EEF6),
+    accent: Color(0xFF0284C7), // biru langit pekat
+    money: Color(0xFFB45309), // amber gelap — angka uang/total
+    onAccent: Color(0xFFFFFFFF), // teks di atas aksen biru
+    edge: Color(0xFFB9CCDF), // tepian kartu lembut
+    teal: Color(0xFFDCE9F5), // permukaan aksen terang
+    text: Color(0xFF10233F), // navy pekat
+    textDim: Color(0xFF5B7290),
+    textFaint: Color(0xFF8498B0),
+    dangerBg: Color(0xFFFDECEC),
+    dangerText: Color(0xFFB3261E),
+    warningText: Color(0xFFB45309),
+    infoBg: Color(0xFFE1EEFB),
+    infoText: Color(0xFF1D4E79),
+    green: Color(0xFF1E9E4A),
+    fieldEdge: Color(0xFFC9D6E4),
+    avatarPalette: <Color>[
+      Color(0xFF0284C7), // biru langit
+      Color(0xFFD97706), // amber
+      Color(0xFFDB2777), // magenta
+      Color(0xFF16A34A), // hijau
+    ],
+  );
+}
+
+/// Palet yang sedang aktif mengikuti [tmThemeMode].
+TmPalette get tmPalette =>
+    tmThemeMode.value == TmThemeMode.siang ? TmPalette.siang : TmPalette.malam;
+
+/// Warna-warna aplikasi. Dulu konstanta Midnight Neon; sejak
+/// Revisi AH setiap nilai adalah getter ke palet mode aktif —
+/// JANGAN dipakai di dalam ekspresi const.
+class TmColors {
+  static Color get background => tmPalette.background;
+  static Color get card => tmPalette.card;
+  static Color get cardSoft => tmPalette.cardSoft;
+  static Color get accent => tmPalette.accent;
+  static Color get money => tmPalette.money;
+  static Color get onAccent => tmPalette.onAccent;
+  static Color get edge => tmPalette.edge;
+  static Color get teal => tmPalette.teal;
+  static Color get text => tmPalette.text;
+  static Color get textDim => tmPalette.textDim;
+  static Color get textFaint => tmPalette.textFaint;
+  static Color get dangerBg => tmPalette.dangerBg;
+  static Color get dangerText => tmPalette.dangerText;
+  static Color get warningText => tmPalette.warningText;
+  static Color get infoBg => tmPalette.infoBg;
+  static Color get infoText => tmPalette.infoText;
+  static Color get green => tmPalette.green;
+  static Color get fieldEdge => tmPalette.fieldEdge;
+
+  /// Palet warna bingkai avatar inisial — bergantian secara
   /// deterministik berdasarkan nama pelanggan.
-  static const avatarPalette = <Color>[
-    Color(0xFF00E5FF), // cyan neon
-    Color(0xFFFFB020), // amber
-    Color(0xFFFF4DFF), // magenta neon
-    Color(0xFF4DFF88), // hijau neon
-  ];
+  static List<Color> get avatarPalette => tmPalette.avatarPalette;
 }
 
 /// Warna neon deterministik untuk sebuah nama (avatar pelanggan):
@@ -53,20 +185,26 @@ String initialsForName(String name) {
 }
 
 ThemeData buildTmTheme() {
+  // Revisi AH: ThemeData dibangun dari palet mode aktif — kecerahan,
+  // aksen, permukaan, dan tepian mengikuti mode malam/siang.
+  final palette = tmPalette;
+  final brightness = tmThemeMode.value == TmThemeMode.siang
+      ? Brightness.light
+      : Brightness.dark;
   final scheme = ColorScheme.fromSeed(
-    seedColor: TmColors.accent,
-    brightness: Brightness.dark,
+    seedColor: palette.accent,
+    brightness: brightness,
   ).copyWith(
-    surface: TmColors.background,
-    primary: TmColors.accent,
-    onPrimary: TmColors.onAccent,
-    error: TmColors.dangerText,
+    surface: palette.background,
+    primary: palette.accent,
+    onPrimary: palette.onAccent,
+    error: palette.dangerText,
   );
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: brightness,
     colorScheme: scheme,
-    scaffoldBackgroundColor: TmColors.background,
+    scaffoldBackgroundColor: palette.background,
     // Revisi S (keputusan user 2026-12-02 malam): font tampilan gaya
     // iPhone. SF Pro asli milik Apple tidak boleh dibundel ke Android,
     // jadi dipakai Inter (OFL) yang terbundel di assets/fonts — visual
@@ -75,41 +213,42 @@ ThemeData buildTmTheme() {
     fontFamily: 'Inter',
     inputDecorationTheme: InputDecorationTheme(
       filled: false,
-      labelStyle: const TextStyle(color: TmColors.textDim),
-      floatingLabelStyle: const TextStyle(color: TmColors.accent),
-      helperStyle: const TextStyle(color: TmColors.textDim, fontSize: 12),
+      labelStyle: TextStyle(color: palette.textDim),
+      floatingLabelStyle: TextStyle(color: palette.accent),
+      helperStyle: TextStyle(color: palette.textDim, fontSize: 12),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Color(0xFF26355A)),
+        borderSide: BorderSide(color: palette.fieldEdge),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: TmColors.accent, width: 1.6),
+        borderSide: BorderSide(color: palette.accent, width: 1.6),
       ),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
-    snackBarTheme: const SnackBarThemeData(
-      backgroundColor: TmColors.cardSoft,
-      contentTextStyle: TextStyle(color: Colors.white),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: palette.cardSoft,
+      contentTextStyle: TextStyle(color: palette.text),
       behavior: SnackBarBehavior.floating,
     ),
-    dialogTheme: const DialogThemeData(backgroundColor: TmColors.card),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: TmColors.card,
+    dialogTheme: DialogThemeData(backgroundColor: palette.card),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
     ),
-    cardTheme: const CardThemeData(
-      color: TmColors.card,
+    cardTheme: CardThemeData(
+      color: palette.card,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
-        // Tepian cyan tipis bercahaya halus ala Midnight Neon.
-        side: BorderSide(color: TmColors.edge),
+        borderRadius: const BorderRadius.all(Radius.circular(16)),
+        // Tepian tipis mengikuti palet: cyan bercahaya halus di mode
+        // malam, biru lembut di mode siang.
+        side: BorderSide(color: palette.edge),
       ),
     ),
-    dividerColor: const Color(0xFF1C2B4D),
+    dividerColor: palette.fieldEdge,
   );
 }
 
@@ -127,16 +266,16 @@ class ScreenTitle extends StatelessWidget {
         children: [
           if (showBack)
             IconButton(
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: Icon(Icons.arrow_back, color: TmColors.text),
               onPressed: () => Navigator.pop(context),
             ),
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                color: TmColors.text,
               ),
             ),
           ),
@@ -305,14 +444,14 @@ class MenuRowCard extends StatelessWidget {
           child: Icon(icon, color: iconColor ?? TmColors.accent, size: 19),
         ),
         title: Text(title,
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: TmColors.text,
                 fontWeight: FontWeight.w600,
                 fontSize: 15)),
         subtitle: Text(subtitle,
-            style: const TextStyle(color: TmColors.textDim, fontSize: 12.5)),
+            style: TextStyle(color: TmColors.textDim, fontSize: 12.5)),
         trailing:
-            const Icon(Icons.chevron_right, color: TmColors.textDim, size: 20),
+            Icon(Icons.chevron_right, color: TmColors.textDim, size: 20),
         onTap: onTap,
       ),
     );
@@ -351,14 +490,14 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
-                    color: Colors.white)),
+                    color: TmColors.text)),
             const SizedBox(height: 6),
             Text(message,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: TmColors.textDim)),
+                style: TextStyle(color: TmColors.textDim)),
           ],
         ),
       ),
@@ -429,13 +568,17 @@ class _MarqueeStripState extends State<MarqueeStrip>
   late final AnimationController _controller;
   double _unitWidth = 0;
 
-  static const _style = TextStyle(
-    color: TmColors.accent,
-    fontSize: 12.5,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 1.8,
-    shadows: [Shadow(color: Color(0x8000E5FF), blurRadius: 8)],
-  );
+  // Revisi AH: gaya strip mengikuti palet aktif (dulu konstanta
+  // neon) — aksen mode aktif + bayangan aksen 50%.
+  TextStyle get _style => TextStyle(
+        color: TmColors.accent,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1.8,
+        shadows: [
+          Shadow(color: TmColors.accent.withValues(alpha: 0.5), blurRadius: 8),
+        ],
+      );
 
   String get _unitText => '${widget.text} • ';
 
@@ -538,7 +681,7 @@ class InfoCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(text,
-          style: const TextStyle(color: Color(0xFFBFD8F2), fontSize: 13)),
+          style: TextStyle(color: TmColors.infoText, fontSize: 13)),
     );
   }
 }

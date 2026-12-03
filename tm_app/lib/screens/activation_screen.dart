@@ -62,19 +62,19 @@ class _ActivationScreenState extends State<ActivationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.lock, size: 72, color: TmColors.accent),
+              Icon(Icons.lock, size: 72, color: TmColors.accent),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Aktivasi Perangkat',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w600,
-                  color: Colors.white,
+                  color: TmColors.text,
                 ),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'Masukkan kode aktivasi dari aplikasi TM Admin. Kode hanya '
                 'dapat dipakai satu kali pada perangkat ini.',
                 textAlign: TextAlign.center,
@@ -90,30 +90,30 @@ class _ActivationScreenState extends State<ActivationScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.fingerprint,
+                    Icon(Icons.fingerprint,
                         color: TmColors.accent, size: 30),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Device ID',
+                          Text('Device ID',
                               style: TextStyle(
                                   color: TmColors.textDim, fontSize: 12)),
                           const SizedBox(height: 2),
                           Text(
                             _deviceId,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'monospace',
                               fontSize: 13,
-                              color: Colors.white,
+                              color: TmColors.text,
                             ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.copy, color: TmColors.accent),
+                      icon: Icon(Icons.copy, color: TmColors.accent),
                       tooltip: 'Salin Device ID',
                       onPressed: _deviceId.isEmpty ? null : _copyDeviceId,
                     ),
@@ -124,12 +124,12 @@ class _ActivationScreenState extends State<ActivationScreen> {
               TextField(
                 controller: _code,
                 textCapitalization: TextCapitalization.characters,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'monospace',
                   letterSpacing: 2,
-                  color: Colors.white,
+                  color: TmColors.text,
                 ),
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Kode aktivasi',
                   suffixIcon: Icon(Icons.key, color: TmColors.textDim),
                 ),
@@ -137,7 +137,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(_error!,
-                    style: const TextStyle(color: TmColors.dangerText)),
+                    style: TextStyle(color: TmColors.dangerText)),
               ],
               const SizedBox(height: 24),
               if (_busy)
@@ -148,7 +148,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                   onPressed: _submit,
                 ),
               const SizedBox(height: 24),
-              const Text(
+              Text(
                 'Setelah aktivasi, perangkat mengirim heartbeat dan lokasi '
                 '(bila diizinkan) ke server agar admin dapat memantau '
                 'statusnya.',

@@ -83,7 +83,7 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                           _TodaySummaryCard(summary: todaySummary),
                           const SizedBox(height: 12),
                           if (today.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: Text(
                                 'Belum ada struk yang dicetak hari ini.',
@@ -99,15 +99,15 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                             Card(
                               margin: const EdgeInsets.symmetric(vertical: 4),
                               child: ListTile(
-                                title: const Text(
+                                title: Text(
                                   'Lihat pelanggan yang dicetak',
                                   style: TextStyle(
-                                      color: Colors.white,
+                                      color: TmColors.text,
                                       fontWeight: FontWeight.w600),
                                 ),
                                 subtitle: Text(
                                   '${todaySummary.sheets} lembar',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       color: TmColors.textDim),
                                 ),
                                 trailing: Row(
@@ -115,11 +115,11 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                                   children: [
                                     Text(
                                       formatRupiah(todaySummary.totalRupiah),
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: TmColors.text,
                                           fontWeight: FontWeight.w600),
                                     ),
-                                    const Icon(Icons.chevron_right,
+                                    Icon(Icons.chevron_right,
                                         color: TmColors.textDim),
                                   ],
                                 ),
@@ -129,7 +129,7 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                           const SizedBox(height: 20),
                           const _SectionHeader('Rekap Bulanan'),
                           if (months.isEmpty)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: Text(
                                 'Belum ada riwayat cetak.',
@@ -148,20 +148,20 @@ class _PrintHistoryScreenState extends State<PrintHistoryScreen> {
                                     const EdgeInsets.symmetric(vertical: 4),
                                 child: ListTile(
                                   title: Text(periodLabel(m.period),
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: TmColors.text,
                                           fontWeight: FontWeight.w600)),
                                   subtitle: Text('${m.sheets} lembar',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           color: TmColors.textDim)),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Text(formatRupiah(m.totalRupiah),
-                                          style: const TextStyle(
-                                              color: Colors.white,
+                                          style: TextStyle(
+                                              color: TmColors.text,
                                               fontWeight: FontWeight.w600)),
-                                      const Icon(Icons.chevron_right,
+                                      Icon(Icons.chevron_right,
                                           color: TmColors.textDim),
                                     ],
                                   ),
@@ -192,10 +192,10 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w600,
-          color: Colors.white,
+          color: TmColors.text,
         ),
       ),
     );
@@ -224,7 +224,7 @@ class _TodaySummaryCard extends StatelessWidget {
                 formatRupiah(summary.totalRupiah),
                 valueColor: TmColors.money),
           ),
-          Container(width: 1, height: 44, color: const Color(0xFF1C2B4D)),
+          Container(width: 1, height: 44, color: TmColors.fieldEdge),
           Expanded(
             child: _stat('Lembar hari ini', '${summary.sheets} lembar'),
           ),
@@ -239,12 +239,12 @@ class _TodaySummaryCard extends StatelessWidget {
       children: [
         Text(label,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: TmColors.textDim, fontSize: 12)),
+            style: TextStyle(color: TmColors.textDim, fontSize: 12)),
         const SizedBox(height: 6),
         Text(value,
             textAlign: TextAlign.center,
             style: TextStyle(
-                color: valueColor ?? Colors.white,
+                color: valueColor ?? TmColors.text,
                 fontSize: 17,
                 fontWeight: FontWeight.w700)),
       ],
@@ -303,7 +303,7 @@ class MonthlyPrintBarChart extends StatelessWidget {
             formatRupiahCompact(m.totalRupiah),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: TmColors.textDim, fontSize: 10.5),
+            style: TextStyle(color: TmColors.textDim, fontSize: 10.5),
           ),
           const SizedBox(height: 6),
           SizedBox(
@@ -313,7 +313,7 @@ class MonthlyPrintBarChart extends StatelessWidget {
               child: Container(
                 width: 30,
                 height: barHeight,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: TmColors.accent,
                   borderRadius:
                       BorderRadius.vertical(top: Radius.circular(6)),
@@ -324,7 +324,7 @@ class MonthlyPrintBarChart extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             periodShortLabel(m.period),
-            style: const TextStyle(color: Colors.white, fontSize: 11),
+            style: TextStyle(color: TmColors.text, fontSize: 11),
           ),
         ],
       ),
@@ -489,7 +489,7 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
                 child: Text(
                   '${summary.sheets} lembar • '
                   '${formatRupiah(summary.totalRupiah)}',
-                  style: const TextStyle(color: TmColors.textDim),
+                  style: TextStyle(color: TmColors.textDim),
                 ),
               ),
               Expanded(
@@ -526,7 +526,7 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
                                     leading: widget.showClock
                                         ? Text(
                                             printClockLabel(e.printedAt),
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               color: TmColors.accent,
                                               fontWeight: FontWeight.w700,
                                               fontSize: 15,
@@ -534,8 +534,8 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
                                           )
                                         : null,
                                     title: Text(e.customerName,
-                                        style: const TextStyle(
-                                            color: Colors.white,
+                                        style: TextStyle(
+                                            color: TmColors.text,
                                             fontWeight: FontWeight.w600)),
                                     subtitle: Text(
                                       widget.showClock
@@ -553,8 +553,8 @@ class _PrintEntryListScreenState extends State<PrintEntryListScreen> {
                                       e.total == null
                                           ? '-'
                                           : formatRupiah(e.total!),
-                                      style: const TextStyle(
-                                          color: Colors.white,
+                                      style: TextStyle(
+                                          color: TmColors.text,
                                           fontWeight: FontWeight.w600),
                                     ),
                                   ),
