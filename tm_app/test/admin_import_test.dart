@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tm_app/activation.dart';
 import 'package:tm_app/admin_import.dart';
 
 /// Fitur Kirim Excel (sisi TM): uraian kisi + pemetaan admin
@@ -75,5 +76,12 @@ void main() {
       }, '2026-12'),
       throwsFormatException,
     );
+  });
+
+  test('label model perangkat (Revisi BB)', () {
+    expect(buildDeviceModelLabel('OPPO', 'CPH2631'), 'OPPO CPH2631');
+    expect(buildDeviceModelLabel('samsung', 'SM-A155F'), 'Samsung SM-A155F');
+    expect(buildDeviceModelLabel('', 'CPH2631'), 'CPH2631');
+    expect(buildDeviceModelLabel('Xiaomi', ''), 'Xiaomi');
   });
 }

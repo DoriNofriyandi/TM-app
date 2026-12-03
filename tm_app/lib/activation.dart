@@ -1,11 +1,25 @@
 import 'dart:convert';
 
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import 'config.dart';
+
+/// Label model perangkat untuk ditampilkan admin, mis.
+/// "OPPO CPH2631" / "Samsung SM-A155F" (Revisi BB): merek
+/// apa adanya dari sistem (huruf pertama dikapitalkan bila
+/// seluruhnya huruf kecil), spasi, lalu model.
+String buildDeviceModelLabel(String brand, String model) {
+  var b = brand.trim();
+  final m = model.trim();
+  if (b.isNotEmpty && b == b.toLowerCase()) {
+    b = b[0].toUpperCase() + b.substring(1);
+  }
+  return [b, m].where((s) => s.isNotEmpty).join(' ');
+}
 
 /// Aktivasi perangkat yang kompatibel dengan backend Supabase + TM Admin lama.
 ///
@@ -135,7 +149,53 @@ class ActivationService {
       'p_lng': lng,
       'p_token': t,
     });
-    if (r['ok'] as bool) await _markVerified();
+    if (r['ok'] as bool) {
+      await _markVerified();
+      await _reportModelIfChanged();
+    }
+  }
+
+  static const kModelSent = 'plncm.activation.model_sent';
+  String? _modelCache;
+
+  /// Model Android perangkat ini (mis. "OPPO CPH2631"),
+  /// dibaca sekali lalu disimpan di ingatan (Revisi BB).
+  Future<String?> deviceModelLabel() async {
+    if (_modelCache != null) {
+      return _modelCache!.isEmpty ? null : _modelCache;
+    }
+    try {
+      final info = await DeviceInfoPlugin().androidInfo;
+      _modelCache = buildDeviceModelLabel(info.brand, info.model);
+    } catch (_) {
+      _modelCache = '';
+    }
+    return _modelCache!.isEmpty ? null : _modelCache;
+  }
+
+  /// Laporkan model perangkat ke server (RPC tm_set_device_model)
+  /// HANYA bila belum pernah terkirim / berubah — agar baris
+  /// perangkat di TM Admin tampil model aslinya (bukan sekadar
+  /// "Perangkat Android") dan admin tidak salah kirim (BB).
+  Future<void> _reportModelIfChanged() async {
+    try {
+      final model = await deviceModelLabel();
+      if (model == null) return;
+      final sent = await _store.read(key: kModelSent);
+      if (sent == model) return;
+      final t = await token();
+      if (t == null || t.isEmpty) return;
+      final r = await _rpc('tm_set_device_model', {
+        'p_device_id': await deviceId(),
+        'p_token': t,
+        'p_device_model': model,
+      });
+      if (r['ok'] as bool) {
+        await _store.write(key: kModelSent, value: model);
+      }
+    } catch (_) {
+      // Tambahan kosmetik — abaikan kegagalan.
+    }
   }
 
   /// Fitur Kirim Excel: ambil kiriman yang menunggu untuk

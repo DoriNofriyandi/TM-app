@@ -41,6 +41,7 @@ dependencies:
   excel: ^4.0.6
   file_picker: ^13.4.1
   flutter_secure_storage: ^11.2.0
+  device_info_plus: ^13.3.0
   http: ^1.6.0
   geolocator: ^14.1.2
   permission_handler: ^13.0.2
