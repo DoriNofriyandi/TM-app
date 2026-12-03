@@ -1,5 +1,6 @@
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../db.dart';
@@ -54,8 +55,12 @@ class _PreviewRow {
 /// masing-masing dikonfigurasi dengan UX aplikasi lama).
 class _ImportJob {
   final String name;
-  final List<int> bytes;
-  Excel? excel;
+
+  /// Kisi teks per sheet hasil pembacaan berkas di isolate
+  /// latar (Revisi AX): nama sheet → baris-baris → teks sel.
+  /// Null selama berkas masih dibaca.
+  Map<String, List<List<String>>>? grids;
+  bool loading = true;
   String? error;
   List<String> sheets = [];
   String? sheet;
@@ -74,7 +79,44 @@ class _ImportJob {
     text: currentPeriod(),
   );
 
-  _ImportJob(this.name, this.bytes);
+  _ImportJob(this.name);
+}
+
+/// Teks satu sel Excel (dipakai di dalam isolate pembaca —
+/// Revisi AX): teks dipangkas, bilangan bulat tanpa desimal.
+String gridCellText(Data? cell) {
+  final v = cell?.value;
+  if (v == null) return '';
+  if (v is TextCellValue) {
+    final t = v.value.text;
+    return (t ?? '').trim();
+  }
+  if (v is IntCellValue) return '${v.value}';
+  if (v is DoubleCellValue) {
+    final d = v.value;
+    return d == d.roundToDouble() ? '${d.toInt()}' : '$d';
+  }
+  return v.toString().trim();
+}
+
+/// Baca berkas .xlsx menjadi kisi teks per sheet. Dijalankan
+/// di isolate latar lewat compute (Revisi AX): penguraian XML
+/// Excel adalah pekerjaan CPU terberat di aplikasi — dulu
+/// berjalan di isolate utama sehingga pada berkas besar
+/// (ribuan baris) aplikasi membeku dan ditutup paksa Android
+/// di HP lemah (kasus FC import user Yogi, 2026-12-03: berkas
+/// kecil lancar, berkas 1.268 baris FC tepat setelah memilih
+/// berkas). Hasilnya hanya string (ringan, bisa dikirim antar
+/// isolate); objek workbook-nya sendiri tidak dipertahankan.
+Map<String, List<List<String>>> decodeExcelGrids(List<int> bytes) {
+  final ex = Excel.decodeBytes(bytes);
+  return {
+    for (final e in ex.tables.entries)
+      e.key: [
+        for (final row in e.value.rows)
+          [for (final c in row) gridCellText(c)],
+      ],
+  };
 }
 
 const Map<String, String> _kFieldLabels = {
@@ -117,21 +159,6 @@ class _ImportScreenState extends State<ImportScreen> {
       ..clear()
       ..addAll(active.map((c) => c.idpel))
       ..addAll(archived.map((c) => c.idpel));
-  }
-
-  String _cellText(Data? cell) {
-    final v = cell?.value;
-    if (v == null) return '';
-    if (v is TextCellValue) {
-      final t = v.value.text;
-      return (t ?? '').trim();
-    }
-    if (v is IntCellValue) return '${v.value}';
-    if (v is DoubleCellValue) {
-      final d = v.value;
-      return d == d.roundToDouble() ? '${d.toInt()}' : '$d';
-    }
-    return v.toString().trim();
   }
 
   int _parseAmount(String s) {
@@ -192,49 +219,54 @@ class _ImportScreenState extends State<ImportScreen> {
     );
     if (picked.isEmpty) return;
     for (final f in picked) {
+      // Revisi AX: kartu berkas tampil lebih dulu dengan
+      // keadaan "Membaca berkas…", lalu penguraian Excel
+      // berjalan di isolate latar (compute) — aplikasi TIDAK
+      // membeku selama berkas besar dibaca, jadi Android
+      // tidak menutupnya paksa di HP lemah. Berkas diproses
+      // satu per satu agar memori tetap rendah.
+      final job = _ImportJob(f.name);
+      _jobs.add(job);
+      if (mounted) setState(() {});
       try {
         final bytes = await f.readAsBytes();
-        final job = _ImportJob(f.name, bytes);
+        job.grids = await compute(decodeExcelGrids, bytes);
         _prepare(job);
-        _jobs.add(job);
       } catch (e) {
-        final job = _ImportJob(f.name, const []);
         job.error = 'Gagal membaca berkas: $e';
-        _jobs.add(job);
       }
+      job.loading = false;
+      if (mounted) setState(() {});
     }
-    if (mounted) setState(() {});
   }
 
   void _prepare(_ImportJob job) {
-    try {
-      job.excel = Excel.decodeBytes(job.bytes);
-      job.sheets = job.excel!.tables.keys.toList();
-      if (job.sheets.isEmpty) {
-        job.error = 'Tidak ada sheet pada berkas.';
-        return;
-      }
-      job.sheet = job.sheets.first;
-      _detectHeader(job);
-      _analyze(job);
-    } catch (e) {
-      job.error = 'Gagal membaca berkas: $e';
+    final grids = job.grids;
+    if (grids == null) return;
+    if (grids.isEmpty) {
+      job.error = 'Tidak ada sheet pada berkas.';
+      return;
     }
+    job.sheets = grids.keys.toList();
+    job.sheet = job.sheets.first;
+    _detectHeader(job);
+    _analyze(job);
   }
 
-  Sheet? _sheetOf(_ImportJob job) =>
-      job.sheet == null ? null : job.excel?.tables[job.sheet!];
+  /// Kisi teks sheet terpilih pada satu pekerjaan import.
+  List<List<String>>? _sheetOf(_ImportJob job) =>
+      job.sheet == null ? null : job.grids?[job.sheet!];
 
   void _detectHeader(_ImportJob job) {
     final sheet = _sheetOf(job);
-    if (sheet == null || sheet.rows.isEmpty) return;
+    if (sheet == null || sheet.isEmpty) return;
     var bestRow = 0;
     var bestScore = -1;
-    final limit = sheet.rows.length < 10 ? sheet.rows.length : 10;
+    final limit = sheet.length < 10 ? sheet.length : 10;
     for (var r = 0; r < limit; r++) {
       var score = 0;
-      for (final cell in sheet.rows[r]) {
-        final norm = _normHeader(_cellText(cell));
+      for (final cell in sheet[r]) {
+        final norm = _normHeader(cell);
         if (norm.isEmpty) continue;
         for (final field in _kFieldLabels.keys) {
           if (_matchesField(field, norm)) {
@@ -265,11 +297,11 @@ class _ImportScreenState extends State<ImportScreen> {
 
   void _analyze(_ImportJob job) {
     final sheet = _sheetOf(job);
-    if (sheet == null || sheet.rows.isEmpty) return;
-    final header = sheet.rows[job.headerRow];
+    if (sheet == null || sheet.isEmpty) return;
+    final header = sheet[job.headerRow];
     job.columns = [];
     for (var i = 0; i < header.length; i++) {
-      final name = _cellText(header[i]);
+      final name = header[i];
       if (name.isNotEmpty) job.columns.add(_Column(i, _letter(i), name));
     }
     // Pemetaan otomatis + peringatan kolom mirip.
@@ -300,17 +332,17 @@ class _ImportScreenState extends State<ImportScreen> {
     _parseRows(job);
   }
 
-  String _at(List<Data?> row, int? idx) =>
-      idx == null || idx >= row.length ? '' : _cellText(row[idx]);
+  String _at(List<String> row, int? idx) =>
+      idx == null || idx >= row.length ? '' : row[idx];
 
   void _parseRows(_ImportJob job) {
     final sheet = _sheetOf(job);
     if (sheet == null) return;
     job.rows = [];
     final seen = <String>{};
-    for (var i = job.headerRow + 1; i < sheet.rows.length; i++) {
-      final row = sheet.rows[i];
-      final joined = row.map(_cellText).join();
+    for (var i = job.headerRow + 1; i < sheet.length; i++) {
+      final row = sheet[i];
+      final joined = row.join();
       if (joined.isEmpty) continue;
       final name = _at(row, job.mapping['name']);
       final idpel = _at(row, job.mapping['idpel']);
@@ -502,7 +534,8 @@ class _ImportScreenState extends State<ImportScreen> {
                     ),
                   for (var i = 0; i < _jobs.length; i++) _fileCard(i),
                   for (final job in _jobs)
-                    if (job.error == null) _jobConfig(job),
+                    if (job.error == null && !job.loading)
+                      _jobConfig(job),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -528,7 +561,13 @@ class _ImportScreenState extends State<ImportScreen> {
                       label: 'Import $_totalRows baris',
                       icon: Icons.upload_file,
                       busy: _busy,
-                      onPressed: _totalRows == 0 ? null : _runImport,
+                      // Revisi AX: selama masih ada berkas yang
+                      // dibaca di latar, tombol import menunggu
+                      // dulu agar tidak ada berkas yang terlewat.
+                      onPressed: _totalRows == 0 ||
+                              _jobs.any((j) => j.loading)
+                          ? null
+                          : _runImport,
                     ),
                   ],
                 ),
@@ -544,15 +583,25 @@ class _ImportScreenState extends State<ImportScreen> {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: Icon(Icons.description_outlined, color: TmColors.accent),
+        leading: job.loading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Icon(Icons.description_outlined, color: TmColors.accent),
         title: Text(job.name, style: TextStyle(color: TmColors.text)),
         subtitle: Text(
-          job.error ??
-              job.sheets
-                  .map(
-                    (s) => s == job.sheet ? '$s: ${job.rows.length} baris' : s,
-                  )
-                  .join('\n'),
+          job.loading
+              ? 'Membaca berkas…'
+              : job.error ??
+                  job.sheets
+                      .map(
+                        (s) => s == job.sheet
+                            ? '$s: ${job.rows.length} baris'
+                            : s,
+                      )
+                      .join('\n'),
           style: TextStyle(color: TmColors.textDim),
         ),
         trailing: IconButton(
@@ -567,7 +616,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final sheet = _sheetOf(job);
     final headerOptions = <int>[];
     if (sheet != null) {
-      final limit = sheet.rows.length < 10 ? sheet.rows.length : 10;
+      final limit = sheet.length < 10 ? sheet.length : 10;
       for (var i = 0; i < limit; i++) {
         headerOptions.add(i);
       }
@@ -622,7 +671,7 @@ class _ImportScreenState extends State<ImportScreen> {
                 DropdownMenuItem(
                   value: r,
                   child: Text(
-                    'Baris ${r + 1}: ${sheet!.rows[r].map(_cellText).where((t) => t.isNotEmpty).take(3).join(' | ')}',
+                    'Baris ${r + 1}: ${sheet![r].where((t) => t.isNotEmpty).take(3).join(' | ')}',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

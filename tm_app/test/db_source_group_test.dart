@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:excel/excel.dart' as xl;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -791,6 +792,7 @@ void main() {
   auTests();
   avTests();
   awTests();
+  axTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1477,5 +1479,37 @@ void awTests() {
     final bills = await AppDb.billsForCustomer(c150b.id!);
     expect(bills.single.amount, 75000); // RPTAG baru menimpa tagihan
     await AppDb.deleteAllData();
+  });
+}
+
+// ---------- Revisi AX: baca Excel menjadi kisi teks (isolate latar) ----------
+void axTests() {
+  test('decodeExcelGrids: nilai sel menjadi teks bersih per sheet (AX)',
+      () {
+    final ex = xl.Excel.createExcel();
+    final sheet = ex['Sheet1'];
+    sheet.updateCell(
+        xl.CellIndex.indexByString('A1'), xl.TextCellValue('IDPEL'));
+    sheet.updateCell(
+        xl.CellIndex.indexByString('B1'), xl.TextCellValue('NAMA'));
+    sheet.updateCell(
+        xl.CellIndex.indexByString('A2'), xl.IntCellValue(534680726167));
+    sheet.updateCell(xl.CellIndex.indexByString('B2'),
+        xl.TextCellValue('  WACIM  '));
+    sheet.updateCell(
+        xl.CellIndex.indexByString('A3'), xl.DoubleCellValue(900.0));
+    sheet.updateCell(
+        xl.CellIndex.indexByString('B3'), xl.DoubleCellValue(12.5));
+    final bytes = ex.encode();
+    expect(bytes, isNotNull);
+    final grids = decodeExcelGrids(bytes!);
+    expect(grids.keys, contains('Sheet1'));
+    final rows = grids['Sheet1']!;
+    expect(rows[0][0], 'IDPEL');
+    expect(rows[0][1], 'NAMA');
+    expect(rows[1][0], '534680726167'); // bilangan bulat tanpa desimal
+    expect(rows[1][1], 'WACIM'); // teks dipangkas
+    expect(rows[2][0], '900'); // 900.0 menjadi '900'
+    expect(rows[2][1], '12.5');
   });
 }

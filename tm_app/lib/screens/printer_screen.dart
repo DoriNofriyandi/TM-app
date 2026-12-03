@@ -269,6 +269,7 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
   bool _loadingDevices = false;
   bool _scanning = false;
   StreamSubscription<PrinterDevice>? _scanSub;
+  Timer? _scanTimer;
 
   @override
   void initState() {
@@ -284,6 +285,7 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
   @override
   void dispose() {
     _scanSub?.cancel();
+    _scanTimer?.cancel();
     PrinterService.stopScan();
     _name.dispose();
     _deviceId.dispose();
@@ -328,13 +330,30 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
     _startScan();
   }
 
+  /// Revisi AY: pemindaian TIDAK lagi menahan tampilan —
+  /// keadaan "memindai" menyala seketika, daftar perangkat
+  /// terpasang yang sudah tampil tetap bisa dipilih selama
+  /// pemindaian berjalan, dan pemindaian berhenti sendiri
+  /// setelah 15 detik. Dulu indikator memuat pada tombol ikut
+  /// berputar selama pemindaian (bisa belasan detik) sehingga
+  /// terasa "loading lama" walau daftarnya sudah tampil.
   Future<void> _startScan() async {
     _scanSub ??= PrinterService.deviceDiscoveries.listen((d) {
       if (!mounted) return;
       setState(() => _mergeDevices([d]));
     });
+    if (_scanning) return;
+    setState(() => _scanning = true);
+    _scanTimer?.cancel();
+    _scanTimer = Timer(const Duration(seconds: 15), () {
+      PrinterService.stopScan();
+      if (mounted) setState(() => _scanning = false);
+    });
     final ok = await PrinterService.startScan();
-    if (mounted) setState(() => _scanning = ok);
+    if (!ok) {
+      _scanTimer?.cancel();
+      if (mounted) setState(() => _scanning = false);
+    }
   }
 
   Future<void> _save() async {
@@ -403,7 +422,11 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
                             TextStyle(color: TmColors.accent, fontSize: 14),
                       ),
                     ),
-                    if (_loadingDevices || _scanning)
+                    // Revisi AY: indikator memuat HANYA selama
+                    // daftar terpasang dibaca (biasanya sekejap);
+                    // pemindaian berjalan di latar tanpa membuat
+                    // tombol tampak sibuk.
+                    if (_loadingDevices)
                       const SizedBox(
                         width: 18,
                         height: 18,
@@ -425,6 +448,17 @@ class _PrinterFormDialogState extends State<_PrinterFormDialog> {
                   _deviceId.text = d.address;
                   if (_name.text.trim().isEmpty) _name.text = d.name;
                 }),
+              ),
+            // Revisi AY: keterangan kecil selama pemindaian
+            // berjalan — daftar di atas sudah bisa dipilih,
+            // ini hanya memberi tahu ada pencarian latar.
+            if (_scanning)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 2),
+                child: Text(
+                  'Memindai perangkat baru di sekitar…',
+                  style: TextStyle(color: TmColors.textDim, fontSize: 12),
+                ),
               ),
             const SizedBox(height: 8),
             DropdownButtonFormField<String>(
