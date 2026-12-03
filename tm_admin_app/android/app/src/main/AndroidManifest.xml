@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Izin internet WAJIB di manifes utama (Revisi Admin-AA):
+         tanpa ini build release tidak bisa menjangkau server
+         sama sekali ("Failed host lookup"). Di TM izin ini ikut
+         terbawa manifes plugin; TM Admin tidak memakai plugin
+         semacam itu, jadi harus dinyatakan eksplisit. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="TM Admin"
         android:name="${applicationName}"

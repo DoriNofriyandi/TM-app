@@ -69,6 +69,31 @@ class SupabaseAdminApi implements AdminBackend {
 
   AdminSession? get session => _session;
 
+  /// Bungkus panggilan http: galat jaringan (DNS, soket,
+  /// tidak ada internet) menjadi pesan ramah — bukan teks
+  /// ClientException mentah (Revisi Admin-AA; laporan user
+  /// 2026-12-03: pesan error panjang membingungkan).
+  Future<http.Response> _post(Uri uri,
+      {Map<String, String>? headers, Object? body}) async {
+    try {
+      return await http.post(uri, headers: headers, body: body);
+    } on http.ClientException {
+      throw const AdminApiException(
+          'Tidak dapat terhubung ke server. Periksa koneksi '
+          'internet lalu coba lagi.');
+    }
+  }
+
+  Future<http.Response> _get(Uri uri, {Map<String, String>? headers}) async {
+    try {
+      return await http.get(uri, headers: headers);
+    } on http.ClientException {
+      throw const AdminApiException(
+          'Tidak dapat terhubung ke server. Periksa koneksi '
+          'internet lalu coba lagi.');
+    }
+  }
+
   Map<String, String> _headers({bool auth = true}) => {
         'apikey': anonKey,
         'Content-Type': 'application/json',
@@ -95,7 +120,7 @@ class SupabaseAdminApi implements AdminBackend {
     final uri = Uri.parse('$baseUrl/auth/v1/token').replace(
       queryParameters: query,
     );
-    final r = await http.post(uri,
+    final r = await _post(uri,
         headers: _headers(auth: false), body: jsonEncode(body));
     if (r.statusCode != 200) {
       String msg = 'Email atau kata sandi salah.';
@@ -171,14 +196,14 @@ class SupabaseAdminApi implements AdminBackend {
   }
 
   Future<List<dynamic>> _getList(String path) async {
-    final r = await http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+    final r = await _get(Uri.parse('$baseUrl$path'), headers: _headers());
     if (r.statusCode != 200) _fail(r);
     final j = jsonDecode(r.body);
     return j is List ? j : const [];
   }
 
   Future<dynamic> _rpc(String fn, Map<String, dynamic> params) async {
-    final r = await http.post(
+    final r = await _post(
       Uri.parse('$baseUrl/rest/v1/rpc/$fn'),
       headers: _headers(),
       body: jsonEncode(params),

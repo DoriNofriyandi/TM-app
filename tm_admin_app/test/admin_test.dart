@@ -1,9 +1,20 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tm_admin_app/api.dart';
 import 'package:tm_admin_app/config.dart';
 import 'package:tm_admin_app/models.dart';
 
 void main() {
+  test('manifes utama menyatakan izin INTERNET (Admin-AA)', () {
+    // Tanpa izin ini build release tidak bisa menjangkau
+    // server sama sekali ("Failed host lookup") — regresi
+    // yang ditemukan dari uji langsung user 2026-12-03.
+    final manifest =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android.permission.INTERNET'));
+  });
+
   group('validateServerConfig', () {
     test('nilai bawaan proyek TM sah', () {
       expect(
