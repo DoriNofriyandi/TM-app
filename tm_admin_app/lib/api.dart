@@ -43,6 +43,7 @@ abstract class AdminBackend {
   Future<CreatedCode> createCode(String deviceId, int expiresHours);
   Future<void> renameDevice(String deviceId, String name);
   Future<void> lockDevice(String deviceId);
+  Future<void> deleteDevice(String deviceId);
   Future<void> signOut();
 }
 
@@ -276,6 +277,14 @@ class SupabaseAdminApi implements AdminBackend {
     await _rpc('admin_lock_device', {'p_device_id': deviceId});
   }
 
+  /// Hapus perangkat permanen di server (Revisi Admin-AC):
+  /// RPC admin_delete_device — gerbang admin, menghapus baris
+  /// perangkat beserta riwayat kodenya.
+  @override
+  Future<void> deleteDevice(String deviceId) async {
+    await _rpc('admin_delete_device', {'p_device_id': deviceId});
+  }
+
   @override
   Future<void> signOut() async {
     try {
@@ -391,6 +400,14 @@ class DemoAdminApi implements AdminBackend {
   Future<void> lockDevice(String deviceId) async {
     final i = _devices.indexWhere((d) => d.deviceId == deviceId);
     if (i >= 0) _devices[i] = _devices[i].copyWith(status: 'revoked');
+  }
+
+  @override
+  Future<void> deleteDevice(String deviceId) async {
+    final i = _devices.indexWhere((d) => d.deviceId == deviceId);
+    if (i < 0) throw const AdminApiException('Perangkat tidak ditemukan');
+    _devices.removeAt(i);
+    _codes.removeWhere((c) => c.deviceId == deviceId);
   }
 
   @override

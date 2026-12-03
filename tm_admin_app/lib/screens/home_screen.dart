@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../main.dart';
 import '../models.dart';
 import '../theme.dart';
 import 'create_code_screen.dart';
+import 'device_detail_screen.dart';
 import 'login_screen.dart';
 
-/// Layar utama admin (mengikuti aplikasi lama, tangkapan layar
-/// user 2026-12-03): kepala + kartu ringkasan + spanduk info +
-/// kartu perangkat lengkap dengan aksi di tempat.
+/// Layar utama admin: kepala + kartu ringkasan + spanduk info +
+/// daftar perangkat MINIMALIS (Revisi Admin-AC — rincian dan
+/// aksi pindah ke layar Detail Perangkat; geser kiri pada baris
+/// untuk menghapus perangkat).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -83,76 +83,30 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Future<void> _rename(AdminDevice d) async {
-    final ctl = TextEditingController(text: d.deviceName ?? '');
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AdminColors.card,
-        title: const Text('Ubah nama perangkat'),
-        content: TextField(
-          controller: ctl,
-          maxLength: 60,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Nama perangkat'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, ctl.text),
-              child: const Text('Simpan')),
-        ],
-      ),
+  Future<void> _openDetail(AdminDevice d) async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => DeviceDetailScreen(device: d)),
     );
-    if (name == null) return;
-    if (name.trim().length > 60) {
-      if (mounted) {
-        showAdminSnackBar(
-            context, 'Nama perangkat terlalu panjang (maksimal 60 karakter).');
-      }
-      return;
+    if (!mounted) return;
+    if (result == 'deleted') {
+      setState(() => _devices.removeWhere((x) => x.deviceId == d.deviceId));
+      showAdminSnackBar(context, 'Perangkat dihapus.');
     }
-    try {
-      await _api.renameDevice(d.deviceId, name);
-      if (mounted) showAdminSnackBar(context, 'Nama perangkat diperbarui.');
-      _load();
-    } on AdminApiException catch (e) {
-      if (mounted) showAdminSnackBar(context, e.message);
-    }
+    _load();
   }
 
-  Future<void> _lock(AdminDevice d) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AdminColors.card,
-        title: const Text('Kunci perangkat ini?'),
-        content: const Text(
-          'Perangkat dikunci. TM akan meminta kode aktivasi baru. '
-          'Kunci berlaku saat perangkat online berikutnya; perangkat '
-          'offline tetap bisa dipakai sampai verifikasi online '
-          'berikutnya.',
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Batal')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Kunci',
-                  style: TextStyle(color: AdminColors.danger))),
-        ],
-      ),
-    );
-    if (ok != true) return;
+  /// Geser kiri pada baris = hapus perangkat (dengan konfirmasi
+  /// + panggilan server di sini; baris hanya hilang bila server
+  /// mengonfirmasi).
+  Future<bool> _swipeDelete(AdminDevice d) async {
+    if (!await confirmDeleteDeviceDialog(context, d)) return false;
     try {
-      await _api.lockDevice(d.deviceId);
-      if (mounted) showAdminSnackBar(context, 'Perangkat dikunci.');
-      _load();
+      await _api.deleteDevice(d.deviceId);
+      if (mounted) showAdminSnackBar(context, 'Perangkat dihapus.');
+      return true;
     } on AdminApiException catch (e) {
       if (mounted) showAdminSnackBar(context, e.message);
+      return false;
     }
   }
 
@@ -308,10 +262,27 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else
                 for (final d in _devices)
-                  _DeviceCard(
-                    device: d,
-                    onRename: () => _rename(d),
-                    onLock: () => _lock(d),
+                  Dismissible(
+                    key: ValueKey(d.deviceId),
+                    direction: DismissDirection.endToStart,
+                    confirmDismiss: (_) => _swipeDelete(d),
+                    onDismissed: (_) => setState(() =>
+                        _devices.removeWhere((x) => x.deviceId == d.deviceId)),
+                    background: Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.only(right: 18),
+                      alignment: Alignment.centerRight,
+                      decoration: BoxDecoration(
+                        color: AdminColors.dangerBg,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Icon(Icons.delete_outline,
+                          color: AdminColors.danger),
+                    ),
+                    child: _DeviceRow(
+                      device: d,
+                      onTap: () => _openDetail(d),
+                    ),
                   ),
             ],
           ),
@@ -360,12 +331,13 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _DeviceCard extends StatelessWidget {
+/// Baris perangkat minimalis (Revisi Admin-AC): titik status +
+/// nama + satu baris ringkas (model • terakhir aktif) + lencana
+/// status kecil + chevron. Ketuk untuk detail.
+class _DeviceRow extends StatelessWidget {
   final AdminDevice device;
-  final VoidCallback onRename;
-  final VoidCallback onLock;
-  const _DeviceCard(
-      {required this.device, required this.onRename, required this.onLock});
+  final VoidCallback onTap;
+  const _DeviceRow({required this.device, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -375,202 +347,71 @@ class _DeviceCard extends StatelessWidget {
     final chipColor = d.isRevoked
         ? AdminColors.danger
         : (online ? AdminColors.green : AdminColors.textDim);
+    final sub = [
+      d.deviceModel ?? 'Perangkat Android',
+      if (d.lastSeenAt != null) relativeTimeId(d.lastSeenAt),
+      if (d.appVersion != null) 'TM ${d.appVersion}',
+    ].join(' • ');
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: AdminColors.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AdminColors.fieldEdge),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             children: [
               Container(
                 width: 9,
                 height: 9,
-                decoration: BoxDecoration(
-                  color: chipColor,
-                  shape: BoxShape.circle,
-                ),
+                decoration:
+                    BoxDecoration(color: chipColor, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(d.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 15.5, fontWeight: FontWeight.w700)),
-                    Text(d.deviceModel ?? 'Perangkat Android',
+                            fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             color: AdminColors.textDim, fontSize: 12.5)),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: chipColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: chipColor.withValues(alpha: 0.5)),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                          color: chipColor, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(chipLabel,
-                        style: TextStyle(
-                            color: chipColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
-                  ],
-                ),
+                child: Text(chipLabel,
+                    style: TextStyle(
+                        color: chipColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600)),
               ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right,
+                  color: AdminColors.textFaint, size: 20),
             ],
           ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AdminColors.background,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AdminColors.fieldEdge),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.fingerprint,
-                    color: AdminColors.textDim, size: 19),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(d.deviceId,
-                      style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12.5,
-                          color: AdminColors.textDim)),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.copy, size: 18),
-                  color: AdminColors.textDim,
-                  tooltip: 'Salin Device ID',
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: d.deviceId));
-                    if (context.mounted) {
-                      showAdminSnackBar(context, 'Device ID disalin.');
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _InfoRow(
-            icon: Icons.access_time,
-            label: 'Terakhir aktif',
-            value: relativeTimeId(d.lastSeenAt),
-            right:
-                d.lastSeenAt == null ? '' : formatDateTimeId(d.lastSeenAt!),
-          ),
-          _InfoRow(
-            icon: Icons.location_on_outlined,
-            label: 'Lokasi terakhir',
-            value: d.locationText,
-            right: d.hasLocation ? relativeTimeId(d.locationUpdatedAt) : '',
-            trailing: d.hasLocation
-                ? IconButton(
-                    icon: const Icon(Icons.map_outlined,
-                        color: AdminColors.green, size: 20),
-                    tooltip: 'Buka di Google Maps',
-                    onPressed: () {
-                      final uri = Uri.parse(
-                          'https://www.google.com/maps/search/?api=1&query=${d.lastLat},${d.lastLng}');
-                      launchUrl(uri, mode: LaunchMode.externalApplication);
-                    },
-                  )
-                : null,
-          ),
-          _InfoRow(
-            icon: Icons.apps,
-            label: 'Versi TM',
-            value: d.appVersion ?? '-',
-            right:
-                d.createdAt == null ? '' : 'Aktif ${formatDateId(d.createdAt!)}',
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: onRename,
-                icon: const Icon(Icons.edit, size: 17),
-                label: const Text('Ubah nama'),
-                style: TextButton.styleFrom(
-                    foregroundColor: AdminColors.green),
-              ),
-              const SizedBox(width: 6),
-              if (!d.isRevoked)
-                TextButton.icon(
-                  onPressed: onLock,
-                  icon: const Icon(Icons.lock, size: 17),
-                  label: const Text('Kunci'),
-                  style: TextButton.styleFrom(
-                      foregroundColor: AdminColors.danger),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final String right;
-  final Widget? trailing;
-  const _InfoRow({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.right,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Icon(icon, color: AdminColors.textFaint, size: 18),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 108,
-            child: Text(label,
-                style: const TextStyle(
-                    color: AdminColors.textDim, fontSize: 13)),
-          ),
-          Expanded(
-            child: Text(value,
-                style: const TextStyle(fontSize: 13.5),
-                overflow: TextOverflow.ellipsis),
-          ),
-          if (right.isNotEmpty)
-            Text(right,
-                style: const TextStyle(
-                    color: AdminColors.textFaint, fontSize: 11.5)),
-          ?trailing,
-        ],
+        ),
       ),
     );
   }

@@ -4,6 +4,15 @@ Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), bu
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
+## Revisi Admin-AC — Daftar Minimalis + Hapus Perangkat (oleh DN, 2026-12-03 malam)
+
+Permintaan user 2026-12-03 17:57: (1) tampilan daftar pengguna/perangkat dibuat minimalis; (2) fungsi hapus user; (3) tema tetap Midnight Neon seperti TM. flutter analyze bersih; flutter test 17/17 (15 lama + hapus demo + widget daftar→detail).
+
+- **Backend**: fungsi server BARU `admin_delete_device(p_device_id)` dibuat DN lewat SQL Editor dashboard Supabase atas izin user (gerbang tm_is_admin, menghapus baris tm_devices + riwayat tm_activation_codes perangkat itu, 'Perangkat tidak ditemukan' bila tidak ada; NOTIFY reload schema; terverifikasi ada di pg_proc; fungsi TIDAK pernah dipanggil selama pembuatan — tidak ada data terhapus). Backend kini punya 7 fungsi SECURITY DEFINER.
+- **Daftar minimalis**: kartu perangkat lengkap diganti baris ringkas (titik status + nama + satu baris model • terakhir aktif • versi + lencana status + chevron). Semua rincian (kotak Device ID + salin, lokasi + Maps, versi, terdaftar) dan aksi (Ubah nama, Kunci) pindah ke layar baru **Detail Perangkat**.
+- **Hapus perangkat**: tombol "Hapus perangkat" di zona bahaya layar detail + geser kiri pada baris daftar; keduanya lewat dialog konfirmasi yang menjelaskan akibatnya (permanen, TM pengguna nonaktif), lalu RPC admin_delete_device; baris hanya hilang setelah server mengonfirmasi.
+- Build ini sekaligus membawa Revisi Admin-AB (batas waktu 20 detik) yang build-nya ditunda user 17:52. Menunggu build oleh OpenCode.
+
 ## Revisi Admin-AB — Batas Waktu Panggilan Server (oleh DN, 2026-12-03 sore)
 
 Laporan user 2026-12-03 17:41 (build Admin-AA sudah terpasang): menekan Masuk membuat tombol berputar lama tanpa hasil; bilah status HP menunjukkan 0 B/s — jaringan menggantung. Perbaikan izin AA terbukti bekerja (tidak lagi gagal seketika), tetapi panggilan http DN tidak punya batas waktu sehingga putaran bisa selamanya. Kini semua panggilan SupabaseAdminApi dibatasi 20 detik (TimeoutException → pesan ramah "Server terlalu lama menjawab…"). flutter analyze bersih; flutter test 15/15. Menunggu build ulang oleh OpenCode; build AA sendiri tetap bisa masuk begitu jaringan normal.

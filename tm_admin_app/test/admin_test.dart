@@ -1,7 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tm_admin_app/api.dart';
+import 'package:tm_admin_app/main.dart';
+import 'package:tm_admin_app/screens/device_detail_screen.dart';
+import 'package:tm_admin_app/screens/home_screen.dart';
+import 'package:tm_admin_app/theme.dart';
 import 'package:tm_admin_app/config.dart';
 import 'package:tm_admin_app/models.dart';
 
@@ -158,6 +164,62 @@ void main() {
               .firstWhere((d) => d.deviceId == offline.deviceId)
               .isRevoked,
           isTrue);
+    });
+
+    test('hapus perangkat demo + riwayat kodenya (Admin-AC)', () async {
+      final api = DemoAdminApi();
+      final devices = await api.devices();
+      final target = devices.firstWhere((d) => !d.isOnline());
+      await api.createCode(target.deviceId, 72);
+      expect((await api.codes()).length, 1);
+      await api.deleteDevice(target.deviceId);
+      expect(
+          (await api.devices()).any((d) => d.deviceId == target.deviceId),
+          isFalse);
+      expect((await api.codes()).length, 0);
+      await expectLater(api.deleteDevice(target.deviceId),
+          throwsA(isA<AdminApiException>()));
+    });
+  });
+
+  group('Daftar minimalis + detail perangkat (Admin-AC)', () {
+    Future<DemoAdminApi> signedInDemo() async {
+      final api = DemoAdminApi();
+      await api.signIn('admin@tm.local', 'admin123');
+      AdminRuntime.backend = api;
+      return api;
+    }
+
+    Widget app(Widget home) => MaterialApp(
+          theme: buildAdminTheme(),
+          locale: const Locale('id', 'ID'),
+          supportedLocales: const [Locale('id', 'ID'), Locale('en', 'US')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: home,
+        );
+
+    testWidgets('baris perangkat ringkas; ketuk membuka detail + hapus',
+        (tester) async {
+      final api = await signedInDemo();
+      final devices = await api.devices();
+      await tester.pumpWidget(app(const HomeScreen()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // Baris minimalis menampilkan nama + status, BUKAN kotak
+      // Device ID lengkap khas kartu lama.
+      expect(find.text(devices.first.displayName), findsOneWidget);
+      expect(find.text(devices.first.deviceId), findsNothing);
+      await tester.tap(find.text(devices.first.displayName));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.byType(DeviceDetailScreen), findsOneWidget);
+      expect(find.text('Detail Perangkat'), findsOneWidget);
+      expect(find.text('Hapus perangkat'), findsOneWidget);
+      expect(find.text(devices.first.deviceId), findsOneWidget);
     });
   });
 }
