@@ -607,11 +607,12 @@ class NoteEntry {
 
   /// Judul untuk daftar: judul isian; bila kosong, baris pertama
   /// isi; bila dua-duanya kosong, penanda catatan kosong.
+  /// Penanda ceklis dibuang dari tampilan (Revisi AJ).
   String get displayTitle {
     final t = title.trim();
     if (t.isNotEmpty) return t;
     for (final line in body.split('\n')) {
-      final l = line.trim();
+      final l = noteLineDisplayText(line);
       if (l.isNotEmpty) return l;
     }
     return '(Catatan kosong)';
@@ -619,11 +620,12 @@ class NoteEntry {
 
   /// Cuplikan isi satu baris untuk daftar ('' bila tidak ada).
   /// Bila judul tampil berasal dari baris pertama isi, cuplikan
-  /// mulai dari baris berikutnya agar tidak mengulang.
+  /// mulai dari baris berikutnya agar tidak mengulang. Penanda
+  /// ceklis dibuang dari tampilan (Revisi AJ).
   String get preview {
     final lines = body
         .split('\n')
-        .map((l) => l.trim())
+        .map(noteLineDisplayText)
         .where((l) => l.isNotEmpty)
         .toList();
     if (lines.isEmpty) return '';
@@ -671,4 +673,78 @@ String noteExportText(NoteEntry n) {
   if (t.isEmpty) return b;
   if (b.isEmpty) return t;
   return '$t\n\n$b';
+}
+
+/// Jenis baris isi catatan (Revisi AJ — permintaan user
+/// 2026-12-03): teks biasa, ceklis (bisa dicentang; yang
+/// tercentang tampil DICORET), atau daftar bernomor (nomor
+/// urut otomatis di sampingnya).
+enum NoteLineType { text, check, number }
+
+/// Satu baris isi catatan hasil urai (Revisi AJ).
+class NoteLineData {
+  final NoteLineType type;
+  final bool done; // hanya bermakna untuk type check
+  final String text;
+  const NoteLineData(this.type, this.text, {this.done = false});
+}
+
+/// Urai isi catatan tersimpan menjadi baris-baris (Revisi AJ).
+/// Penanda di teks tersimpan: "[ ] " = ceklis belum dicentang,
+/// "[x] " = ceklis sudah (tampil dicoret), "N. " = daftar
+/// bernomor; selain itu teks biasa. Tanpa migrasi basis data —
+/// isi tetap satu kolom teks.
+List<NoteLineData> parseNoteBody(String body) {
+  final lines = <NoteLineData>[];
+  for (final raw in body.split('\n')) {
+    final line = raw.trimRight();
+    if (line.startsWith('[ ] ')) {
+      lines.add(NoteLineData(NoteLineType.check, line.substring(4)));
+    } else if (line.startsWith('[x] ') || line.startsWith('[X] ')) {
+      lines.add(
+          NoteLineData(NoteLineType.check, line.substring(4), done: true));
+    } else {
+      final m = RegExp(r'^\d+\.\s+(.*)$').firstMatch(line);
+      if (m != null) {
+        lines.add(NoteLineData(NoteLineType.number, m.group(1)!));
+      } else {
+        lines.add(NoteLineData(NoteLineType.text, line));
+      }
+    }
+  }
+  return lines;
+}
+
+/// Rangkai baris-baris menjadi teks tersimpan (Revisi AJ):
+/// ceklis memakai penanda [ ]/[x]; daftar bernomor ditulis
+/// ulang nomor urutnya (1, 2, 3, ...) per kelompok berurutan —
+/// nomor selalu rapi walau baris disisip/dihapus di tengah.
+String serializeNoteBody(List<NoteLineData> lines) {
+  final out = <String>[];
+  var counter = 0;
+  for (final l in lines) {
+    switch (l.type) {
+      case NoteLineType.check:
+        counter = 0;
+        out.add('${l.done ? '[x]' : '[ ]'} ${l.text}');
+      case NoteLineType.number:
+        counter++;
+        out.add('$counter. ${l.text}');
+      case NoteLineType.text:
+        counter = 0;
+        out.add(l.text);
+    }
+  }
+  return out.join('\n');
+}
+
+/// Teks tampilan satu baris tersimpan (Revisi AJ): penanda
+/// ceklis dibuang agar daftar catatan bersih; nomor urut
+/// daftar bernomor dipertahankan.
+String noteLineDisplayText(String line) {
+  final l = line.trim();
+  if (l.startsWith('[ ] ') || l.startsWith('[x] ') || l.startsWith('[X] ')) {
+    return l.substring(4).trim();
+  }
+  return l;
 }

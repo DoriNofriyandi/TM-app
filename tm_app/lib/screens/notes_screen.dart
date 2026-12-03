@@ -185,6 +185,12 @@ class _NotesScreenState extends State<NotesScreen> {
 /// simpan sebagai berkas .txt ke HP lewat share sheet, dan
 /// hapus (hanya saat mengubah catatan yang sudah ada). Semua
 /// ikon kecil sesuai permintaan user.
+///
+/// Revisi AJ: isi diedit per baris — bilah format Teks /
+/// Ceklis / Nomor menambah baris sejenis; baris ceklis punya
+/// kotak centang dan yang tercentang tampil dicoret; baris
+/// bernomor mendapat nomor urut otomatis. Isi tersimpan tetap
+/// teks biasa berpenanda (lihat parseNoteBody di models.dart).
 class NoteEditorScreen extends StatefulWidget {
   final NoteEntry? existing;
   const NoteEditorScreen({super.key, this.existing});
@@ -193,33 +199,65 @@ class NoteEditorScreen extends StatefulWidget {
   State<NoteEditorScreen> createState() => _NoteEditorScreenState();
 }
 
+/// Satu baris editor catatan (Revisi AJ): jenis baris + status
+/// centang + pengendali teks/fokus miliknya sendiri.
+class _NoteLine {
+  final NoteLineType type;
+  bool done;
+  final TextEditingController ctl;
+  final FocusNode focus;
+
+  _NoteLine(this.type, String text, {this.done = false})
+      : ctl = TextEditingController(text: text),
+        focus = FocusNode();
+
+  void dispose() {
+    ctl.dispose();
+    focus.dispose();
+  }
+}
+
 class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late final TextEditingController _titleCtl;
-  late final TextEditingController _bodyCtl;
+  late final List<_NoteLine> _lines;
 
   @override
   void initState() {
     super.initState();
     _titleCtl = TextEditingController(text: widget.existing?.title ?? '');
-    _bodyCtl = TextEditingController(text: widget.existing?.body ?? '');
+    _lines = [
+      for (final d in parseNoteBody(widget.existing?.body ?? ''))
+        _NoteLine(d.type, d.text, done: d.done),
+    ];
   }
 
   @override
   void dispose() {
     _titleCtl.dispose();
-    _bodyCtl.dispose();
+    for (final l in _lines) {
+      l.dispose();
+    }
     super.dispose();
   }
+
+  /// Isi catatan dalam format tersimpan (Revisi AJ): baris
+  /// editor dirangkai kembali dengan penanda ceklis dan nomor
+  /// urut yang ditulis ulang rapi.
+  String _bodyText() => serializeNoteBody([
+        for (final l in _lines)
+          NoteLineData(l.type, l.ctl.text.trimRight(), done: l.done),
+      ]).trim();
 
   NoteEntry _current() => NoteEntry(
         id: widget.existing?.id,
         title: _titleCtl.text.trim(),
-        body: _bodyCtl.text.trim(),
+        body: _bodyText(),
         updatedAt: DateTime.now().toIso8601String(),
       );
 
   bool get _isEmpty =>
-      _titleCtl.text.trim().isEmpty && _bodyCtl.text.trim().isEmpty;
+      _titleCtl.text.trim().isEmpty &&
+      _lines.every((l) => l.ctl.text.trim().isEmpty);
 
   /// Simpan ke tabel notes. Catatan yang benar-benar kosong
   /// tidak ditulis — layar langsung ditutup.
@@ -273,6 +311,124 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     Navigator.pop(context, true);
   }
 
+  /// Tambah baris jenis tertentu (Revisi AJ): tanpa posisi =
+  /// di akhir; dengan posisi = tepat sesudah baris itu (dipakai
+  /// tombol Enter). Baris baru langsung difokuskan.
+  void _addLine(NoteLineType type, {int? after}) {
+    final line = _NoteLine(type, '');
+    setState(() {
+      if (after == null || after >= _lines.length - 1) {
+        _lines.add(line);
+      } else {
+        _lines.insert(after + 1, line);
+      }
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) line.focus.requestFocus();
+    });
+  }
+
+  /// Hapus satu baris (Revisi AJ); bila tinggal satu baris,
+  /// isinya dikosongkan saja agar editor tidak pernah kosong.
+  void _removeLine(int i) {
+    if (_lines.length == 1) {
+      _lines[i].ctl.clear();
+      setState(() => _lines[i].done = false);
+      return;
+    }
+    final removed = _lines[i];
+    setState(() => _lines.removeAt(i));
+    removed.dispose();
+  }
+
+  /// Tempelan multi-baris dipecah menjadi baris-baris sejenis
+  /// (Revisi AJ), mengikuti baris pertamanya.
+  void _handleNewlines(int i) {
+    final line = _lines[i];
+    final v = line.ctl.text;
+    if (!v.contains('\n')) return;
+    final parts = v.split('\n');
+    line.ctl.text = parts.first;
+    line.ctl.selection =
+        TextSelection.collapsed(offset: line.ctl.text.length);
+    var at = i;
+    for (final p in parts.skip(1)) {
+      at++;
+      _lines.insert(at, _NoteLine(line.type, p));
+    }
+    setState(() {});
+    if (at > i) _lines[i + 1].focus.requestFocus();
+  }
+
+  /// Nomor urut baris daftar bernomor pada posisi i (Revisi
+  /// AJ): dihitung dari awal kelompok berurutannya.
+  int _numberFor(int i) {
+    var n = 0;
+    for (var j = 0; j <= i; j++) {
+      n = _lines[j].type == NoteLineType.number ? n + 1 : 0;
+    }
+    return n;
+  }
+
+  /// Satu baris editor (Revisi AJ): kotak centang untuk baris
+  /// ceklis (yang tercentang tampil dicoret + redup), nomor
+  /// urut untuk baris bernomor, kolom teks satu baris, dan
+  /// tombol × kecil untuk menghapus baris.
+  Widget _lineRow(int i) {
+    final line = _lines[i];
+    final checked = line.type == NoteLineType.check && line.done;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 40,
+          child: switch (line.type) {
+            NoteLineType.check => Checkbox(
+                value: line.done,
+                onChanged: (v) => setState(() => line.done = v ?? false),
+              ),
+            NoteLineType.number => Text(
+                '${_numberFor(i)}.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: TmColors.textDim,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600),
+              ),
+            NoteLineType.text => const SizedBox.shrink(),
+          },
+        ),
+        Expanded(
+          child: TextField(
+            controller: line.ctl,
+            focusNode: line.focus,
+            maxLines: 1,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _addLine(line.type, after: i),
+            onChanged: (_) => _handleNewlines(i),
+            style: TextStyle(
+              color: checked ? TmColors.textDim : TmColors.text,
+              fontSize: 14,
+              decoration: checked ? TextDecoration.lineThrough : null,
+            ),
+            decoration: InputDecoration(
+              hintText: i == 0 ? 'Tulis catatan…' : null,
+              border: InputBorder.none,
+              isDense: true,
+            ),
+          ),
+        ),
+        IconButton(
+          iconSize: 18,
+          visualDensity: VisualDensity.compact,
+          tooltip: 'Hapus baris',
+          icon: Icon(Icons.close, color: TmColors.textFaint),
+          onPressed: () => _removeLine(i),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isNew = widget.existing == null;
@@ -316,17 +472,32 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
               ),
               Divider(height: 1, color: TmColors.edge),
-              Expanded(
-                child: TextField(
-                  controller: _bodyCtl,
-                  expands: true,
-                  maxLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  style: TextStyle(color: TmColors.text, fontSize: 14),
-                  decoration: const InputDecoration(
-                    hintText: 'Tulis catatan…',
-                    border: InputBorder.none,
+              // Bilah format baris (Revisi AJ): tambah baris teks
+              // biasa, baris ceklis, atau baris daftar bernomor.
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _addLine(NoteLineType.text),
+                    icon: const Icon(Icons.notes, size: 18),
+                    label: const Text('Teks'),
                   ),
+                  TextButton.icon(
+                    onPressed: () => _addLine(NoteLineType.check),
+                    icon: const Icon(Icons.check_box_outlined, size: 18),
+                    label: const Text('Ceklis'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _addLine(NoteLineType.number),
+                    icon: const Icon(Icons.format_list_numbered, size: 18),
+                    label: const Text('Nomor'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (var i = 0; i < _lines.length; i++) _lineRow(i),
+                  ],
                 ),
               ),
               Padding(

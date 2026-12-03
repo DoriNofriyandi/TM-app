@@ -773,4 +773,76 @@ void main() {
     }
     tmTheme.value = TmThemeChoice.midnightNeon;
   });
+
+  ajTests();
+}
+
+// ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
+void ajTests() {
+  test('catatan: urai & rangkai baris ceklis/nomor (AJ)', () {
+    final lines = parseNoteBody('Beli kabel\n'
+        '[ ] Pasang lampu\n'
+        '[x] Cek tegangan\n'
+        '5. Pertama\n'
+        '9. Kedua\n'
+        'Teks biasa');
+    expect(lines.map((l) => l.type), [
+      NoteLineType.text,
+      NoteLineType.check,
+      NoteLineType.check,
+      NoteLineType.number,
+      NoteLineType.number,
+      NoteLineType.text,
+    ]);
+    expect(lines[1].done, isFalse);
+    expect(lines[2].done, isTrue);
+    expect(lines[2].text, 'Cek tegangan');
+    expect(lines[3].text, 'Pertama');
+    // Rangkai balik: nomor urut ditulis ulang 1, 2.
+    expect(
+      serializeNoteBody(lines),
+      'Beli kabel\n'
+      '[ ] Pasang lampu\n'
+      '[x] Cek tegangan\n'
+      '1. Pertama\n'
+      '2. Kedua\n'
+      'Teks biasa',
+    );
+    // Teks tampilan membuang penanda ceklis, nomor dipertahankan.
+    expect(noteLineDisplayText('[ ] Pasang lampu'), 'Pasang lampu');
+    expect(noteLineDisplayText('[x] Cek tegangan'), 'Cek tegangan');
+    expect(noteLineDisplayText('1. Pertama'), '1. Pertama');
+    // Judul/cuplikan daftar catatan bebas penanda.
+    const n = NoteEntry(
+      id: 1,
+      title: '',
+      body: '[ ] Beli kabel\n[x] Selesai dicek',
+      updatedAt: '2026-12-03T09:00:00',
+    );
+    expect(n.displayTitle, 'Beli kabel');
+    expect(n.preview, 'Selesai dicek');
+  });
+
+  testWidgets('editor catatan: ceklis bisa dicentang lalu dicoret (AJ)',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
+    await tester.pump();
+    expect(find.byType(Checkbox), findsNothing);
+    // Tambah baris ceklis dari bilah format.
+    await tester.tap(find.text('Ceklis'));
+    await tester.pump();
+    expect(find.byType(Checkbox), findsOneWidget);
+    // Ketik isi baris ceklis (kolom teks terakhir).
+    await tester.enterText(find.byType(TextField).last, 'Pasang lampu');
+    await tester.pump();
+    // Centang → teks baris tampil dicoret.
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
+    final field = tester.widget<TextField>(find.byType(TextField).last);
+    expect(field.style?.decoration, TextDecoration.lineThrough);
+    // Tambah baris bernomor → nomor urut "1." tampil.
+    await tester.tap(find.text('Nomor'));
+    await tester.pump();
+    expect(find.text('1.'), findsOneWidget);
+  });
 }
