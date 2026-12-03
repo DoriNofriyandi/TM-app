@@ -219,7 +219,15 @@ class _NoteLine {
 
 class _NoteEditorScreenState extends State<NoteEditorScreen> {
   late final TextEditingController _titleCtl;
-  late final List<_NoteLine> _lines;
+  late List<_NoteLine> _lines;
+
+  /// Mode teks bebas (Revisi AN): SATU kolom teks utuh untuk
+  /// seluruh isi — tempelan banyak baris dari aplikasi lain
+  /// (mis. WhatsApp) masuk apa adanya. Kolom baris tunggal
+  /// (Revisi AJ) membuang karakter baris-baru pada sebagian
+  /// papan ketik Android, jadi tempelan malah menyambung.
+  bool _free = false;
+  final TextEditingController _freeCtl = TextEditingController();
 
   @override
   void initState() {
@@ -234,19 +242,47 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   @override
   void dispose() {
     _titleCtl.dispose();
+    _freeCtl.dispose();
     for (final l in _lines) {
       l.dispose();
     }
     super.dispose();
   }
 
-  /// Isi catatan dalam format tersimpan (Revisi AJ): baris
-  /// editor dirangkai kembali dengan penanda ceklis dan nomor
-  /// urut yang ditulis ulang rapi.
-  String _bodyText() => serializeNoteBody([
-        for (final l in _lines)
-          NoteLineData(l.type, l.ctl.text.trimRight(), done: l.done),
-      ]).trim();
+  /// Masuk mode teks bebas: isi saat ini dirangkai menjadi satu
+  /// teks utuh (dengan penandanya) untuk diedit/ditempeli.
+  void _enterFree() {
+    _freeCtl.text = _bodyText();
+    setState(() => _free = true);
+  }
+
+  /// Kembali ke mode baris: teks bebas diuraikan lagi menjadi
+  /// baris-baris — penanda [x]/[ ] dan "N. " dikenali, jadi
+  /// tempelan format ceklis berubah menjadi kotak centang
+  /// sungguhan.
+  void _exitFree() {
+    final parsed = parseNoteBody(_freeCtl.text);
+    for (final l in _lines) {
+      l.dispose();
+    }
+    setState(() {
+      _lines = [
+        for (final d in parsed) _NoteLine(d.type, d.text, done: d.done),
+      ];
+      _free = false;
+    });
+  }
+
+  /// Isi catatan dalam format tersimpan: pada mode baris
+  /// (Revisi AJ) baris editor dirangkai kembali dengan penanda
+  /// ceklis dan nomor urut yang ditulis ulang rapi; pada mode
+  /// teks bebas (Revisi AN) teksnya disimpan apa adanya.
+  String _bodyText() => _free
+      ? _freeCtl.text.trim()
+      : serializeNoteBody([
+          for (final l in _lines)
+            NoteLineData(l.type, l.ctl.text.trimRight(), done: l.done),
+        ]).trim();
 
   NoteEntry _current() => NoteEntry(
         id: widget.existing?.id,
@@ -256,8 +292,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       );
 
   bool get _isEmpty =>
-      _titleCtl.text.trim().isEmpty &&
-      _lines.every((l) => l.ctl.text.trim().isEmpty);
+      _titleCtl.text.trim().isEmpty && _bodyText().isEmpty;
 
   /// Simpan ke tabel notes. Catatan yang benar-benar kosong
   /// tidak ditulis — layar langsung ditutup.
@@ -472,33 +507,68 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
                 ),
               ),
               Divider(height: 1, color: TmColors.edge),
-              // Bilah format baris (Revisi AJ): tambah baris teks
-              // biasa, baris ceklis, atau baris daftar bernomor.
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _addLine(NoteLineType.text),
-                    icon: const Icon(Icons.notes, size: 18),
-                    label: const Text('Teks'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _addLine(NoteLineType.check),
-                    icon: const Icon(Icons.check_box_outlined, size: 18),
-                    label: const Text('Ceklis'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _addLine(NoteLineType.number),
-                    icon: const Icon(Icons.format_list_numbered, size: 18),
-                    label: const Text('Nomor'),
-                  ),
-                ],
-              ),
-              Expanded(
-                child: ListView(
+              // Bilah format (Revisi AJ + AN): pada mode baris,
+              // tambah baris teks biasa/ceklis/bernomor atau
+              // beralih ke mode teks bebas (satu kolom utuh);
+              // pada mode bebas, tombol kembali ke mode baris.
+              if (_free)
+                Row(
                   children: [
-                    for (var i = 0; i < _lines.length; i++) _lineRow(i),
+                    TextButton.icon(
+                      onPressed: _exitFree,
+                      icon: const Icon(Icons.view_list_outlined, size: 18),
+                      label: const Text('Mode Baris'),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _addLine(NoteLineType.text),
+                      icon: const Icon(Icons.notes, size: 18),
+                      label: const Text('Teks'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _addLine(NoteLineType.check),
+                      icon: const Icon(Icons.check_box_outlined, size: 18),
+                      label: const Text('Ceklis'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => _addLine(NoteLineType.number),
+                      icon: const Icon(Icons.format_list_numbered, size: 18),
+                      label: const Text('Nomor'),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: _enterFree,
+                      icon: const Icon(Icons.subject, size: 18),
+                      label: const Text('Bebas'),
+                    ),
                   ],
                 ),
+              Expanded(
+                child: _free
+                    ? TextField(
+                        controller: _freeCtl,
+                        maxLines: null,
+                        expands: true,
+                        keyboardType: TextInputType.multiline,
+                        textAlignVertical: TextAlignVertical.top,
+                        style: TextStyle(
+                            color: TmColors.text, fontSize: 14, height: 1.5),
+                        decoration: const InputDecoration(
+                          hintText: 'Tulis atau tempel teks di sini…',
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      )
+                    : ListView(
+                        children: [
+                          for (var i = 0; i < _lines.length; i++)
+                            _lineRow(i),
+                        ],
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),

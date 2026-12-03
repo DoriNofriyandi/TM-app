@@ -779,6 +779,8 @@ void main() {
   akTests();
   alTests();
   amTests();
+  anTests();
+  aoTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1017,18 +1019,21 @@ void amTests() {
       (tester) async {
     await tester.runAsync(() async {
       await AppDb.deleteAllData();
-      await AppDb.insertVisitStatus(const VisitRecord(
+      // Revisi AO: tab status menampilkan hari ini secara
+      // bawaan, jadi catatan uji memakai waktu sekarang.
+      final nowIso = DateTime.now().toIso8601String();
+      await AppDb.insertVisitStatus(VisitRecord(
           customerKey: '111',
           customerName: 'LUNAS ORANG',
           status: kVisitPaid,
-          createdAt: '2026-12-03T10:00:00',
+          createdAt: nowIso,
           sourceFile: 'EXCEL SATU.xlsx'));
-      await AppDb.insertVisitStatus(const VisitRecord(
+      await AppDb.insertVisitStatus(VisitRecord(
           customerKey: '222',
           customerName: 'JANJI ORANG',
           status: kVisitPromise,
           promiseDate: '2026-12-07',
-          createdAt: '2026-12-03T09:00:00',
+          createdAt: nowIso,
           sourceFile: 'EXCEL DUA.xlsx'));
     });
     await tester.runAsync(() async {
@@ -1037,16 +1042,123 @@ void amTests() {
       await Future<void>.delayed(const Duration(seconds: 1));
     });
     await tester.pump();
-    // Kedua catatan + keterangan Excel-nya tampil, ada kepala hari.
+    // Kedua catatan + keterangan Excel-nya tampil, ada baris
+    // kalender dengan hitungan kunjungan (Revisi AO: keterangan
+    // Excel menyatu di baris info kartu ringkas).
     expect(find.text('LUNAS ORANG'), findsOneWidget);
     expect(find.text('JANJI ORANG'), findsOneWidget);
-    expect(find.text('EXCEL SATU.xlsx'), findsOneWidget);
+    expect(find.textContaining('EXCEL SATU.xlsx'), findsOneWidget);
     expect(find.textContaining('kunjungan'), findsWidgets);
     // Saring "Lunas": catatan janji bayar hilang dari daftar.
     await tester.tap(find.widgetWithText(ChoiceChip, 'Lunas'));
     await tester.pump();
     expect(find.text('LUNAS ORANG'), findsOneWidget);
     expect(find.text('JANJI ORANG'), findsNothing);
+    await tester.runAsync(() => AppDb.deleteAllData());
+  });
+}
+
+// ---------- Revisi AN: mode teks bebas di editor Catatan ----------
+void anTests() {
+  testWidgets('editor catatan: tempel utuh di mode Bebas, kembali '
+      'ke baris jadi ceklis (AN)', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
+    await tester.pump();
+    // Beralih ke mode teks bebas: satu kolom utuh.
+    await tester.tap(find.text('Bebas'));
+    await tester.pump();
+    expect(find.text('Mode Baris'), findsOneWidget);
+    // Tempel teks banyak baris apa adanya (seperti dari WhatsApp).
+    await tester.enterText(find.byType(TextField).last,
+        '[x] AKIK — Rp298.527\n[ ] SAMIN B MAIL — Rp41.649');
+    await tester.pump();
+    // Kembali ke mode baris: penanda dikenali menjadi kotak
+    // centang sungguhan, teksnya bersih dari penanda.
+    await tester.tap(find.text('Mode Baris'));
+    await tester.pump();
+    expect(find.byType(Checkbox), findsNWidgets(2));
+    expect(find.text('AKIK — Rp298.527'), findsOneWidget);
+    expect(find.text('SAMIN B MAIL — Rp41.649'), findsOneWidget);
+    // Baris pertama (yang [x]) tercentang.
+    final boxes = tester
+        .widgetList<Checkbox>(find.byType(Checkbox))
+        .map((c) => c.value)
+        .toList();
+    expect(boxes, [true, false]);
+  });
+
+  testWidgets('editor catatan: simpan dari mode Bebas menyimpan '
+      'teks apa adanya (AN)', (tester) async {
+    await tester.runAsync(() => AppDb.deleteAllData());
+    await tester.pumpWidget(const MaterialApp(home: NoteEditorScreen()));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'GALANGAN');
+    await tester.tap(find.text('Bebas'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).last,
+        'Baris satu\nBaris dua — Rp1.000');
+    await tester.pump();
+    await tester.tap(find.text('Simpan'));
+    // Beri waktu I/O basis data asli berjalan; penutup layar
+    // tidak diperiksa di sini karena pada harness uji editor
+    // adalah rute akar (di aplikasi ia ditumpuk di atas daftar
+    // catatan dan tertutup normal) — yang diperiksa isi
+    // tersimpannya.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(seconds: 1)));
+    await tester.pump();
+    await tester.runAsync(() async {
+      final notes = await AppDb.notes();
+      expect(notes.single.title, 'GALANGAN');
+      expect(notes.single.body, 'Baris satu\nBaris dua — Rp1.000');
+      await AppDb.deleteAllData();
+    });
+  });
+}
+
+// ---------- Revisi AO: Cari Dokumen dua tab + kalender tanggal ----------
+void aoTests() {
+  testWidgets('cari dokumen: kalender memilih hari + tab Dokumen '
+      'terpisah (AO)', (tester) async {
+    final now = DateTime.now();
+    String iso(DateTime t) => t.toIso8601String();
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await AppDb.insertVisitStatus(VisitRecord(
+          customerKey: '111',
+          customerName: 'ORANG HARI INI',
+          status: kVisitPaid,
+          createdAt: iso(now),
+          sourceFile: 'EXCEL.xlsx'));
+      await AppDb.insertVisitStatus(VisitRecord(
+          customerKey: '222',
+          customerName: 'ORANG KEMARIN',
+          status: kVisitVisited,
+          createdAt: iso(now.subtract(const Duration(days: 1))),
+          sourceFile: 'EXCEL.xlsx'));
+    });
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+          const MaterialApp(home: DocumentSearchScreen()));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    // Bawaan: hari ini saja yang tampil, dengan hitungan
+    // kunjungan di baris kalender.
+    expect(find.text('ORANG HARI INI'), findsOneWidget);
+    expect(find.text('ORANG KEMARIN'), findsNothing);
+    expect(find.textContaining('1 kunjungan'), findsOneWidget);
+    // Panah kiri → kemarin tampil, hari ini hilang.
+    await tester.tap(find.byIcon(Icons.chevron_left));
+    await tester.pump();
+    expect(find.text('ORANG KEMARIN'), findsOneWidget);
+    expect(find.text('ORANG HARI INI'), findsNothing);
+    // Tab Dokumen terpisah: tidak ada kartu kunjungan di sana,
+    // yang tampil keadaan kosong dokumen.
+    await tester.tap(find.text('Dokumen'));
+    await tester.pump();
+    expect(find.text('Belum ada dokumen'), findsOneWidget);
+    expect(find.text('ORANG KEMARIN'), findsNothing);
     await tester.runAsync(() => AppDb.deleteAllData());
   });
 }
