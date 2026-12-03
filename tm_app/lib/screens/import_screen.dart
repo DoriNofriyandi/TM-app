@@ -382,104 +382,73 @@ class _ImportScreenState extends State<ImportScreen> {
     if (ok != true) return;
     setState(() => _busy = true);
     final records = <ImportRecord>[];
-    for (final job in _jobs) {
-      if (job.error != null) continue;
-      var added = 0, updated = 0, skipped = 0, failed = 0;
-      for (final r in job.rows) {
-        if (!r.valid) {
-          failed++;
-          continue;
-        }
-        final existing = await AppDb.customerByIdpel(r.idpel);
-        if (existing != null && _policy == 'skip') {
-          skipped++;
-          continue;
-        }
-        final Customer c;
-        if (existing != null) {
-          // Mode perbarui: field kosong pada file tidak menghapus data lama.
-          c = Customer(
-            id: existing.id,
-            idpel: existing.idpel,
-            name: r.name.isNotEmpty ? r.name : existing.name,
-            address: r.address.isNotEmpty ? r.address : existing.address,
-            tariff: r.tariff.isNotEmpty ? r.tariff : existing.tariff,
-            powerVa: r.power > 0 ? r.power : existing.powerVa,
-            phone: r.phone.isNotEmpty ? r.phone : existing.phone,
-            kddk: r.kddk.isNotEmpty ? r.kddk : existing.kddk,
-            meterNo: r.meter.isNotEmpty ? r.meter : existing.meterNo,
-            note: r.note.isNotEmpty ? r.note : existing.note,
-            archived: existing.archived,
-            // Revisi C: penanda sumber mengikuti berkas terakhir yang
-            // mengimport pelanggan ini.
-            sourceFile: job.name,
-          );
-          await AppDb.updateCustomer(c);
-          updated++;
-        } else {
-          c = Customer(
-            idpel: r.idpel,
-            name: r.name,
-            address: r.address,
-            tariff: r.tariff,
-            powerVa: r.power,
-            phone: r.phone,
-            kddk: r.kddk,
-            meterNo: r.meter,
-            note: r.note,
-            // Revisi C: penanda berkas asal import.
-            sourceFile: job.name,
-          );
-          final id = await AppDb.insertCustomer(c);
-          added++;
-          if (r.amount > 0) {
-            await AppDb.upsertBill(
-              Bill(
-                customerId: id,
-                period: r.period,
+    // Revisi AW: penulisan per berkas kini SATU transaksi basis
+    // data (AppDb.importBatch) — jauh lebih cepat dan ringan
+    // untuk data besar daripada ribuan transaksi kecil per
+    // baris, dan seluruh proses dibungkus penanganan error:
+    // kegagalan tampil sebagai pesan jelas (dengan anjuran
+    // melanjutkan lewat kebijakan lewati duplikat), BUKAN
+    // aplikasi tertutup paksa / putar-putar selamanya.
+    try {
+      for (final job in _jobs) {
+        if (job.error != null) continue;
+        final valid = job.rows.where((r) => r.valid).toList();
+        final failed = job.rows.length - valid.length;
+        final res = await AppDb.importBatch(
+          [
+            for (final r in valid)
+              ImportBatchRow(
+                name: r.name,
+                idpel: r.idpel,
+                kddk: r.kddk,
+                tariff: r.tariff,
+                powerVa: r.power,
+                meterNo: r.meter,
+                address: r.address,
+                phone: r.phone,
+                note: r.note,
                 amount: r.amount,
-                adminFee: 0,
+                period: r.period,
               ),
-            );
-          }
-          continue;
-        }
-        // Pelanggan lama yang diperbarui: RPTAG tetap membentuk tagihan.
-        if (r.amount > 0) {
-          await AppDb.upsertBill(
-            Bill(
-              customerId: c.id!,
-              period: r.period,
-              amount: r.amount,
-              adminFee: 0,
-            ),
-          );
-        }
+          ],
+          updateDuplicates: _policy != 'skip',
+          sourceFile: job.name,
+        );
+        final record = ImportRecord(
+          fileName: job.name,
+          sheetName: job.sheet ?? '',
+          total: job.rows.length,
+          added: res.added,
+          updated: res.updated,
+          skipped: res.skipped,
+          failed: failed,
+          createdAt: DateTime.now().toIso8601String(),
+        );
+        final id = await AppDb.insertImportRecord(record);
+        records.add(
+          ImportRecord(
+            id: id,
+            fileName: record.fileName,
+            sheetName: record.sheetName,
+            total: record.total,
+            added: record.added,
+            updated: record.updated,
+            skipped: record.skipped,
+            failed: record.failed,
+            createdAt: record.createdAt,
+          ),
+        );
       }
-      final record = ImportRecord(
-        fileName: job.name,
-        sheetName: job.sheet ?? '',
-        total: job.rows.length,
-        added: added,
-        updated: updated,
-        skipped: skipped,
-        failed: failed,
-        createdAt: DateTime.now().toIso8601String(),
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showTmSnackBar(
+        context,
+        'Import gagal di tengah jalan: $e. Sebagian berkas '
+        'mungkin sudah masuk — jalankan lagi dengan kebijakan '
+        '"Lewati duplikat" untuk melanjutkan sisanya.',
       );
-      final id = await AppDb.insertImportRecord(record);
-      records.add(
-        ImportRecord(
-          id: id,
-          fileName: record.fileName,
-          sheetName: record.sheetName,
-          total: record.total,
-          added: record.added,
-          updated: record.updated,
-          skipped: record.skipped,
-          failed: record.failed,
-          createdAt: record.createdAt,
-        ),
-      );
+      return;
     }
     await _loadExisting();
     if (!mounted) return;

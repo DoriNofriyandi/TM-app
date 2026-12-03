@@ -789,6 +789,8 @@ void main() {
   apTests();
   asTests();
   auTests();
+  avTests();
+  awTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1393,5 +1395,87 @@ void auTests() {
     expect(find.text('Bagikan sebagai gambar'), findsOneWidget);
     expect(find.text('Bagikan sebagai teks'), findsOneWidget);
     await tester.runAsync(() => AppDb.deleteAllData());
+  });
+}
+
+// ---------- Revisi AV: cetak mengikuti template di semua printer ----------
+void avTests() {
+  test('sanitasi struk: aksara non-ASCII dipetakan ke ASCII (AV)', () {
+    expect(
+      sanitizeReceiptText('A–B — “x” ‘y’ … • z'),
+      'A-B - "x" \'y\' ... - z',
+    );
+    expect(sanitizeReceiptText('Rp298.527'), 'Rp298.527');
+    // Terapan lewat format: pratinjau == yang dikirim ke printer.
+    expect(formatReceiptForPrint('Total — lunas', 58), 'Total - lunas');
+  });
+
+  test('muatan cetak: diawali penyiapan ESC/POS baku, diakhiri umpan '
+      'kertas (AV)', () {
+    final bytes = buildReceiptPrintBytes('HALO');
+    expect(
+      bytes.sublist(0, 10),
+      [0x1B, 0x40, 0x1B, 0x4D, 0x00, 0x1D, 0x21, 0x00, 0x1B, 0x32],
+    );
+    expect(bytes.sublist(bytes.length - 3), [0x0A, 0x0A, 0x0A]);
+    expect(String.fromCharCodes(bytes.sublist(10, 14)), 'HALO');
+  });
+}
+
+// ---------- Revisi AW: import berkelompok satu transaksi ----------
+void awTests() {
+  ImportBatchRow row(String idpel, int amount, {String name = 'UJI AW'}) =>
+      ImportBatchRow(
+        name: name,
+        idpel: idpel,
+        kddk: 'TDCCCHD24600',
+        tariff: 'R1',
+        powerVa: 900,
+        meterNo: '',
+        address: 'Jalan Uji',
+        phone: '',
+        note: '',
+        amount: amount,
+        period: '2026-12',
+      );
+
+  test('importBatch: 300 baris masuk utuh + tagihan terbentuk; '
+      'lewati/perbarui duplikat benar (AW)', () async {
+    await AppDb.deleteAllData();
+    final rows = [
+      for (var i = 1; i <= 300; i++)
+        row('AW-${i.toString().padLeft(4, '0')}', i == 7 ? 0 : 50000),
+    ];
+    final first =
+        await AppDb.importBatch(rows, updateDuplicates: false, sourceFile: 'AW.xlsx');
+    expect(first.added, 300);
+    expect(first.updated, 0);
+    expect(first.skipped, 0);
+    final c150 = await AppDb.customerByIdpel('AW-0150');
+    expect(c150, isNotNull);
+    expect(c150!.sourceFile, 'AW.xlsx');
+    expect(await AppDb.billsForCustomer(c150.id!), hasLength(1));
+    // Baris tanpa RPTAG (baris ke-7) tidak membentuk tagihan.
+    final c7 = await AppDb.customerByIdpel('AW-0007');
+    expect(await AppDb.billsForCustomer(c7!.id!), isEmpty);
+    // Jalankan lagi, kebijakan lewati: semua terlewati.
+    final second =
+        await AppDb.importBatch(rows, updateDuplicates: false, sourceFile: 'AW.xlsx');
+    expect(second.skipped, 300);
+    expect(second.added, 0);
+    // Jalankan lagi, kebijakan perbarui: semua diperbarui, kolom
+    // kosong pada berkas tidak menghapus data lama.
+    final third = await AppDb.importBatch(
+      [row('AW-0150', 75000, name: '')],
+      updateDuplicates: true,
+      sourceFile: 'AW2.xlsx',
+    );
+    expect(third.updated, 1);
+    final c150b = await AppDb.customerByIdpel('AW-0150');
+    expect(c150b!.name, 'UJI AW'); // nama lama dipertahankan
+    expect(c150b.sourceFile, 'AW2.xlsx');
+    final bills = await AppDb.billsForCustomer(c150b.id!);
+    expect(bills.single.amount, 75000); // RPTAG baru menimpa tagihan
+    await AppDb.deleteAllData();
   });
 }

@@ -284,6 +284,50 @@ class ImportRecord {
       };
 }
 
+/// Satu baris import yang sudah divalidasi layar Import, siap
+/// ditulis berkelompok oleh AppDb.importBatch (Revisi AW —
+/// import data besar: penulisan satu transaksi per berkas,
+/// bukan ribuan transaksi kecil per baris).
+class ImportBatchRow {
+  final String name;
+  final String idpel;
+  final String kddk;
+  final String tariff;
+  final int powerVa;
+  final String meterNo;
+  final String address;
+  final String phone;
+  final String note;
+  final int amount;
+  final String period;
+
+  const ImportBatchRow({
+    required this.name,
+    required this.idpel,
+    required this.kddk,
+    required this.tariff,
+    required this.powerVa,
+    required this.meterNo,
+    required this.address,
+    required this.phone,
+    required this.note,
+    required this.amount,
+    required this.period,
+  });
+}
+
+/// Hasil penulisan berkelompok satu berkas (Revisi AW).
+class ImportBatchResult {
+  final int added;
+  final int updated;
+  final int skipped;
+  const ImportBatchResult({
+    required this.added,
+    required this.updated,
+    required this.skipped,
+  });
+}
+
 /// Template struk bernama; satu template menjadi default.
 class ReceiptTemplate {
   final int? id;

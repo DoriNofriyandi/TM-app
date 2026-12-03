@@ -126,11 +126,59 @@ int receiptCharsPerLine(int widthMm) => widthMm == 80 ? 48 : 32;
 String formatReceiptForPrint(String text, int widthMm) {
   final width = receiptCharsPerLine(widthMm);
   final out = <String>[];
-  for (final raw in text.split('\n')) {
+  for (final raw in sanitizeReceiptText(text).split('\n')) {
     out.addAll(_wrapReceiptLine(raw, width));
   }
   return out.join('\n');
 }
+
+/// Bersihkan teks struk dari aksara yang tidak dikenal printer
+/// termal (Revisi AV): printer memakai tabel aksara ASCII lama —
+/// tanda hubung panjang, kutip lengkung, elipsis, dsb. tercetak
+/// sebagai aksara asing atau menggeser baris. Petakan ke padanan
+/// ASCII-nya; aksara non-ASCII lain diganti '?'. Diterapkan di
+/// dalam formatReceiptForPrint agar pratinjau menampilkan teks
+/// yang sama persis dengan yang dikirim ke printer.
+String sanitizeReceiptText(String text) {
+  final buf = StringBuffer();
+  for (final rune in text.runes) {
+    if (rune == 0x0A || rune == 0x0D) {
+      buf.writeCharCode(rune);
+    } else if (rune >= 0x20 && rune < 0x7F) {
+      buf.writeCharCode(rune);
+    } else {
+      buf.write(switch (rune) {
+        0x2013 || 0x2014 || 0x2212 => '-', // – — −
+        0x2018 || 0x2019 => "'",
+        0x201C || 0x201D => '"',
+        0x2026 => '...',
+        0x2022 || 0x00B7 => '-', // • ·
+        0x00A0 => ' ', // spasi tak putus
+        _ => '?',
+      });
+    }
+  }
+  return buf.toString();
+}
+
+/// Rangkai muatan byte cetak (Revisi AV — "semua hasil printer
+/// mengikuti arahan template"): SEBELUM teks terformat, kirim
+/// perintah penyiapan ESC/POS yang memaksa printer ke keadaan
+/// baku yang sama di semua merek — inisialisasi (ESC @), Font A
+/// (ESC M 0), ukuran aksara normal (GS ! 0), jarak baris bawaan
+/// (ESC 2). Tanpa ini, printer yang keadaan font/ukurannya
+/// tertinggal dari aplikasi lain atau bawaan pabrik yang beda
+/// mencetak teks terformat dengan lebar efektif berbeda, dan
+/// struk kembali tidak sejajar. Di belakang teks: tiga baris
+/// kosong umpan kertas seperti sebelumnya.
+List<int> buildReceiptPrintBytes(String formattedText) => [
+      0x1B, 0x40, // ESC @ — inisialisasi printer
+      0x1B, 0x4D, 0x00, // ESC M 0 — Font A
+      0x1D, 0x21, 0x00, // GS ! 0 — ukuran normal
+      0x1B, 0x32, // ESC 2 — jarak baris bawaan
+      ...utf8.encode(formattedText),
+      0x0A, 0x0A, 0x0A,
+    ];
 
 /// Bungkus satu baris logis menjadi baris-baris fisik selebar
 /// [width] huruf. Spasi awal baris pertama dipertahankan
@@ -341,8 +389,11 @@ class PrinterService {
 
   static Future<bool> printText(String text) async {
     try {
+      // Revisi AV: muatan selalu diawali perintah penyiapan
+      // ESC/POS (buildReceiptPrintBytes) agar keadaan printer
+      // baku di semua merek sebelum teks terformat dicetak.
       return await _classic.writeBytes(
-        Uint8List.fromList(utf8.encode('$text\n\n\n')),
+        Uint8List.fromList(buildReceiptPrintBytes(text)),
       );
     } catch (_) {
       return false;

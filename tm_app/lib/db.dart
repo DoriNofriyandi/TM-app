@@ -593,6 +593,110 @@ class AppDb {
     });
   }
 
+  // ---------- import batch (Revisi AW) ----------
+  /// Tulis baris-baris import SATU berkas dalam SATU transaksi
+  /// basis data (Revisi AW — data Excel besar): cara lama
+  /// menulis per baris dengan transaksi terpisah (±3 panggilan
+  /// DB per baris) — untuk 1.268 baris itu ribuan transaksi
+  /// kecil yang lambat di HP bersimpanan lambat, dan kegagalan
+  /// di tengah jalan tidak tertangani (kasus FC import di HP
+  /// teman user, 2026-12-03). Satu transaksi: jauh lebih
+  /// cepat, dan satu berkas berhasil utuh atau tidak sama
+  /// sekali. Semantik per baris sama seperti sebelumnya:
+  /// duplikat dilewati atau diperbarui mengikuti kebijakan;
+  /// pada perbarui, kolom kosong pada berkas TIDAK menghapus
+  /// data lama; RPTAG > 0 membentuk/memperbarui tagihan bulan
+  /// baris itu; penanda sumber mengikuti berkas ini.
+  static Future<ImportBatchResult> importBatch(
+    List<ImportBatchRow> rows, {
+    required bool updateDuplicates,
+    required String sourceFile,
+  }) async {
+    final d = await db;
+    var added = 0, updated = 0, skipped = 0;
+    final nowIso = DateTime.now().toIso8601String();
+    await d.transaction((txn) async {
+      for (final r in rows) {
+        final found = await txn.query(
+          'customers',
+          where: 'idpel = ?',
+          whereArgs: [r.idpel],
+          limit: 1,
+        );
+        final existing =
+            found.isEmpty ? null : Customer.fromMap(found.first);
+        if (existing != null && !updateDuplicates) {
+          skipped++;
+          continue;
+        }
+        if (existing != null) {
+          final merged = Customer(
+            id: existing.id,
+            idpel: existing.idpel,
+            name: r.name.isNotEmpty ? r.name : existing.name,
+            address: r.address.isNotEmpty ? r.address : existing.address,
+            tariff: r.tariff.isNotEmpty ? r.tariff : existing.tariff,
+            powerVa: r.powerVa > 0 ? r.powerVa : existing.powerVa,
+            phone: r.phone.isNotEmpty ? r.phone : existing.phone,
+            kddk: r.kddk.isNotEmpty ? r.kddk : existing.kddk,
+            meterNo: r.meterNo.isNotEmpty ? r.meterNo : existing.meterNo,
+            note: r.note.isNotEmpty ? r.note : existing.note,
+            archived: existing.archived,
+            sourceFile: sourceFile,
+          );
+          final map = merged.toMap()..remove('id');
+          map['updated_at'] = nowIso;
+          await txn.update('customers', map,
+              where: 'id = ?', whereArgs: [existing.id]);
+          updated++;
+          if (r.amount > 0) {
+            await txn.insert(
+              'bills',
+              Bill(
+                customerId: existing.id!,
+                period: r.period,
+                amount: r.amount,
+                adminFee: 0,
+              ).toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        } else {
+          final c = Customer(
+            idpel: r.idpel,
+            name: r.name,
+            address: r.address,
+            tariff: r.tariff,
+            powerVa: r.powerVa,
+            phone: r.phone,
+            kddk: r.kddk,
+            meterNo: r.meterNo,
+            note: r.note,
+            sourceFile: sourceFile,
+          );
+          final map = c.toMap()..remove('id');
+          map['updated_at'] = nowIso;
+          final id = await txn.insert('customers', map);
+          added++;
+          if (r.amount > 0) {
+            await txn.insert(
+              'bills',
+              Bill(
+                customerId: id,
+                period: r.period,
+                amount: r.amount,
+                adminFee: 0,
+              ).toMap(),
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      }
+    });
+    return ImportBatchResult(
+        added: added, updated: updated, skipped: skipped);
+  }
+
   // ---------- import history ----------
   static Future<int> insertImportRecord(ImportRecord r) async {
     final d = await db;
