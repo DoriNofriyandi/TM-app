@@ -6,7 +6,12 @@ Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama
 
 ## Revisi Admin-AD — TERCATAT, belum dikerjakan (dicatat oleh DN, 2026-12-03 malam)
 
-Keputusan user 2026-12-03 18:08 dari mockup pilihan (~/workspace/your_files/mockup-tema-admin.png + mockup-menu-admin.png): pakai **Gaya A — navigasi bawah** (tab Beranda | Buat Kode | Riwayat | Lainnya; tombol melayang Buat kode hilang, Buat Kode jadi tab) dan **semua kolom/kartu berbentuk KOTAK** — sudut tajam/persegi (radius kecil), BUKAN oval/bulat (kartu statistik, spanduk, baris perangkat, kotak Device ID, tombol, lencana status ikut dikotakkan). User berkata "simpan dulu revisi ini" — dicatat dulu, dikerjakan saat user memberi aba-aba (pola catat-dulu seperti batch AP–AU). Pilihan TEMA (1/2/3) belum diputuskan user — masih terbuka.
+Keputusan user 2026-12-03 18:08 dari mockup pilihan (~/workspace/your_files/mockup-tema-admin.png + mockup-menu-admin.png): pakai **Gaya A — navigasi bawah** (tab Beranda | Buat Kode | Riwayat | Lainnya; tombol melayang Buat kode hilang, Buat Kode jadi tab) dan **semua kolom/kartu berbentuk KOTAK** — sudut tajam/persegi (radius kecil), BUKAN oval/bulat (kartu statistik, spanduk, baris perangkat, kotak Device ID, tombol, lencana status ikut dikotakkan). User berkata "simpan dulu revisi ini" — dicatat dulu, dikerjakan saat user memberi aba-aba (pola catat-dulu seperti batch AP–AU).
+
+Keputusan lanjutan user 2026-12-03 18:10 (masih dicatat ke batch yang sama):
+- **Tema bawaan = Fintech Terang** (tema terang menjadi default TM Admin, menggantikan Midnight Neon sebagai tampilan awal).
+- **Pemilih tema seperti TM** (= Tema 2 dari mockup): 6 gaya yang sama dengan TM (Emerald Glass, Fintech Terang, Midnight Neon, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal), diterapkan seketika + tersimpan; arsitektur palet mengikuti pola TM (TmPalette) termasuk audit kontras WCAG per palet seperti Revisi AI TM.
+- **Teks berjalan (marquee) di bawah judul "TM Admin"** seperti TM ("TM design by DN"); mengetuk marquee membuka pemilih tema, persis pola TM.
 
 ## Revisi Admin-AC — Daftar Minimalis + Hapus Perangkat (oleh DN, 2026-12-03 malam)
 
