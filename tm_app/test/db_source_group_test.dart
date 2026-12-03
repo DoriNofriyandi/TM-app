@@ -775,6 +775,7 @@ void main() {
   });
 
   ajTests();
+  akTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -844,5 +845,88 @@ void ajTests() {
     await tester.tap(find.text('Nomor'));
     await tester.pump();
     expect(find.text('1.'), findsOneWidget);
+  });
+}
+
+// ---------- Revisi AK: status kunjungan/pembayaran pelanggan ----------
+void akTests() {
+  test('status kunjungan: label + tanggal Indonesia (AK)', () {
+    expect(visitStatusLabel(kVisitPaid, ''), 'Lunas');
+    expect(visitStatusLabel(kVisitVisited, ''), 'Sudah dikunjungi');
+    expect(visitStatusLabel(kVisitPromise, ''), 'Janji bayar');
+    expect(visitStatusLabel(kVisitPromise, '2026-12-10'),
+        'Janji bayar: 10 Desember 2026');
+    expect(formatDateId('2026-01-05'), '5 Januari 2026');
+    expect(formatDateId('bukan-tanggal'), 'bukan-tanggal');
+    // Warna latar status: belum lunas memakai merah lembut tema.
+    tmTheme.value = TmThemeChoice.midnightNeon;
+    expect(TmColors.statusUnpaidBg, TmColors.dangerBg);
+    expect(TmColors.statusPaidBg, isNot(TmColors.card));
+  });
+
+  test('status kunjungan: terbaru per pelanggan + hapus mundur (AK)',
+      () async {
+    await AppDb.deleteAllData();
+    await AppDb.insertVisitStatus(const VisitRecord(
+        customerKey: '111',
+        customerName: 'A',
+        status: kVisitVisited,
+        createdAt: '2026-12-03T08:00:00'));
+    await AppDb.insertVisitStatus(const VisitRecord(
+        customerKey: '111',
+        customerName: 'A',
+        status: kVisitPromise,
+        promiseDate: '2026-12-10',
+        createdAt: '2026-12-03T09:00:00'));
+    await AppDb.insertVisitStatus(const VisitRecord(
+        customerKey: '222',
+        customerName: 'B',
+        status: kVisitPaid,
+        createdAt: '2026-12-03T09:30:00'));
+    var latest = await AppDb.latestVisitStatusByCustomer();
+    expect(latest['111']!.status, kVisitPromise);
+    expect(latest['111']!.label, 'Janji bayar: 10 Desember 2026');
+    expect(latest['222']!.isPaid, isTrue);
+    expect((await AppDb.visitStatuses()).length, 3);
+    // Hapus catatan terbaru A → statusnya mundur ke dikunjungi.
+    await AppDb.deleteVisitStatus(latest['111']!.id!);
+    latest = await AppDb.latestVisitStatusByCustomer();
+    expect(latest['111']!.status, kVisitVisited);
+    // Hapus semua data membersihkan catatan status juga.
+    await AppDb.deleteAllData();
+    expect(await AppDb.visitStatuses(), isEmpty);
+  });
+
+  testWidgets('popup status kunjungan: pilihan dikembalikan (AK)',
+      (tester) async {
+    String? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                result = await showVisitStatusDialog(
+                  context,
+                  const Customer(idpel: '111', name: 'Pelanggan A'),
+                  hasStatus: false,
+                );
+              },
+              child: const Text('Buka'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Buka'));
+    await tester.pumpAndSettle();
+    expect(find.text('Status kunjungan'), findsOneWidget);
+    expect(find.text('Sudah dikunjungi'), findsOneWidget);
+    expect(find.text('Janji bayar'), findsOneWidget);
+    // Tanpa status sebelumnya, opsi hapus tidak tampil.
+    expect(find.text('Hapus status terakhir'), findsNothing);
+    await tester.tap(find.text('Lunas'));
+    await tester.pumpAndSettle();
+    expect(result, kVisitPaid);
   });
 }

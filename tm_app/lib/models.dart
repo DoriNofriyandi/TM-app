@@ -748,3 +748,81 @@ String noteLineDisplayText(String line) {
   }
   return l;
 }
+
+/// Status kunjungan/pembayaran pelanggan (Revisi AK — fitur
+/// user 2026-12-03): nilai yang disimpan di tabel visit_status.
+const String kVisitVisited = 'dikunjungi';
+const String kVisitPromise = 'janji';
+const String kVisitPaid = 'lunas';
+
+/// 'yyyy-MM-dd' -> 'd Bulan yyyy' (Indonesia). Mengembalikan
+/// input bila tak terurai (Revisi AK).
+String formatDateId(String iso) {
+  final m = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(iso.trim());
+  if (m == null) return iso;
+  final month = int.parse(m.group(2)!);
+  if (month < 1 || month > 12) return iso;
+  return '${int.parse(m.group(3)!)} ${kMonthNamesId[month - 1]} ${m.group(1)}';
+}
+
+/// Label status kunjungan (Revisi AK): janji bayar menyertakan
+/// tanggal janjinya.
+String visitStatusLabel(String status, String promiseDate) {
+  switch (status) {
+    case kVisitPaid:
+      return 'Lunas';
+    case kVisitPromise:
+      return promiseDate.isEmpty
+          ? 'Janji bayar'
+          : 'Janji bayar: ${formatDateId(promiseDate)}';
+    case kVisitVisited:
+      return 'Sudah dikunjungi';
+    default:
+      return status;
+  }
+}
+
+/// Satu catatan status kunjungan/pembayaran (Revisi AK):
+/// dibuat saat user menggeser kartu pelanggan ke kanan dan
+/// memilih status. Semua catatan tampil di Cari Dokumen;
+/// status pelanggan yang berlaku = catatan TERBARU untuk
+/// idpel itu (menghapus yang terbaru mengembalikan status ke
+/// catatan sebelumnya).
+class VisitRecord {
+  final int? id;
+  final String customerKey; // idpel pelanggan
+  final String customerName; // potret nama saat dicatat
+  final String status; // kVisitVisited | kVisitPromise | kVisitPaid
+  final String promiseDate; // 'yyyy-MM-dd'; '' bila bukan janji
+  final String createdAt; // ISO waktu dicatat
+
+  const VisitRecord({
+    this.id,
+    required this.customerKey,
+    required this.customerName,
+    required this.status,
+    this.promiseDate = '',
+    required this.createdAt,
+  });
+
+  bool get isPaid => status == kVisitPaid;
+  String get label => visitStatusLabel(status, promiseDate);
+
+  Map<String, Object?> toMap() => {
+        if (id != null) 'id': id,
+        'customer_key': customerKey,
+        'customer_name': customerName,
+        'status': status,
+        'promise_date': promiseDate,
+        'created_at': createdAt,
+      };
+
+  factory VisitRecord.fromMap(Map<String, Object?> m) => VisitRecord(
+        id: m['id'] as int?,
+        customerKey: (m['customer_key'] ?? '').toString(),
+        customerName: (m['customer_name'] ?? '').toString(),
+        status: (m['status'] ?? '').toString(),
+        promiseDate: (m['promise_date'] ?? '').toString(),
+        createdAt: (m['created_at'] ?? '').toString(),
+      );
+}

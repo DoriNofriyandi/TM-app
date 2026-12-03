@@ -90,6 +90,44 @@ Future<bool> confirmDeleteAllDocumentsDialog(
   return ok ?? false;
 }
 
+/// Dialog konfirmasi hapus SATU catatan status kunjungan/
+/// pembayaran (Revisi AK): catatan tampil di Cari Dokumen dan
+/// bisa dihapus dengan geser kiri, seperti dokumen. Teks
+/// menegaskan akibatnya ke warna kartu pelanggan: status
+/// pelanggan mengikuti catatan sebelumnya, atau hilang bila
+/// ini satu-satunya catatan.
+Future<bool> confirmDeleteVisitRecordDialog(
+  BuildContext context,
+  VisitRecord rec,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Hapus catatan status ini?'),
+      content: Text(
+        "Catatan '${rec.label}' untuk ${rec.customerName} akan "
+        'dihapus. Status pelanggan akan mengikuti catatan '
+        'sebelumnya, atau hilang bila tidak ada catatan lain.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Batal'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.redAccent,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Hapus'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
 /// Latar yang tersingkap saat kartu dokumen digeser ke kiri (Revisi
 /// AB): merah, ikon tempat sampah di kanan — pola yang sama dengan
 /// latar geser-hapus daftar Pelanggan dan Riwayat Import.
@@ -122,6 +160,7 @@ class DocumentSearchScreen extends StatefulWidget {
 
 class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
   List<ReceiptDocument> _docs = [];
+  List<VisitRecord> _records = [];
   String _query = '';
   bool _loading = true;
 
@@ -131,11 +170,25 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
     _load();
   }
 
+  /// Catatan status yang cocok dengan pencarian berjalan
+  /// (Revisi AK): disaring menurut nama pelanggan / idpel.
+  List<VisitRecord> get _filteredRecords {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return _records;
+    return _records
+        .where((r) =>
+            r.customerName.toLowerCase().contains(q) ||
+            r.customerKey.toLowerCase().contains(q))
+        .toList();
+  }
+
   Future<void> _load() async {
     final docs = await AppDb.searchDocuments(_query);
+    final records = await AppDb.visitStatuses();
     if (!mounted) return;
     setState(() {
       _docs = docs;
+      _records = records;
       _loading = false;
     });
   }
@@ -163,6 +216,16 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
     _load();
   }
 
+  /// Hapus satu catatan status setelah geseran dikonfirmasi
+  /// (Revisi AK): pola sama dengan hapus dokumen — warna kartu
+  /// pelanggan menyesuaikan catatan terbarunya yang tersisa
+  /// saat daftar Pelanggan dimuat ulang.
+  Future<void> _deleteRecord(VisitRecord rec) async {
+    setState(() => _records.removeWhere((e) => e.id == rec.id));
+    if (rec.id != null) await AppDb.deleteVisitStatus(rec.id!);
+    _load();
+  }
+
   /// Tombol "Hapus semua" (Revisi AB): konfirmasi dulu, lalu hapus
   /// dokumen yang SEDANG TAMPIL — seluruh dokumen bila pencarian
   /// kosong, atau hanya hasil pencarian yang aktif — dan muat ulang.
@@ -178,6 +241,61 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
     if (!ok || !mounted) return;
     await AppDb.deleteDocuments(ids);
     _load();
+  }
+
+  /// Kepala seksi di daftar gabungan Cari Dokumen (Revisi AK).
+  Widget _sectionHeader(String text) => Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 2),
+        child: Text(
+          text,
+          style: TextStyle(
+              color: TmColors.textFaint,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1),
+        ),
+      );
+
+  /// Satu kartu catatan status kunjungan/pembayaran (Revisi
+  /// AK): geser ke kiri = hapus, pola sama dengan dokumen.
+  Widget _recordTile(VisitRecord rec) {
+    return Dismissible(
+      key: ValueKey('visit-${rec.id}'),
+      direction: DismissDirection.endToStart,
+      background: const _DocumentDeleteBackground(),
+      confirmDismiss: (_) => confirmDeleteVisitRecordDialog(context, rec),
+      onDismissed: (_) => _deleteRecord(rec),
+      child: Card(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: ListTile(
+          leading: NeonAvatar(name: rec.customerName, size: 40),
+          title: Text(
+            rec.customerName,
+            style: TextStyle(
+                color: TmColors.text,
+                fontWeight: FontWeight.w600,
+                fontSize: 15),
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rec.label,
+                style: TextStyle(
+                    color: rec.isPaid ? TmColors.green : TmColors.dangerText,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600),
+              ),
+              Text(
+                'ID: ${rec.customerKey} • '
+                'Dicatat ${formatUpdatedAt(rec.createdAt)}',
+                style: TextStyle(color: TmColors.textFaint, fontSize: 11.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -236,55 +354,69 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
               Expanded(
                 child: _loading
                     ? const Center(child: CircularProgressIndicator())
-                    : _docs.isEmpty
+                    : _docs.isEmpty && _filteredRecords.isEmpty
                         ? const EmptyState(
                             icon: Icons.description_outlined,
                             title: 'Belum ada dokumen',
                             message:
-                                'Dokumen rincian tagihan yang sudah dibuat '
+                                'Dokumen rincian tagihan dan catatan '
+                                'status kunjungan yang sudah dibuat '
                                 'tampil di sini.',
                           )
-                        : ListView.builder(
-                            itemCount: _docs.length,
-                            itemBuilder: (ctx, i) {
-                              final doc = _docs[i];
-                              // Revisi AB: geser ke kiri = hapus dokumen,
-                              // pola sama dengan daftar Pelanggan dan
-                              // Riwayat Import — dialog konfirmasi
-                              // (confirmDismiss) menentukan jadi/tidak;
-                              // Batal mengembalikan baris ke posisi
-                              // semula.
-                              return Dismissible(
-                                key: ValueKey('document-${doc.id}'),
-                                direction: DismissDirection.endToStart,
-                                background: const _DocumentDeleteBackground(),
-                                confirmDismiss: (_) =>
-                                    confirmDeleteDocumentDialog(context, doc),
-                                onDismissed: (_) => _deleteDoc(doc),
-                                child: Card(
-                                  margin:
-                                      const EdgeInsets.symmetric(vertical: 4),
-                                  child: ListTile(
-                                    leading: Icon(Icons.description,
-                                        color: TmColors.accent),
-                                    title: Text(doc.number,
+                        : ListView(
+                            children: [
+                              // Seksi catatan status (Revisi AK):
+                              // hasil geser-kanan kartu pelanggan,
+                              // terbaru dulu, bisa digeser-hapus.
+                              if (_filteredRecords.isNotEmpty) ...[
+                                _sectionHeader(
+                                    'STATUS KUNJUNGAN & PEMBAYARAN'),
+                                for (final rec in _filteredRecords)
+                                  _recordTile(rec),
+                              ],
+                              if (_filteredRecords.isNotEmpty &&
+                                  _docs.isNotEmpty)
+                                _sectionHeader('DOKUMEN RINCIAN TAGIHAN'),
+                              // Revisi AB: geser ke kiri = hapus
+                              // dokumen, pola sama dengan daftar
+                              // Pelanggan dan Riwayat Import — dialog
+                              // konfirmasi (confirmDismiss) menentukan
+                              // jadi/tidak; Batal mengembalikan baris
+                              // ke posisi semula.
+                              for (final doc in _docs)
+                                Dismissible(
+                                  key: ValueKey('document-${doc.id}'),
+                                  direction: DismissDirection.endToStart,
+                                  background:
+                                      const _DocumentDeleteBackground(),
+                                  confirmDismiss: (_) =>
+                                      confirmDeleteDocumentDialog(
+                                          context, doc),
+                                  onDismissed: (_) => _deleteDoc(doc),
+                                  child: Card(
+                                    margin: const EdgeInsets.symmetric(
+                                        vertical: 4),
+                                    child: ListTile(
+                                      leading: Icon(Icons.description,
+                                          color: TmColors.accent),
+                                      title: Text(doc.number,
+                                          style: TextStyle(
+                                              fontFamily: 'monospace',
+                                              color: TmColors.text)),
+                                      subtitle: Text(
+                                        '${doc.customerName} • '
+                                        '${periodLabel(doc.period)} • '
+                                        '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
                                         style: TextStyle(
-                                            fontFamily: 'monospace',
-                                            color: TmColors.text)),
-                                    subtitle: Text(
-                                      '${doc.customerName} • '
-                                      '${periodLabel(doc.period)} • '
-                                      '${doc.total == null ? '-' : formatRupiah(doc.total!)}',
-                                      style: TextStyle(
+                                            color: TmColors.textDim),
+                                      ),
+                                      trailing: Icon(Icons.chevron_right,
                                           color: TmColors.textDim),
+                                      onTap: () => _open(doc),
                                     ),
-                                    trailing: Icon(Icons.chevron_right,
-                                        color: TmColors.textDim),
-                                    onTap: () => _open(doc),
                                   ),
                                 ),
-                              );
-                            },
+                            ],
                           ),
               ),
             ],

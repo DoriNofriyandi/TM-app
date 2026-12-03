@@ -313,6 +313,16 @@ class TmColors {
   static Color get infoBg => tmPalette.infoBg;
   static Color get infoText => tmPalette.infoText;
   static Color get green => tmPalette.green;
+
+  /// Latar kartu pelanggan berstatus belum lunas (Revisi AK:
+  /// sudah dikunjungi / janji bayar) — merah lembut tema.
+  static Color get statusUnpaidBg => tmPalette.dangerBg;
+
+  /// Latar kartu pelanggan berstatus lunas (Revisi AK): hijau
+  /// tema ditipiskan di atas warna kartu agar teks di atasnya
+  /// tetap terbaca di semua tema.
+  static Color get statusPaidBg => Color.alphaBlend(
+      tmPalette.green.withValues(alpha: 0.18), tmPalette.card);
   static Color get fieldEdge => tmPalette.fieldEdge;
 
   /// Palet warna bingkai avatar inisial — bergantian secara

@@ -164,6 +164,89 @@ class CustomerDeleteBackground extends StatelessWidget {
   }
 }
 
+/// Latar aksen yang tersingkap saat kartu pelanggan digeser ke
+/// KANAN (Revisi AK): ikon status + tulisan "Status" — melepas
+/// geseran membuka popup pilihan status kunjungan/pembayaran.
+class CustomerStatusBackground extends StatelessWidget {
+  const CustomerStatusBackground({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      decoration: BoxDecoration(
+        color: TmColors.accent,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.only(left: 22),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.assignment_turned_in_outlined,
+              color: TmColors.onAccent),
+          const SizedBox(width: 6),
+          Text('Status',
+              style: TextStyle(
+                  color: TmColors.onAccent, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Popup pilihan status kunjungan/pembayaran (Revisi AK —
+/// fitur user 2026-12-03): muncul saat kartu pelanggan digeser
+/// ke kanan. Mengembalikan nilai status yang dipilih
+/// (kVisitVisited / kVisitPromise / kVisitPaid), 'hapus' untuk
+/// menghapus catatan status terakhir pelanggan ini, atau null
+/// bila popup ditutup. Tanggal janji bayar dipilih pemanggil
+/// lewat pemilih tanggal setelah popup ini.
+Future<String?> showVisitStatusDialog(
+  BuildContext context,
+  Customer c, {
+  required bool hasStatus,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Status kunjungan'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: Icon(Icons.place_outlined, color: TmColors.dangerText),
+            title: const Text('Sudah dikunjungi'),
+            subtitle: const Text('Sudah didatangi, belum bayar'),
+            onTap: () => Navigator.pop(ctx, kVisitVisited),
+          ),
+          ListTile(
+            leading: Icon(Icons.event_outlined, color: TmColors.dangerText),
+            title: const Text('Janji bayar'),
+            subtitle: const Text('Pilih tanggal janji bayarnya'),
+            onTap: () => Navigator.pop(ctx, kVisitPromise),
+          ),
+          ListTile(
+            leading: Icon(Icons.check_circle_outline, color: TmColors.green),
+            title: const Text('Lunas'),
+            subtitle: const Text('Tagihan sudah dibayar'),
+            onTap: () => Navigator.pop(ctx, kVisitPaid),
+          ),
+          if (hasStatus) ...[
+            const Divider(),
+            ListTile(
+              leading: Icon(Icons.clear, color: TmColors.textDim),
+              title: const Text('Hapus status terakhir'),
+              subtitle: const Text('Kembali ke catatan sebelumnya'),
+              onTap: () => Navigator.pop(ctx, 'hapus'),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+}
+
 /// Layar utama = "Pelanggan" persis aplikasi lama (spesifikasi §3–§5),
 /// sekaligus menjalankan heartbeat 2 menit (kontrak backend, tak berubah).
 class HomeScreen extends StatefulWidget {
@@ -182,6 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _activation = ActivationService();
   Timer? _heartbeatTimer;
   List<Customer> _items = [];
+  Map<String, VisitRecord> _statusByIdpel = {};
   String _query = '';
   String? _rbm; // null = Semua RBM
   String? _source; // null = Semua file (Revisi C)
@@ -241,10 +325,14 @@ class _HomeScreenState extends State<HomeScreen> {
     // pencarian teks dan RBM hanya menyaring daftar di bawahnya.
     final headerCount =
         await AppDb.customerCount(archived: false, sourceFile: _source);
+    // Revisi AK: status kunjungan/pembayaran yang berlaku per
+    // pelanggan (catatan terbaru per idpel) untuk warna kartu.
+    final statuses = await AppDb.latestVisitStatusByCustomer();
     if (!mounted) return;
     setState(() {
       _items = items;
       _headerCount = headerCount;
+      _statusByIdpel = statuses;
       _loading = false;
     });
   }
@@ -717,20 +805,90 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Terapkan pilihan status dari popup geser-kanan (Revisi
+  /// AK): janji bayar membuka pemilih tanggal dulu (batal =
+  /// tidak dicatat); pilihan lain langsung dicatat. Setiap
+  /// catatan masuk tabel visit_status (tampil di Cari Dokumen)
+  /// dan warna kartu mengikuti catatan terbaru.
+  Future<void> _setVisitStatus(Customer c) async {
+    final current = _statusByIdpel[c.idpel];
+    final choice =
+        await showVisitStatusDialog(context, c, hasStatus: current != null);
+    if (choice == null || !mounted) return;
+    if (choice == 'hapus') {
+      if (current?.id != null) await AppDb.deleteVisitStatus(current!.id!);
+      if (!mounted) return;
+      showTmSnackBar(context, 'Catatan status terakhir ${c.name} dihapus.');
+      _load();
+      return;
+    }
+    var promiseDate = '';
+    if (choice == kVisitPromise) {
+      final now = DateTime.now();
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: now.add(const Duration(days: 3)),
+        firstDate: DateTime(now.year, now.month, now.day),
+        lastDate: now.add(const Duration(days: 365)),
+        helpText: 'Tanggal janji bayar',
+        cancelText: 'Batal',
+        confirmText: 'Pilih',
+      );
+      if (picked == null || !mounted) return; // batal: tidak dicatat
+      String two(int v) => v.toString().padLeft(2, '0');
+      promiseDate =
+          '${picked.year}-${two(picked.month)}-${two(picked.day)}';
+    }
+    await AppDb.insertVisitStatus(VisitRecord(
+      customerKey: c.idpel,
+      customerName: c.name,
+      status: choice,
+      promiseDate: promiseDate,
+      createdAt: DateTime.now().toIso8601String(),
+    ));
+    if (!mounted) return;
+    showTmSnackBar(
+      context,
+      'Tersimpan: ${c.name} — ${visitStatusLabel(choice, promiseDate)}. '
+      'Tercatat di Cari Dokumen.',
+    );
+    _load();
+  }
+
   Widget _customerRow(Customer c) {
     // Geser ke kiri = hapus (keputusan user 2026-12-02): latar merah
     // ikon tempat sampah tersingkap selama menggeser; dialog konfirmasi
     // (confirmDismiss) menentukan jadi/tidak — Batal mengembalikan
     // baris ke posisi semula. Melekat per baris, jadi tetap bekerja
     // apa pun filter yang aktif (berkas, RBM, pencarian).
+    //
+    // Geser ke KANAN = status kunjungan/pembayaran (Revisi AK):
+    // popup pilihan status muncul dan baris TIDAK jadi terlepas
+    // (confirmDismiss mengembalikan false) — status dicatat oleh
+    // _setVisitStatus, lalu daftar dimuat ulang agar warna kartu
+    // berubah: merah lembut untuk sudah dikunjungi / janji bayar,
+    // hijau lembut untuk lunas.
+    final status = _statusByIdpel[c.idpel];
     return Dismissible(
       key: ValueKey('customer-${c.id}'),
-      direction: DismissDirection.endToStart,
-      background: const CustomerDeleteBackground(),
-      confirmDismiss: (_) => confirmDeleteCustomerDialog(context, c),
+      direction: DismissDirection.horizontal,
+      background: const CustomerStatusBackground(),
+      secondaryBackground: const CustomerDeleteBackground(),
+      confirmDismiss: (dir) async {
+        if (dir == DismissDirection.startToEnd) {
+          await _setVisitStatus(c);
+          return false;
+        }
+        return confirmDeleteCustomerDialog(context, c);
+      },
       onDismissed: (_) => _deleteCustomer(c),
       child: Card(
         margin: const EdgeInsets.symmetric(vertical: 4),
+        color: status == null
+            ? null
+            : status.isPaid
+                ? TmColors.statusPaidBg
+                : TmColors.statusUnpaidBg,
         child: ListTile(
           leading: NeonAvatar(name: c.name, size: 46),
           // Hierarki teks (Revisi AA, keputusan user 2026-12-03): NAMA
@@ -765,6 +923,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 style:
                     TextStyle(color: TmColors.textFaint, fontSize: 11.5),
               ),
+              // Baris status (Revisi AK): ikon + label status
+              // berlaku — janji bayar menyertakan tanggalnya —
+              // agar dua status merah bisa dibedakan sekilas.
+              if (status != null) ...[
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Icon(
+                      status.isPaid
+                          ? Icons.check_circle
+                          : status.status == kVisitPromise
+                              ? Icons.event
+                              : Icons.place,
+                      size: 13,
+                      color: status.isPaid
+                          ? TmColors.green
+                          : TmColors.dangerText,
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        status.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: TmColors.textDim,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
           trailing: Icon(Icons.chevron_right, color: TmColors.textDim),

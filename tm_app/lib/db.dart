@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 5,
+      version: 6,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -23,6 +23,7 @@ class AppDb {
         await _createPrinters(d);
         await _createPrintLog(d);
         await _createNotes(d);
+        await _createVisitStatus(d);
       },
       onUpgrade: (d, oldV, newV) async {
         if (oldV < 2) {
@@ -56,6 +57,10 @@ class AppDb {
         if (oldV < 5) {
           // Revisi AG: menu Catatan.
           await _createNotes(d);
+        }
+        if (oldV < 6) {
+          // Revisi AK: catatan status kunjungan/pembayaran.
+          await _createVisitStatus(d);
         }
       },
     );
@@ -161,6 +166,21 @@ class AppDb {
       title TEXT DEFAULT '',
       body TEXT DEFAULT '',
       updated_at TEXT DEFAULT ''
+    )''');
+
+  /// Catatan status kunjungan/pembayaran pelanggan (Revisi AK):
+  /// satu baris per pemilihan status dari geser-kanan kartu
+  /// pelanggan; status berlaku = baris terbaru per customer_key
+  /// (idpel). customer_name disimpan sebagai potret agar riwayat
+  /// tetap terbaca walau pelanggan diimpor ulang.
+  static Future<void> _createVisitStatus(Database d) => d.execute('''
+    CREATE TABLE IF NOT EXISTS visit_status(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_key TEXT NOT NULL,
+      customer_name TEXT DEFAULT '',
+      status TEXT NOT NULL,
+      promise_date TEXT DEFAULT '',
+      created_at TEXT DEFAULT ''
     )''');
 
   // ---------- settings ----------
@@ -375,6 +395,7 @@ class AppDb {
     await d.delete('import_history');
     await d.delete('print_log');
     await d.delete('notes');
+    await d.delete('visit_status');
   }
 
   // ---------- bills ----------
@@ -691,6 +712,35 @@ class AppDb {
     final d = await db;
     final rows = await d.query('notes', orderBy: 'updated_at DESC, id DESC');
     return rows.map(NoteEntry.fromMap).toList();
+  }
+
+  // ---------- status kunjungan/pembayaran (Revisi AK) ----------
+  static Future<int> insertVisitStatus(VisitRecord r) async {
+    final d = await db;
+    return d.insert('visit_status', r.toMap());
+  }
+
+  /// Semua catatan status, terbaru dulu — untuk daftar di
+  /// Cari Dokumen (Revisi AK).
+  static Future<List<VisitRecord>> visitStatuses() async {
+    final d = await db;
+    final rows = await d.query('visit_status', orderBy: 'id DESC');
+    return rows.map(VisitRecord.fromMap).toList();
+  }
+
+  /// Status yang berlaku per pelanggan = catatan TERBARU per
+  /// idpel (Revisi AK): menggerakkan warna kartu Pelanggan.
+  static Future<Map<String, VisitRecord>> latestVisitStatusByCustomer() async {
+    final out = <String, VisitRecord>{};
+    for (final r in await visitStatuses()) {
+      out.putIfAbsent(r.customerKey, () => r);
+    }
+    return out;
+  }
+
+  static Future<void> deleteVisitStatus(int id) async {
+    final d = await db;
+    await d.delete('visit_status', where: 'id = ?', whereArgs: [id]);
   }
 
   static Future<void> deleteNote(int id) async {
