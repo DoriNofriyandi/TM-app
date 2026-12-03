@@ -14,6 +14,15 @@ Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN men
 - **Teks berjalan**: AdminMarqueeStrip "TM DESIGN BY DN" di bawah judul Beranda (meniru MarqueeStrip TM); mengetuknya membuka pemilih tema → OK → diterapkan seketika + popup "Tema diterapkan". Pemilih tema juga tersedia di tab Lainnya.
 - Build ini menggabungkan AC + AD (build AC terpisah tidak perlu lagi). Menunggu build oleh OpenCode. Fitur Kirim Excel TIDAK termasuk — tetap beku menunggu izin khusus user.
 
+## Revisi BC (TM) — Kirim Excel Lebih Cepat + Kiriman Admin Terlindungi & Bisa Dipulihkan (oleh DN, 2026-12-03 malam; permintaan user 22:25 + 22:30)
+
+Tes TM 105/105, analyze bersih. DB v8→v9.
+
+- **Lebih cepat**: pemeriksaan kiriman di layar Pelanggan kini tiap **30 detik** selama aplikasi terbuka (timer khusus, terpisah dari heartbeat 2 menit) + **seketika saat aplikasi kembali ke depan** (WidgetsBindingObserver resumed) + tombol **"Periksa kiriman dari admin"** (ikon awan-unduh) di layar Riwayat Import untuk penarikan manual saat itu juga. Batas jujur tetap: TM tertutup total baru mengambil saat dibuka (tanpa push Firebase).
+- **Kiriman admin terlindungi** (akar masalahnya perilaku Revisi X: deleteSourceGroup menghapus pelanggan + tagihan kelompok DAN entri Riwayat Import bernama sama): catatan Riwayat Import kini punya asal (DB v9: import_history.origin 'local'/'admin' + payload_path + mapping_json + period). deleteSourceGroup kini mengecualikan catatan origin='admin' — menghapus kelompok berkas kiriman admin di Pilih File TIDAK lagi menghapus catatannya di Riwayat Import (catatan lokal tetap seperti X).
+- **Cadangan + pulihkan**: pemroses kiriman menyimpan berkas .xlsx asli di documents/admin_imports/<id-server>.xlsx + pemetaan + periode pada catatannya. Di Riwayat Import, catatan admin berlabel "Dari admin •" dan punya tombol **pulihkan (Tambahkan ke daftar file)**: impor ulang dari cadangan dengan pemetaan asli (updateDuplicates) → kelompok + data tampil lagi di Pilih File. Penghapusan SENGAJA tetap bisa: geser kiri catatan admin (atau Hapus semua) menghapus catatan + berkas cadangannya (pelanggan tidak disentuh, konsisten Revisi Z).
+- Uji siklus penuh di db_source_group_test.dart (bcTests): impor dari cadangan → hapus kelompok → catatan admin bertahan (lokal hilang) → pulihkan → 2 pelanggan kembali utuh.
+
 ## Revisi BB (TM) + Perbaikan Fungsi Fetch Kirim Excel (oleh DN, 2026-12-03 malam)
 
 - **Bug fetch DITEMUKAN + DIPERBAIKI LIVE (22:15)**: fungsi tm_fetch_pending_imports versi pertama memuat kesalahan SQL di agregasi (`jsonb_agg(x ORDER BY x.created_at)` — notasi kolom pada jsonb; plpgsql tidak memvalidasi isi fungsi saat CREATE, jadi lolos pg_proc tetapi MELEDAK setiap dipanggil → TM selalu menerima galat dan kiriman tidak pernah terambil walau perangkat tujuan online + heartbeat sehat). Diperbaiki via CREATE OR REPLACE (agregasi memakai alias subquery s.x / s.created_at) + NOTIFY reload. Tanpa build ulang aplikasi.

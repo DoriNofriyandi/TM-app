@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:tm_app/admin_import.dart';
 import 'package:tm_app/db.dart';
 import 'package:tm_app/main.dart' as app;
 import 'package:tm_app/models.dart';
@@ -794,6 +795,7 @@ void main() {
   awTests();
   axTests();
   azTests();
+  bcTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1528,5 +1530,99 @@ void azTests() {
     final bytes = buildReceiptPrintBytes('STRUK');
     // ESC @ di 0..1, lalu ESC a 0 di 2..4 — sebelum font/ukuran.
     expect(bytes.sublist(0, 5), [0x1B, 0x40, 0x1B, 0x61, 0x00]);
+  });
+}
+
+// ---------- Revisi BC: kiriman admin terlindungi + bisa dipulihkan ----
+void bcTests() {
+  // Berkas Excel mungil 2 pelanggan, dibuat dengan pustaka yang
+  // sama seperti berkas asli.
+  List<int> tinyXlsx() {
+    final ex = xl.Excel.createExcel();
+    final sheet = ex['Sheet1'];
+    final headers = ['IDPEL', 'NAMA', 'TARIF', 'DAYA', 'RPTAG', 'KDDK'];
+    for (var i = 0; i < headers.length; i++) {
+      sheet.updateCell(
+        xl.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0),
+        xl.TextCellValue(headers[i]),
+      );
+    }
+    final data = [
+      ['9001', 'TES SATU', 'R1', '900', '51000', 'K1'],
+      ['9002', 'TES DUA', 'R1', '1300', '62000', 'K2'],
+    ];
+    for (var r = 0; r < data.length; r++) {
+      for (var i = 0; i < data[r].length; i++) {
+        sheet.updateCell(
+          xl.CellIndex.indexByColumnRow(columnIndex: i, rowIndex: r + 1),
+          xl.TextCellValue(data[r][i]),
+        );
+      }
+    }
+    return ex.encode()!;
+  }
+
+  const mappingJson =
+      '{"sheet":"Sheet1","headerRow":0,"fields":{"idpel":0,"name":1,'
+      '"tariff":2,"power":3,"amount":4,"kddk":5}}';
+
+  ImportRecord adminRecord() => ImportRecord(
+        fileName: 'Kiriman Admin.xlsx',
+        sheetName: 'Sheet1',
+        total: 2,
+        added: 2,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        createdAt: '2026-12-03T22:00:00',
+        origin: 'admin',
+        payloadPath: '/tmp/cadangan.xlsx',
+        mappingJson: mappingJson,
+        period: '2026-12',
+      );
+
+  test('BC: kelompok kiriman admin terhapus dari Pilih File, catatan '
+      'Riwayat Import TETAP ada, lalu pulih penuh dari cadangan',
+      () async {
+    final bytes = tinyXlsx();
+    final rec = adminRecord();
+    // Impor awal (meniru pemroses kiriman) + catat sebagai admin.
+    final first = await restoreAdminImport(rec, bytes);
+    expect(first.added, 2);
+    await AppDb.insertImportRecord(rec);
+    // Catatan lokal bernama sama (mis. pernah impor manual).
+    await AppDb.insertImportRecord(
+      ImportRecord(
+        fileName: 'Kiriman Admin.xlsx',
+        sheetName: 'Sheet1',
+        total: 1,
+        added: 1,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        createdAt: '2026-12-03T21:00:00',
+      ),
+    );
+    expect(
+        await AppDb.customerCount(sourceFile: 'Kiriman Admin.xlsx'), 2);
+
+    // User menghapus kelompok berkas di sheet Pilih File (Revisi X).
+    await AppDb.deleteSourceGroup('Kiriman Admin.xlsx');
+    expect(
+        await AppDb.customerCount(sourceFile: 'Kiriman Admin.xlsx'), 0);
+    // Catatan LOKAL ikut hilang (perilaku X), catatan ADMIN tetap.
+    final history = await AppDb.importHistory();
+    expect(history.length, 1);
+    expect(history.single.isAdmin, isTrue);
+    expect(history.single.fileName, 'Kiriman Admin.xlsx');
+
+    // Pulihkan dari Riwayat Import → kelompok + data kembali.
+    final restored = await restoreAdminImport(history.single, bytes);
+    expect(restored.added, 2);
+    expect(
+        await AppDb.customerCount(sourceFile: 'Kiriman Admin.xlsx'), 2);
+    final c = await AppDb.customerByIdpel('9001');
+    expect(c, isNotNull);
+    expect(c!.name, 'TES SATU');
   });
 }

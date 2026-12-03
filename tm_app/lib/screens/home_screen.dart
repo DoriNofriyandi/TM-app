@@ -258,13 +258,14 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Penanda pilihan "Semua file" pada sheet pemilih berkas (Revisi C);
   /// dibedakan dari nilai source_file asli mana pun.
   static const String _allSources = '__ALL_SOURCES__';
 
   final _activation = ActivationService();
   Timer? _heartbeatTimer;
+  Timer? _importTimer;
   List<Customer> _items = [];
   Map<String, VisitRecord> _statusByIdpel = {};
   String _query = '';
@@ -282,28 +283,44 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     _activation.heartbeat();
-    // Fitur Kirim Excel: cek kiriman admin saat dibuka dan
-    // pada setiap detak heartbeat; pemberitahuan tampil
-    // sekali sebagai snackbar bila ada data baru masuk.
+    // Fitur Kirim Excel: cek kiriman admin saat dibuka;
+    // pemberitahuan tampil sekali sebagai snackbar bila ada
+    // data baru masuk.
     AdminImportProcessor.checkAndProcess(_activation)
         .then((_) => _maybeShowAdminNotice());
     _heartbeatTimer = Timer.periodic(
       const Duration(minutes: 2),
-      (_) {
-        _activation.heartbeat();
-        AdminImportProcessor.checkAndProcess(_activation)
-            .then((_) => _maybeShowAdminNotice());
-      },
+      (_) => _activation.heartbeat(),
+    );
+    // Revisi BC: pemeriksaan kiriman dipercepat — tiap 30
+    // detik selama aplikasi terbuka (dari sebelumnya mengikuti
+    // detak heartbeat 2 menit), plus seketika saat aplikasi
+    // kembali ke depan (didChangeAppLifecycleState).
+    _importTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => AdminImportProcessor.checkAndProcess(_activation)
+          .then((_) => _maybeShowAdminNotice()),
     );
     // Dialog izin lokasi sistem muncul saat pertama masuk (aplikasi lama).
     Permission.locationWhenInUse.request();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      AdminImportProcessor.checkAndProcess(_activation)
+          .then((_) => _maybeShowAdminNotice());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _heartbeatTimer?.cancel();
+    _importTimer?.cancel();
     super.dispose();
   }
 

@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:excel/excel.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../activation.dart';
+import '../admin_import.dart';
 import '../db.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -1064,6 +1068,7 @@ class ImportHistoryScreen extends StatefulWidget {
 class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
   List<ImportRecord> _records = [];
   bool _loading = true;
+  bool _checking = false;
 
   @override
   void initState() {
@@ -1080,12 +1085,90 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
     });
   }
 
+  /// Revisi BC: tombol "Periksa kiriman" — tarik kiriman admin
+  /// SEKARANG (tanpa menunggu detak pemeriksaan berkala), lalu
+  /// muat ulang daftar dan beri tahu hasilnya.
+  Future<void> _checkNow() async {
+    if (_checking) return;
+    setState(() => _checking = true);
+    final before = _records.length;
+    await AdminImportProcessor.checkAndProcess(ActivationService());
+    await _load();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    final arrived = _records.length > before;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(arrived
+            ? 'Kiriman baru dari admin sudah diimpor.'
+            : 'Tidak ada kiriman baru dari admin.'),
+      ),
+    );
+  }
+
+  /// Revisi BC: pulihkan kelompok berkas kiriman admin dari
+  /// cadangannya — data pelanggan berkas ini diimpor ulang
+  /// sehingga kelompoknya tampil lagi di Pilih File.
+  Future<void> _restore(ImportRecord r) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tambahkan ke daftar file?'),
+        content: Text(
+          'Data berkas "${r.fileName}" dari admin akan diimpor '
+          'ulang dari cadangan di perangkat ini, sehingga '
+          'kelompok berkasnya tampil lagi di Pilih File. '
+          'Pelanggan yang sudah ada akan diperbarui.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tambahkan'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      final f = File(r.payloadPath);
+      if (!await f.exists()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Berkas cadangan tidak ditemukan di perangkat.')),
+        );
+        return;
+      }
+      final res = await restoreAdminImport(r, await f.readAsBytes());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Berkas ditambahkan kembali: ${res.added} baru, '
+              '${res.updated} diperbarui.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memulihkan berkas: $e')),
+      );
+    }
+  }
+
   /// Hapus satu catatan setelah geseran dikonfirmasi user (Revisi Z):
   /// keluarkan baris dari daftar lebih dulu (syarat Dismissible), lalu
   /// hapus baris import_history-nya dan muat ulang. HANYA catatan
   /// riwayat — data pelanggan hasil import tidak disentuh.
   Future<void> _deleteRecord(ImportRecord r) async {
     setState(() => _records.removeWhere((e) => e.id == r.id));
+    // Revisi BC: penghapusan SENGAJA catatan kiriman admin
+    // ikut menghapus berkas cadangannya.
+    if (r.isAdmin) await deleteAdminImportPayload(r);
     if (r.id != null) await AppDb.deleteImportRecord(r.id!);
     _load();
   }
@@ -1097,6 +1180,10 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
   Future<void> _deleteAll() async {
     final ok = await confirmDeleteAllImportHistoryDialog(context);
     if (!ok || !mounted) return;
+    // Revisi BC: cadangan kiriman admin ikut dibersihkan.
+    for (final r in _records) {
+      if (r.isAdmin) await deleteAdminImportPayload(r);
+    }
     await AppDb.deleteAllImportHistory();
     _load();
   }
@@ -1113,6 +1200,18 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
               Row(
                 children: [
                   const Expanded(child: ScreenTitle('Riwayat Import')),
+                  // Revisi BC: periksa kiriman admin sekarang.
+                  IconButton(
+                    onPressed: _checking ? null : _checkNow,
+                    icon: _checking
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.cloud_download_outlined),
+                    tooltip: 'Periksa kiriman dari admin',
+                  ),
                   // Revisi Z: tombol hapus semua, hanya tampil bila
                   // daftar tidak kosong.
                   if (!_loading && _records.isNotEmpty)
@@ -1165,6 +1264,7 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
                                   style: TextStyle(color: TmColors.text),
                                 ),
                                 subtitle: Text(
+                                  '${r.isAdmin ? 'Dari admin • ' : ''}'
                                   '${r.sheetName} • '
                                   'Total ${r.total} • Ditambahkan ${r.added} • '
                                   'Diperbarui ${r.updated} • Dilewati ${r.skipped} • '
@@ -1173,9 +1273,27 @@ class _ImportHistoryScreenState extends State<ImportHistoryScreen> {
                                     color: TmColors.textDim,
                                   ),
                                 ),
-                                trailing: Icon(
-                                  Icons.chevron_right,
-                                  color: TmColors.textDim,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // Revisi BC: pulihkan kelompok
+                                    // berkas kiriman admin ke daftar
+                                    // file dari cadangannya.
+                                    if (r.isAdmin && r.payloadPath.isNotEmpty)
+                                      IconButton(
+                                        icon: Icon(
+                                          Icons.restore_outlined,
+                                          color: TmColors.accent,
+                                        ),
+                                        tooltip:
+                                            'Tambahkan ke daftar file',
+                                        onPressed: () => _restore(r),
+                                      ),
+                                    Icon(
+                                      Icons.chevron_right,
+                                      color: TmColors.textDim,
+                                    ),
+                                  ],
                                 ),
                                 onTap: () => Navigator.push(
                                   context,

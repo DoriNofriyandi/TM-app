@@ -12,7 +12,7 @@ class AppDb {
     final dir = await getDatabasesPath();
     _db = await openDatabase(
       '$dir/tm.db',
-      version: 8,
+      version: 9,
       onCreate: (d, v) async {
         await _createCustomers(d);
         await _createBills(d);
@@ -73,6 +73,23 @@ class AppDb {
           // Revisi AM: jam janji bayar pada catatan status.
           await d.execute(
             "ALTER TABLE visit_status ADD COLUMN promise_time TEXT DEFAULT ''",
+          );
+        }
+        if (oldV < 9) {
+          // Revisi BC: asal catatan Riwayat Import ('local' /
+          // 'admin') + cadangan berkas kiriman admin agar bisa
+          // dipulihkan walau kelompok berkasnya terhapus.
+          await d.execute(
+            "ALTER TABLE import_history ADD COLUMN origin TEXT DEFAULT 'local'",
+          );
+          await d.execute(
+            "ALTER TABLE import_history ADD COLUMN payload_path TEXT DEFAULT ''",
+          );
+          await d.execute(
+            "ALTER TABLE import_history ADD COLUMN mapping_json TEXT DEFAULT ''",
+          );
+          await d.execute(
+            "ALTER TABLE import_history ADD COLUMN period TEXT DEFAULT ''",
           );
         }
       },
@@ -139,7 +156,11 @@ class AppDb {
       skipped INTEGER DEFAULT 0,
       failed INTEGER DEFAULT 0,
       detail TEXT DEFAULT '',
-      created_at TEXT DEFAULT ''
+      created_at TEXT DEFAULT '',
+      origin TEXT DEFAULT 'local',
+      payload_path TEXT DEFAULT '',
+      mapping_json TEXT DEFAULT '',
+      period TEXT DEFAULT ''
     )''');
 
   static Future<void> _createTemplates(Database d) => d.execute('''
@@ -378,11 +399,12 @@ class AppDb {
   /// dengan source_file = [raw] (aktif maupun arsip) beserta seluruh
   /// tagihan mereka, satu transaksi. Konsisten dengan aturan geser-
   /// hapus Revisi K: dokumen struk tersimpan dan print_log TIDAK ikut
-  /// dihapus — keduanya snapshot historis. Entri Riwayat Import yang
-  /// nama berkasnya sama dengan kelompok itu ikut dihapus agar
+  /// dihapus — keduanya snapshot historis. Entri Riwayat Import LOKAL
+  /// yang nama berkasnya sama dengan kelompok itu ikut dihapus agar
   /// konsisten (untuk kelompok berkas biasa nama berkas = [raw] =
   /// label tampilnya; kelompok '' dan [kSourceManual] tidak punya
-  /// entri riwayat yang cocok).
+  /// entri riwayat yang cocok). Entri kiriman ADMIN dikecualikan
+  /// sejak Revisi BC (lihat di bawah).
   static Future<void> deleteSourceGroup(String raw) async {
     final d = await db;
     final label = sourceFileLabel(raw);
@@ -394,9 +416,14 @@ class AppDb {
         whereArgs: [raw],
       );
       await txn.delete('customers', where: 'source_file = ?', whereArgs: [raw]);
+      // Revisi BC: catatan kiriman ADMIN tidak ikut dihapus —
+      // catatan itu (beserta cadangan berkasnya) adalah jalan
+      // memulihkan kelompok ini dari Riwayat Import. Catatan
+      // lokal tetap dihapus seperti sebelumnya (Revisi X).
       await txn.delete(
         'import_history',
-        where: 'file_name = ? OR file_name = ?',
+        where: "(file_name = ? OR file_name = ?) AND "
+            "(origin IS NULL OR origin <> 'admin')",
         whereArgs: [raw, label],
       );
     });

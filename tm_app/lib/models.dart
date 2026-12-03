@@ -247,6 +247,15 @@ class ImportRecord {
   final int failed;
   final String createdAt;
 
+  /// Revisi BC: asal catatan — 'local' (impor sendiri) atau
+  /// 'admin' (kiriman TM Admin). Catatan admin membawa cadangan
+  /// berkas + pemetaan agar kelompoknya bisa dipulihkan dari
+  /// Riwayat Import walau terhapus dari sheet Pilih File.
+  final String origin;
+  final String payloadPath;
+  final String mappingJson;
+  final String period;
+
   const ImportRecord({
     this.id,
     required this.fileName,
@@ -257,7 +266,13 @@ class ImportRecord {
     required this.skipped,
     required this.failed,
     required this.createdAt,
+    this.origin = 'local',
+    this.payloadPath = '',
+    this.mappingJson = '',
+    this.period = '',
   });
+
+  bool get isAdmin => origin == 'admin';
 
   factory ImportRecord.fromMap(Map<String, Object?> m) => ImportRecord(
         id: m['id'] as int?,
@@ -269,6 +284,10 @@ class ImportRecord {
         skipped: (m['skipped'] as num?)?.toInt() ?? 0,
         failed: (m['failed'] as num?)?.toInt() ?? 0,
         createdAt: (m['created_at'] ?? '').toString(),
+        origin: (m['origin'] ?? 'local').toString(),
+        payloadPath: (m['payload_path'] ?? '').toString(),
+        mappingJson: (m['mapping_json'] ?? '').toString(),
+        period: (m['period'] ?? '').toString(),
       );
 
   Map<String, Object?> toMap() => {
@@ -281,6 +300,10 @@ class ImportRecord {
         'skipped': skipped,
         'failed': failed,
         'created_at': createdAt,
+        'origin': origin,
+        'payload_path': payloadPath,
+        'mapping_json': mappingJson,
+        'period': period,
       };
 }
 
