@@ -1441,6 +1441,9 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
   `5ee02e3666e2ae76b0b563b7e1aa1592e2d2abba3854dc35ffa3ea53b6e78dac`.
   Build memakai shim qemu `gen_snapshot` dan init script Gradle compileSdk 37
   yang sudah ada; signing, kode aplikasi, shim, dan init script TIDAK diubah.
+  Build ulang dari HEAD `71759d5` (kode aplikasi identik dengan `28c1804`,
+  beda hanya STATUS.md) juga sukses dalam 142,6 s memakai cache Gradle;
+  ketiga APK identik byte-per-byte (SHA-256 sama seperti di atas).
 - Build di VM DN tetap tidak bisa (RAM host penuh) — jangan dicoba lagi;
   jalur build = HP user.
 
