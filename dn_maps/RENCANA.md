@@ -550,14 +550,14 @@ peta (di atas panel bawah lipat, posisi FAB lama): Lokasi Terkini
 tab bawah). DICATAT dulu saja; implementasi menunggu aba-aba user
 bersama Revisi 9+10.
 
-## 21. REVISI 12 — Hapus badge VIP di header Menu, tetap
-tampilkan "Beli Sekarang (VIP)" (DICATAT 2026-12-05 16:15 WIB —
+## 21. REVISI 12 — Hapus badge VIP di header Menu + hapus baris
+"Beli Sekarang (VIP)" (DICATAT 2026-12-05 16:15 WIB —
 implementasi DITAHAN, menunggu aba-aba user)
 
 Permintaan user (screenshot tab Menu): hilangkan tulisan VIP, terus
-tampilkan Beli Sekarang VIP. Lencana hijau "VIP" di kanan header
-"DN Maps - v2.0.0" (more_screen.dart ~baris 83) dihapus. Baris
-"Beli Sekarang (VIP)" tetap tampil seperti sekarang (subjudul
-"Segera hadir — monetisasi belum diputuskan", ketuk → pesan "VIP
-belum tersedia di v2.0.0."). DICATAT dulu saja; implementasi
-menunggu aba-aba user bersama Revisi 9–11.
+tampilkan Beli Sekarang VIP — lalu dikoreksi 16:16: "beli sekarang
+juga hapus". Lencana hijau "VIP" di kanan header "DN Maps -
+v2.0.0" (more_screen.dart ~baris 83) dihapus. Baris "Beli Sekarang
+(VIP)" JUGA dihapus seluruhnya — tidak ada lagi jejak VIP/Beli
+Sekarang di Menu. DICATAT dulu saja; implementasi menunggu aba-aba
+user bersama Revisi 9–11.
