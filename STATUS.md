@@ -159,6 +159,10 @@ Laporan user 2026-12-05 16:50: aplikasi force close pas tentukan titik terus tap
 - **Perbaikan**: `KeepRunningService.onStartCommand` kini memanggil `MockEngine.ensureNotificationChannel(this)` SEBELUM `startForeground`. Satu baris, di titik crash persis.
 - **Verifikasi**: perbaikan Kotlin tidak bisa dibuktikan lewat flutter test (tidak ada emulator di VM) — WAJIB uji di HP asli setelah build: tentukan titik → Mulai → aplikasi tidak FC dan notifikasi persisten "DN Maps — Lokasi palsu aktif" muncul. Ikut di-push bersama catatan ini; blok build baru diserahkan ke user.
 
+## Revisi 14 DN Maps — 4 Ikon Kecil di Menu Awal Disusun ke Atas (oleh DN, 2026-12-05 sore; SELESAI dikode)
+
+Permintaan user 2026-12-05 17:32: "untuk tampilan icon di menu awal buat keatas jangan menyamping" — 4 ikon kecil Revisi 11 (Lokasi Terkini, Joystick, Favorit, Jenis Peta) yang tadinya berbaris horizontal di bawah peta kini disusun vertikal ke atas (Column, kanan bawah peta, di atas panel bawah lipat). Ikon tetap 24px tanpa background. Analyze bersih, test 56/56. Blok build b2aa8de (Revisi 13) diganti blok baru yang memuat Revisi 14.
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

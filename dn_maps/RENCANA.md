@@ -600,6 +600,15 @@ teleport selalu gagal sebelum sampai ke service. Perbaikan:
 ensureNotificationChannel(this) dipanggil SEBELUM startForeground di
 onStartCommand. WAJIB uji di HP asli setelah build (Mulai → tidak FC
 + notifikasi persisten muncul).
+
+## 23. REVISI 14 — 4 ikon kecil menu awal disusun ke ATAS
+(SELESAI dikode 2026-12-05 17:32 WIB)
+
+Permintaan user: ikon di menu awal (Lokasi Terkini, Joystick,
+Favorit, Jenis Peta — Revisi 11) jangan menyamping, buat ke atas.
+Perubahan: Row → Column di home_screen.dart (posisi tetap kanan
+bawah peta, di atas panel bawah lipat); ikon tetap 24px tanpa
+background. Analyze bersih, test 56/56.
 SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
 analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
 (VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak

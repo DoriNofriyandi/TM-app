@@ -492,15 +492,16 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                // Baris 4 ikon kecil tanpa background (Revisi 11) —
-                // tampil permanen di paling bawah peta, di atas panel
+                // Kolom 4 ikon kecil tanpa background (Revisi 11,
+                // Revisi 14: disusun ke ATAS, bukan menyamping) —
+                // tampil permanen di kanan bawah peta, di atas panel
                 // bawah lipat. FAB/speed-dial Revisi 8 dihapus.
-                // (Rute & Pengaturan tidak masuk baris ini: sudah ada
+                // (Rute & Pengaturan tidak masuk kolom ini: sudah ada
                 // di tab bawah.)
                 Positioned(
                   right: 16,
                   bottom: _collapsedSheetPx + 12,
-                  child: Row(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _bareIcon(
