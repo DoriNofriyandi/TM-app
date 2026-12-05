@@ -93,6 +93,14 @@ Permintaan user 2026-12-05 15:13 (dengan screenshot tab Banyak Rute dari build R
 
 **Catatan build DN Maps Revisi 1-4 (OpenCode, HEAD `bbceec8`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 483,7 s (log `~/tm-build-release-dnmaps-r14.log`), tanpa kegagalan lint (perbaikan `tools:ignore="MockLocation"` dari build sebelumnya tetap ada). Arm64 disalin ke `/sdcard/Download/DN-Maps-release-arm64.apk`: 19.643.073 byte, package `com.dn.fakegps` v2.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `e5a42da5433e89146e7fc602c381310fcbefeab7bbbc0ad1a96296373cfb3575`. Varian lain: `app-armeabi-v7a-release.apk` 17.459.645 byte, SHA-256 `627f5c36e0bd493a24a3e185431292f4d08c8d9fd086cebe29a822755b7e10b8`; `app-x86_64-release.apk` 20.944.021 byte, SHA-256 `2549c872276faeca16b7938a461796e9cdb91acacc2d69f6959b8e9aa423eb9e`. Build ini memuat Revisi 1 (pilihan peta Biasa/Satelit), 2 (Banyak Rute garis lurus + kelola titik via tap pin, chip dihapus), 3 (Tambang→Menu, tema bawaan Fintech Terang, hapus PIN/Umpan Balik/Kebijakan Privasi), dan 4 (hapus mode Navigasi; bottom nav 3 tab). Tidak perlu debug fallback. Init script compileSdk 37, shim qemu, dan wrapper CMake/Ninja tidak diubah.
 
+## Revisi 7 DN Maps — Peta Default OSM Klasik + Satelit Saja (oleh DN, 2026-12-05 sore; DICATAT, menunggu aba-aba user untuk dikode)
+
+Permintaan user 2026-12-05 15:39 (dengan screenshot aplikasi referensi): tampilan peta default bisakah seperti contoh — peta berwarna ala Google Maps (lahan hijau, air biru, label tempat berwarna).
+
+- **TEMUAN 15:41 — CARTO minta API key**: saat membuat contoh visual dari ubin asli, ketiga gaya CartoDB (Voyager/Positron/Dark Matter) ternyata mengembalikan ubin watermark "API KEY REQUIRED" — tidak bisa dipakai gratis tanpa daftar key.
+- **Perbandingan visual dibuat dari ubin asli 6 gaya yang berfungsi** (`dn_maps/docs/perbandingan-gaya-peta.jpg`, lokasi sama di Karawang): CyclOSM, Esri Jalan, OSM Humanitarian, Topografi (OpenTopoMap), OSM Klasik, Satelit (Esri).
+- **KEPUTUSAN FINAL user 15:46: default = OSM Klasik** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), **pilihan hanya 2: Biasa (OSM Klasik) + Satelit (Esri)** — tidak ada gaya tambahan. Kode Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum di-push) karena CartoDB butuh API key. Implementasi OSM Klasik sebagai default menunggu aba-aba user ("catet dulu revisinya").
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

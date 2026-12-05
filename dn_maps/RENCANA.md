@@ -444,6 +444,22 @@ ikon my_location di peta tab Banyak Rute (kanan atas); diketuk → peta
 pindah ke lokasi asli saat ini (`refreshRealPosition` + zoom 16).
 Dikerjakan bareng Revisi 5 dalam satu paket kirim berikutnya.
 
+## 16. REVISI 7 — Peta default OSM Klasik + Satelit saja (DICATAT 2026-12-05 15:39 WIB — menunggu aba-aba user untuk dikode)
+
+Permintaan user (screenshot aplikasi referensi): peta default seperti
+contoh — berwarna ala Google Maps. TEMUAN 15:41: ketiga gaya CartoDB
+(Voyager/Positron/Dark Matter) ternyata minta API key — ubin asli
+yang diunduh berisi watermark "API KEY REQUIRED", jadi tidak bisa
+dipakai tanpa daftar key gratis. Perbandingan visual dibuat dari ubin
+asli 6 gaya yang berfungsi (dn_maps/docs/perbandingan-gaya-peta.jpg,
+Karawang): CyclOSM, Esri Jalan, OSM Humanitarian, Topografi
+(OpenTopoMap), OSM Klasik, Satelit (Esri). KEPUTUSAN FINAL user
+15:46: default = OSM Klasik
+(https://tile.openstreetmap.org/{z}/{x}/{y}.png), pilihan hanya 2:
+Biasa (OSM Klasik) + Satelit (Esri) — tanpa gaya tambahan. Kode
+Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum
+di-push). Implementasi menunggu aba-aba user ("catet dulu").
+
 **SELESAI dikode (subagen DN, 2026-12-05 sore)** — `routes_screen.dart`:
 helper `_goToRealLocation` + tombol kotak my_location kanan atas peta;
 tes widget baru (ikon ada, diketuk tanpa crash). Verifikasi bareng
