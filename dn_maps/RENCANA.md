@@ -585,6 +585,21 @@ v2.0.0" (more_screen.dart ~baris 83) dihapus. Baris "Beli Sekarang
 (VIP)" JUGA dihapus seluruhnya — tidak ada lagi jejak VIP/Beli
 Sekarang di Menu. DICATAT dulu saja; implementasi menunggu aba-aba
 user bersama Revisi 9–11.
+
+## 22. REVISI 13 — Perbaiki force close saat tap Mulai (channel
+notifikasi belum dibuat) (DIKERJAKAN LANGSUNG 2026-12-05 16:50 WIB)
+
+Laporan user: FC pas tentukan titik terus tap Mulai (APK baru
+Revisi 7–12). Penyebab: KeepRunningService.onStartCommand memanggil
+startForeground dengan notifikasi channel 'dn_maps', tapi channel
+itu belum pernah dibuat saat pertama kali Mulai (hanya dibuat di
+MockEngine.notify()/buildNotification(), yang tidak terpanggil di
+jalur teleport) → RemoteServiceException "invalid channel" → FC.
+Baru muncul setelah perbaikan mock Revisi 8, karena sebelumnya
+teleport selalu gagal sebelum sampai ke service. Perbaikan:
+ensureNotificationChannel(this) dipanggil SEBELUM startForeground di
+onStartCommand. WAJIB uji di HP asli setelah build (Mulai → tidak FC
++ notifikasi persisten muncul).
 SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
 analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
 (VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak

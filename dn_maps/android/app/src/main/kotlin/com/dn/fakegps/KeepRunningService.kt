@@ -29,6 +29,12 @@ class KeepRunningService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Revisi 13: channel 'dn_maps' HARUS dibuat dulu — startForeground
+        // dengan notifikasi yang channel-nya belum ada membuat aplikasi
+        // force close ("Bad notification for startForeground: invalid
+        // channel"). Crash ini baru muncul setelah perbaikan mock Revisi 8,
+        // karena sebelumnya teleport selalu gagal sebelum sampai ke sini.
+        MockEngine.ensureNotificationChannel(this)
         startForeground(NOTIFICATION_ID, buildNotification())
         return START_STICKY
     }
