@@ -214,6 +214,65 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// Simpan titik target sebagai favorit (Revisi 16: tombol bintang
+  /// di baris Lokasi Target dikembalikan atas permintaan user 18:20 —
+  /// sempat dihapus 15:21 atas permintaannya juga).
+  Future<void> _toggleFavorite() async {
+    final point = _selectedPoint;
+    if (point == null) {
+      showDnSnackBar(context, 'Pilih titik dulu di peta.');
+      return;
+    }
+    final favs = await widget.store.loadFavorites();
+    if (!mounted) return;
+    final exists = favs.any((f) =>
+        (f.lat - point.latitude).abs() < 0.00001 &&
+        (f.lng - point.longitude).abs() < 0.00001);
+    if (exists) {
+      showDnSnackBar(context, 'Titik ini sudah ada di favorit.');
+      return;
+    }
+    final name = await _askName(context, 'Nama favorit');
+    if (name == null || name.isEmpty) return;
+    await widget.store.addFavorite(
+      Favorite(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        lat: point.latitude,
+        lng: point.longitude,
+        createdAt: DateTime.now(),
+      ),
+    );
+    if (!mounted) return;
+    showDnSnackBar(context, 'Ditambahkan ke favorit.');
+  }
+
+  Future<String?> _askName(BuildContext context, String title) async {
+    final c = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Nama'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    return res;
+  }
+
   void _toggleMapType() {
     final current = _engine.settings.mapType;
     final next =
@@ -632,6 +691,7 @@ class _HomeScreenState extends State<HomeScreen> {
             'Lokasi Target',
             targetText,
             targetPlus,
+            onStar: target == null ? null : _toggleFavorite,
           ),
           if (_sheetExpanded) ...[
             const SizedBox(height: 12),
@@ -685,6 +745,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String address,
     String? plusCode, {
     VoidCallback? onEdit,
+    VoidCallback? onStar,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,6 +780,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        if (onStar != null)
+          IconButton(
+            icon: const Icon(Icons.star_border),
+            tooltip: 'Simpan ke favorit',
+            color: DnColors.accent,
+            onPressed: onStar,
+          ),
         if (onEdit != null)
           FilledButton(
             onPressed: onEdit,

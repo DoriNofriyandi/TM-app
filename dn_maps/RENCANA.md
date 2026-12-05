@@ -622,6 +622,22 @@ gaya (osm/esri), fallback sekali ke OSM bila ubin utama gagal,
 unduhan offline ke folder osm. Gaya tetap Revisi 7 (Biasa OSM
 Klasik, Satelit Esri). Analyze bersih, test 60/60. Wajib uji di HP:
 Satelit → citra satelit; Biasa → peta jalan.
+
+## 25. REVISI 16 — Kembalikan bintang di Lokasi Target + Berhenti
+dari notifikasi benar-benar berhenti (SELESAI dikode 2026-12-05
+18:20 WIB)
+
+Permintaan user: (a) balikin tombol bintang di baris Lokasi Target;
+(b) beri notif saat fake GPS mulai dan bisa diberhentikan dari
+notif. (a) _toggleFavorite + _askName + onStar dipulihkan persis
+seperti sebelum e88f011. (b) Notifikasi persisten + aksi "Berhenti"
+sudah ada sejak v1, tapi ditemukan celah: stop dari notifikasi hanya
+di sisi native — timer Dart (1 detik) menyalakan lagi mock dan UI
+tetap aktif. Perbaikan: _DnMapsAppState jadi WidgetsBindingObserver,
+baca ulang aksi peluncur setiap resumed → _engine.stop(). Analyze
+bersih, test 60/60. Wajib uji di HP: bintang → tersimpan di Favorit;
+Mulai → notif muncul → "Berhenti" di notif → mock berhenti, notif
+hilang, UI tidak aktif.
 SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
 analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
 (VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak

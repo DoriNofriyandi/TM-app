@@ -172,6 +172,14 @@ Laporan user 2026-12-05 18:15: "jika milih tampilan satelit peta tidak berubah".
 - **Perbaikan**: template pilihan kini diteruskan ke provider di home_screen + routes_screen (`CachedTileProvider(urlTemplate: tileUrlTemplateFor(...))`); cache tile dipisah per gaya (`<dir>/osm/...` vs `<dir>/esri/...`) supaya tile lama tidak tertukar; bila ubin utama gagal dimuat, dicoba sekali ke OSM Klasik (tanpa disimpan ke cache); unduhan offline ditulis ke folder `osm`. Gaya tetap sesuai keputusan Revisi 7: Biasa = OSM Klasik, Satelit = Esri.
 - **Verifikasi**: analyze bersih, test 60/60 (tes baru tile_cache). WAJIB uji di HP asli: pilih Satelit → peta berubah jadi citra satelit; kembali ke Biasa → peta jalan lagi. Catatan: cache tile lama (tanpa namespace) jadi yatim — tile diunduh ulang sekali setelah update.
 
+## Revisi 16 DN Maps — Kembalikan Tombol Bintang di Lokasi Target + Berhenti dari Notifikasi Benar-Benar Berhenti (oleh DN, 2026-12-05 sore; SELESAI dikode)
+
+Permintaan user 2026-12-05 18:20: (a) kembalikan tombol bintang di baris Lokasi Target; (b) beri notifikasi saat fake GPS sudah mulai dan bisa diberhentikan dari tampilan notif.
+
+- **(a) Bintang kembali**: `_toggleFavorite` + `_askName` + parameter `onStar` di `_locationRow` dipulihkan persis seperti sebelum dihapus (e88f011) — ketuk bintang → minta nama → titik target tersimpan ke Favorit (dicek duplikat dulu). Tombol ini sempat dihapus atas permintaan user 15:21, kini dikembalikan atas permintaannya 18:20.
+- **(b) Notifikasi sudah ada, tapi Berhenti-nya bocor**: notifikasi persisten "DN Maps — Lokasi palsu aktif" dengan aksi "Berhenti" sudah ada sejak v1 (KeepRunningService → MainActivity ACTION_STOP → `MockEngine.stop()` + `stopKeepRunning()`). Namun ditemukan celah nyata: bila aplikasi sudah berjalan, stop dari notifikasi hanya terjadi di sisi native — timer Dart (kirim ulang lokasi tiap 1 detik) akan menyalakan lagi mock dalam 1 detik dan UI tetap menampilkan status aktif. Perbaikan: `_DnMapsAppState` kini `WidgetsBindingObserver` — setiap aplikasi kembali ke depan (`resumed`), aksi peluncur dibaca ulang (`_handleLaunchAction` → `_engine.stop()`), sehingga stop dari notifikasi benar-benar menghentikan mock + timer + UI.
+- **Verifikasi**: analyze bersih, test 60/60. WAJIB uji di HP asli: (1) ketuk bintang di Lokasi Target → beri nama → muncul di Favorit; (2) Mulai → notifikasi persisten muncul → ketuk "Berhenti" di notifikasi → mock berhenti, notifikasi hilang, aplikasi menampilkan status tidak aktif.
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

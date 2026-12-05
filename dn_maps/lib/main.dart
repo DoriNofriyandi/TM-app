@@ -36,7 +36,8 @@ class DnMapsApp extends StatefulWidget {
   State<DnMapsApp> createState() => _DnMapsAppState();
 }
 
-class _DnMapsAppState extends State<DnMapsApp> {
+class _DnMapsAppState extends State<DnMapsApp>
+    with WidgetsBindingObserver {
   int _tab = 0;
   Timer? _scheduleTimer;
 
@@ -45,6 +46,7 @@ class _DnMapsAppState extends State<DnMapsApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Simpan pengaturan ke disk setiap kali berubah.
     _engine.onSettingsChanged = (s) => widget.store.saveSettings(s);
     // Notifikasi saat tiba di tujuan akhir.
@@ -67,8 +69,21 @@ class _DnMapsAppState extends State<DnMapsApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _scheduleTimer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Revisi 16: "Berhenti" dari notifikasi mengeksekusi stop di sisi
+    // native saat aplikasi sudah berjalan — tanpa ini, timer Dart
+    // (kirim ulang tiap 1 detik) akan menyalakan lagi mock yang baru
+    // dihentikan dan UI tetap menampilkan status aktif. Baca ulang
+    // aksi saat aplikasi kembali ke depan.
+    if (state == AppLifecycleState.resumed) {
+      _handleLaunchAction();
+    }
   }
 
   Future<void> _handleLaunchAction() async {
