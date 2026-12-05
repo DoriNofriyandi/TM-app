@@ -514,6 +514,15 @@ dimuat kembali ke peta, dihapus, dan dari tiap entri bisa "Simpan ke
 Profil" dan "Jadikan Jadwal" (penjadwal saat ini hanya teleport ke
 satu titik — perlu diperluas ke rute multi-titik). Dikerjakan
 setelah Revisi 8 selesai.
+SELESAI dikode (subagen DN, 2026-12-05 sore; commit 1607490;
+analyze bersih, test 54/54): Lokasi Terkini kanan bawah peta, ikon
+Riwayat di atasnya; model `SavedRoute` + kunci `route_history`;
+rute selesai tersimpan otomatis via `onMultiRouteFinished`;
+`LocationProfile`/`ScheduleEntry` menyimpan daftar titik opsional
+(`routePoints` + mode + kecepatan; `lat`/`lng` tetap titik awal);
+Profil rute diketuk → rutenya jalan; jadwal rute dijalankan
+penjadwal; layar `route_history_screen.dart` (muat kembali, Simpan
+ke Profil, Jadikan Jadwal, Hapus).
 
 ## 19. REVISI 10 — Navigasi ala iPhone (pill mengambang) + semua
 bentuk jadi bulat (DICATAT 2026-12-05 16:06 WIB — implementasi
@@ -533,6 +542,12 @@ yang di-hardcode ikut diseragamkan. Tombol lingkaran terpisah di
 contoh TIDAK ditambahkan (peta sudah punya search bar). Dikerjakan
 bareng Revisi 9 oleh satu agen berurutan (Revisi 9 dulu, lalu
 Revisi 10); verifikasi gabungan, lalu push.
+SELESAI dikode (subagen DN, 2026-12-05 sore; commit f56d45e;
+analyze bersih, test 56/56): nav pill mengambang ala iPhone
+(kapsul 64px, margin 16/12, bayangan, latar 88% + blur, tab aktif
+highlight pill abu-abu) di slot bottomNavigationBar agar tidak
+menutupi panel bawah; `dnCorner` 4 → 20 dan semua sudut kotak
+tersisa diseragamkan; `bottomNavigationBarTheme` dihapus.
 
 ## 20. REVISI 11 — Hapus FAB, tampilkan langsung 4 ikon kecil
 tanpa background di bawah peta (DICATAT 2026-12-05 16:14 WIB —
@@ -549,6 +564,13 @@ peta (di atas panel bawah lipat, posisi FAB lama): Lokasi Terkini
 (layers). Rute dan Pengaturan tidak masuk baris ini (sudah ada di
 tab bawah). DICATAT dulu saja; implementasi menunggu aba-aba user
 bersama Revisi 9+10.
+SELESAI dikode (subagen DN, 2026-12-05 sore; commit b3fbcdc;
+analyze bersih, test 55/55): FAB + speed-dial Revisi 8 dihapus
+total; baris permanen 4 ikon kecil 24px tanpa background di paling
+bawah peta (Lokasi Terkini, Joystick hijau bila aktif, Favorit,
+Jenis Peta); callback onOpenRoutes/onOpenSettings dihapus, Builder
+di main.dart tetap dipertahankan; perbaikan mock Revisi 8 tidak
+disentuh.
 
 ## 21. REVISI 12 — Hapus badge VIP di header Menu + hapus baris
 "Beli Sekarang (VIP)" (DICATAT 2026-12-05 16:15 WIB —
@@ -561,3 +583,7 @@ v2.0.0" (more_screen.dart ~baris 83) dihapus. Baris "Beli Sekarang
 (VIP)" JUGA dihapus seluruhnya — tidak ada lagi jejak VIP/Beli
 Sekarang di Menu. DICATAT dulu saja; implementasi menunggu aba-aba
 user bersama Revisi 9–11.
+SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
+analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
+(VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak
+VIP/Beli Sekarang di Menu.
