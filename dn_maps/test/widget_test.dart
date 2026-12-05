@@ -193,6 +193,21 @@ void main() {
     expect(route.pointCount, 3);
   });
 
+  testWidgets('Menu tanpa VIP / Beli Sekarang (Revisi 12)',
+      (tester) async {
+    await pumpShell(tester);
+
+    await tester.tap(find.text('Menu'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('Profil Lokasi'), findsOneWidget);
+    expect(find.text('Jadwal Otomatis'), findsOneWidget);
+    expect(find.text('VIP'), findsNothing);
+    expect(find.text('Beli Sekarang (VIP)'), findsNothing);
+    expect(find.textContaining('Beli Sekarang'), findsNothing);
+  });
+
   testWidgets('Baris 4 ikon kecil tampil permanen tanpa FAB (Revisi 11)',
       (tester) async {
     await pumpShell(tester);

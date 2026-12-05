@@ -80,34 +80,10 @@ class MoreScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    color: DnColors.money,
-                    child: Text(
-                      'VIP',
-                      style: TextStyle(
-                        color: DnColors.card,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
-            MenuRow(
-              icon: Icons.workspace_premium,
-              title: 'Beli Sekarang (VIP)',
-              subtitle: 'Segera hadir — monetisasi belum diputuskan',
-              iconColor: DnColors.money,
-              onTap: () => showDnSnackBar(
-                context,
-                'VIP belum tersedia di v2.0.0.',
-              ),
-            ),
             MenuRow(
               icon: Icons.person_pin_circle,
               title: 'Profil Lokasi',
