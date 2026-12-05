@@ -499,7 +499,8 @@ Perbaikan Kotlin wajib diuji di HP asli (Mulai → lokasi palsu
 aktif). Menunggu push + build Aluna.
 
 ## 18. REVISI 9 — Lokasi Terkini ke bawah + ikon Riwayat Rute
-(DICATAT 2026-12-05 16:05 WIB — dikerjakan setelah Revisi 8)
+(DICATAT 2026-12-05 16:05 WIB — implementasi DITAHAN atas
+permintaan user 16:09, menunggu revisi lanjutan)
 
 Permintaan user (screenshot tab Banyak Rute): ikon Lokasi Terkini
 pindah ke BAWAH (saat ini kanan atas peta, `Positioned right: 12,
@@ -513,3 +514,22 @@ dimuat kembali ke peta, dihapus, dan dari tiap entri bisa "Simpan ke
 Profil" dan "Jadikan Jadwal" (penjadwal saat ini hanya teleport ke
 satu titik — perlu diperluas ke rute multi-titik). Dikerjakan
 setelah Revisi 8 selesai.
+
+## 19. REVISI 10 — Navigasi ala iPhone (pill mengambang) + semua
+bentuk jadi bulat (DICATAT 2026-12-05 16:06 WIB — implementasi
+DITAHAN atas permintaan user 16:09, menunggu revisi lanjutan)
+
+Permintaan user (screenshot contoh nav iPhone ala WhatsApp): UI
+navigasi seperti contoh — bar pill mengambang — dan semua bentuk
+tab diubah, jangan kotak lagi, serasi dengan gaya ini. Nav bawah
+baru: pill mengambang (margin bawah + samping, bayangan lembut,
+latar semi-transparan/blur bila bisa), 3 tab (Lokasi, Banyak Rute,
+Menu), ikon + label, tab aktif ber-highlight pill abu-abu;
+menggantikan BottomNavigationBar biasa di main.dart. Semua bentuk
+jadi bulat: gaya kotak/boxy (Revisi 3, dnCorner = 4) dicabut untuk
+DN Maps — dnCorner dinaikkan (kisaran 20) sehingga kartu, tombol,
+panel bawah lipat, tombol peta, dan FAB ikut membulat; sudut kotak
+yang di-hardcode ikut diseragamkan. Tombol lingkaran terpisah di
+contoh TIDAK ditambahkan (peta sudah punya search bar). Dikerjakan
+bareng Revisi 9 oleh satu agen berurutan (Revisi 9 dulu, lalu
+Revisi 10); verifikasi gabungan, lalu push.
