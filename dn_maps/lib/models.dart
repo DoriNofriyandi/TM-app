@@ -173,8 +173,7 @@ class AppSettings {
     this.moveMode = 'walk',
     this.naturalMovement = true,
     this.dwellSeconds = 0,
-    this.pinEnabled = false,
-    this.theme = 'midnightNeon',
+    this.theme = 'fintechTerang',
     this.mapType = 'standard',
   });
 
@@ -189,7 +188,6 @@ class AppSettings {
   String moveMode; // 'walk' | 'bike' | 'drive'
   bool naturalMovement;
   int dwellSeconds;
-  bool pinEnabled;
   String theme;
   String mapType; // 'standard' | 'satellite'
 
@@ -209,7 +207,6 @@ class AppSettings {
     String? moveMode,
     bool? naturalMovement,
     int? dwellSeconds,
-    bool? pinEnabled,
     String? theme,
     String? mapType,
   }) => AppSettings(
@@ -224,7 +221,6 @@ class AppSettings {
     moveMode: moveMode ?? this.moveMode,
     naturalMovement: naturalMovement ?? this.naturalMovement,
     dwellSeconds: dwellSeconds ?? this.dwellSeconds,
-    pinEnabled: pinEnabled ?? this.pinEnabled,
     theme: theme ?? this.theme,
     mapType: mapType ?? this.mapType,
   );
@@ -241,7 +237,6 @@ class AppSettings {
     'moveMode': moveMode,
     'naturalMovement': naturalMovement,
     'dwellSeconds': dwellSeconds,
-    'pinEnabled': pinEnabled,
     'theme': theme,
     'mapType': mapType,
   };
@@ -258,8 +253,7 @@ class AppSettings {
     moveMode: json['moveMode'] as String? ?? 'walk',
     naturalMovement: json['naturalMovement'] as bool? ?? true,
     dwellSeconds: (json['dwellSeconds'] as num?)?.toInt() ?? 0,
-    pinEnabled: json['pinEnabled'] as bool? ?? false,
-    theme: json['theme'] as String? ?? 'midnightNeon',
+    theme: json['theme'] as String? ?? 'fintechTerang',
     mapType: json['mapType'] as String? ?? 'standard',
   );
 }

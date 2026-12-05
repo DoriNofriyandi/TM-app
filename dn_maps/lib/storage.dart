@@ -15,18 +15,18 @@ class AppStore {
   static const String keyHistory = 'history';
   static const String keyProfiles = 'profiles';
   static const String keySchedules = 'schedules';
-  static const String keyPinHash = 'pin_hash';
   static const String keyWidgetFavorite = 'widget_favorite';
   static const String keyTheme = 'theme';
 
   /// Semua kunci yang dikelola store ini.
+  /// (Revisi 3: kunci 'pin_hash' dihapus bersama fitur Kunci PIN;
+  /// nilai lama yang tersimpan di HP tidak lagi dibaca.)
   static const List<String> allKeys = [
     keySettings,
     keyFavorites,
     keyHistory,
     keyProfiles,
     keySchedules,
-    keyPinHash,
     keyWidgetFavorite,
     keyTheme,
   ];
@@ -152,23 +152,6 @@ class AppStore {
 
   Future<void> saveSchedules(List<ScheduleEntry> list) async {
     await _saveList(keySchedules, list, (e) => e.toJson());
-  }
-
-  // -- PIN -----------------------------------------------------------------
-
-  Future<String?> loadPinHash() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(keyPinHash);
-  }
-
-  Future<void> savePinHash(String hash) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(keyPinHash, hash);
-  }
-
-  Future<void> clearPin() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(keyPinHash);
   }
 
   // -- Widget & tema -------------------------------------------------------

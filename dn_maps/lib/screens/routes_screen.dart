@@ -5,13 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import '../geo.dart';
 import '../map_style.dart';
 import '../mock_engine.dart';
-import '../routing.dart';
 import '../theme.dart';
 import '../tile_cache.dart';
 import '../widgets.dart';
 
 /// Tab Banyak Rute — rute multi-titik: tap peta untuk menambah titik
 /// bernomor, slider kecepatan + mode, tombol Hapus / Pindah.
+///
+/// Revisi 2: jalur gerak TIDAK mengikuti jalan — garis lurus antar titik
+/// berurutan sesuai urutan tap (interpolasi great-circle). Tap pin di
+/// peta untuk menghapus titik atau memulai gerakan dari titik itu.
 class RoutesScreen extends StatefulWidget {
   final MovementEngine engine;
   const RoutesScreen({super.key, required this.engine});
@@ -22,36 +25,29 @@ class RoutesScreen extends StatefulWidget {
 
 class _RoutesScreenState extends State<RoutesScreen> {
   final MapController _mapController = MapController();
-  final _routing = RoutingService();
 
   final List<LatLng> _points = [];
   List<LatLng> _route = [];
   bool _busy = false;
-  bool _routingBusy = false;
 
   MovementEngine get _engine => widget.engine;
 
-  Future<void> _updateRoute() async {
+  /// Bangun jalur garis lurus antar titik berurutan (tanpa OSRM).
+  /// Titik interpolasi rapat (~10 m) supaya gerakan mesin halus.
+  void _updateRoute() {
     if (_points.length < 2) {
       setState(() => _route = []);
+      _engine.waypointIndices = {};
       return;
     }
-    setState(() => _routingBusy = true);
-    final r = await _routing.multiRoute(
-      _points,
-      _engine.settings.moveMode,
-    );
-    if (!mounted) return;
-    setState(() {
-      _route = r;
-      _routingBusy = false;
-      // Indeks waypoint untuk jeda otomatis: titik rute terdekat
-      // dengan tiap waypoint asli.
-      _engine.waypointIndices = _points
-          .map((w) => _nearestIndex(r, w))
-          .where((i) => i > 0 && i < r.length - 1)
-          .toSet();
-    });
+    final r = interpolateRoute(_points, 10);
+    setState(() => _route = r);
+    // Indeks waypoint untuk jeda otomatis: titik rute terdekat
+    // dengan tiap waypoint asli.
+    _engine.waypointIndices = _points
+        .map((w) => _nearestIndex(r, w))
+        .where((i) => i > 0 && i < r.length - 1)
+        .toSet();
   }
 
   int _nearestIndex(List<LatLng> route, LatLng w) {
@@ -73,6 +69,61 @@ class _RoutesScreenState extends State<RoutesScreen> {
       sum += haversineMeters(_route[i - 1], _route[i]);
     }
     return sum;
+  }
+
+  /// Label jarak kecil di bawah pin: jarak ke titik berikutnya;
+  /// titik terakhir menampilkan jarak dari titik sebelumnya.
+  String _pointDistanceLabel(int i) {
+    if (_points.length < 2) return '';
+    final next = i < _points.length - 1 ? i + 1 : i - 1;
+    final d = haversineMeters(_points[i], _points[next]);
+    return formatDistance(d, _engine.settings.distanceUnit);
+  }
+
+  /// Tap pin di peta: pilihan hapus titik atau mulai dari titik itu.
+  Future<void> _onPointTap(int i) async {
+    if (_engine.state == EngineState.multiRoute) {
+      showDnSnackBar(context, 'Berhenti dulu untuk mengubah titik.');
+      return;
+    }
+    final hasNext = i < _points.length - 1;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Titik ${i + 1}'),
+        content: Text(
+          'Lat: ${_points[i].latitude.toStringAsFixed(5)}\n'
+          'Lng: ${_points[i].longitude.toStringAsFixed(5)}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'hapus'),
+            child: Text(
+              'Hapus titik',
+              style: TextStyle(color: DnColors.dangerText),
+            ),
+          ),
+          if (hasNext)
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, 'mulai'),
+              child: const Text('Mulai dari titik ini'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'hapus') {
+      setState(() => _points.removeAt(i));
+      _updateRoute();
+    } else if (choice == 'mulai') {
+      setState(() => _points.removeRange(0, i));
+      _updateRoute();
+      await _start();
+    }
   }
 
   Future<void> _start() async {
@@ -103,7 +154,10 @@ class _RoutesScreenState extends State<RoutesScreen> {
               padding: const EdgeInsets.all(12),
               child: InfoBox(
                 'Tap peta untuk menambah titik pemberhentian '
-                '(${_points.length} titik). Titik akan dilewati berurutan.',
+                '(${_points.length} titik). Titik akan dilewati berurutan '
+                'lewat garis lurus.\n'
+                'Tap pin titik di peta untuk menghapus atau mulai dari '
+                'titik itu.',
               ),
             ),
             Expanded(
@@ -143,24 +197,51 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           for (var i = 0; i < _points.length; i++)
                             Marker(
                               point: _points[i],
-                              width: 36,
-                              height: 36,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.red,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '${i + 1}',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                              width: 72,
+                              height: 58,
+                              alignment: Alignment.topCenter,
+                              child: GestureDetector(
+                                onTap: () => _onPointTap(i),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: Colors.red,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Colors.white,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        '${i + 1}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      color: Colors.black54,
+                                      child: Text(
+                                        _pointDistanceLabel(i),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -168,13 +249,6 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       ),
                     ],
                   ),
-                  if (_routingBusy)
-                    const Positioned(
-                      top: 12,
-                      left: 0,
-                      right: 0,
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
                 ],
               ),
             ),
@@ -225,26 +299,6 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         ),
                     ],
                   ),
-                  if (_points.isNotEmpty)
-                    SizedBox(
-                      height: 36,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _points.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(width: 6),
-                        itemBuilder: (context, i) => Chip(
-                          label: Text('Titik ${i + 1}'),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: moving
-                              ? null
-                              : () {
-                                  setState(() => _points.removeAt(i));
-                                  _updateRoute();
-                                },
-                        ),
-                      ),
-                    ),
                   const SizedBox(height: 10),
                   Row(
                     children: [

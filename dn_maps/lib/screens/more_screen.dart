@@ -11,9 +11,10 @@ import 'profiles_screen.dart';
 import 'schedule_screen.dart';
 import 'settings_screen.dart';
 
-/// Tab Tambang — menu tambahan (model referensi DN Maps):
-/// VIP placeholder, Pin, Pengaturan, Opsi Pengembang, Umpan Balik,
-/// Tentang, Kebijakan Privasi + menu fitur baru DN Maps.
+/// Tab Menu — menu tambahan (model referensi DN Maps):
+/// VIP placeholder, Pengaturan, Opsi Pengembang, Tentang
+/// + menu fitur baru DN Maps.
+/// (Revisi 3: entri Pin, Umpan Balik & Kebijakan Privasi dihapus.)
 class MoreScreen extends StatelessWidget {
   final MovementEngine engine;
   final AppStore store;
@@ -158,20 +159,6 @@ class MoreScreen extends StatelessWidget {
               ),
             ),
             MenuRow(
-              icon: Icons.lock,
-              title: 'Pin',
-              subtitle: 'Kunci aplikasi dengan PIN',
-              onTap: () => _push(
-                context,
-                SettingsScreen(
-                  store: store,
-                  engine: engine,
-                  onChanged: onSettingsChanged,
-                  openPinSection: true,
-                ),
-              ),
-            ),
-            MenuRow(
               icon: Icons.settings,
               title: 'Pengaturan',
               subtitle: 'Ketinggian, akurasi, gerakan natural, dll.',
@@ -191,18 +178,6 @@ class MoreScreen extends StatelessWidget {
               onTap: () => _showDevInfo(context),
             ),
             MenuRow(
-              icon: Icons.feedback,
-              title: 'Umpan Balik',
-              subtitle: 'Kirim saran untuk DN Maps',
-              onTap: () => _showInfoDialog(
-                context,
-                'Umpan Balik',
-                'Punya saran fitur atau menemukan bug?\n\n'
-                'Ceritakan ke pengembang lewat WhatsApp / channel '
-                'yang biasa dipakai. Masukan bos selalu dibaca.',
-              ),
-            ),
-            MenuRow(
               icon: Icons.info,
               title: 'Tentang',
               subtitle: 'DN Maps v2.0.0 — Fake GPS',
@@ -210,25 +185,10 @@ class MoreScreen extends StatelessWidget {
                 context,
                 'Tentang DN Maps',
                 'DN Maps v2.0.0 — aplikasi Fake GPS.\n\n'
-                'Pilih titik di peta, teleport, navigasi rute, '
+                'Pilih titik di peta, teleport, banyak rute, '
                 'joystick, jadwal otomatis, GPX, dan peta offline.\n\n'
                 'Peta: OpenStreetMap (gratis, tanpa API key).\n'
                 'Dibuat dengan Flutter.',
-              ),
-            ),
-            MenuRow(
-              icon: Icons.privacy_tip,
-              title: 'Kebijakan Privasi',
-              subtitle: 'Data hanya tersimpan di HP ini',
-              onTap: () => _showInfoDialog(
-                context,
-                'Kebijakan Privasi',
-                'DN Maps menyimpan semua data (favorit, riwayat, '
-                'profil, jadwal, pengaturan) HANYA di HP pengguna.\n\n'
-                'Tidak ada akun, tidak ada server, tidak ada data '
-                'yang dikirim ke mana pun — kecuali tile peta dan '
-                'pencarian alamat yang diambil dari server '
-                'OpenStreetMap/Nominatim saat dibutuhkan.',
               ),
             ),
           ],

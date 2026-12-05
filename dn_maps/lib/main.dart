@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'mock_engine.dart';
 import 'mock_location.dart';
-import 'pin_lock.dart';
 import 'screens/home_screen.dart';
 import 'screens/more_screen.dart';
-import 'screens/navigation_screen.dart';
 import 'screens/routes_screen.dart';
 import 'screens/settings_screen.dart';
 import 'storage.dart';
@@ -48,7 +46,6 @@ class DnMapsApp extends StatefulWidget {
 
 class _DnMapsAppState extends State<DnMapsApp> {
   int _tab = 0;
-  bool _unlocked = false;
   Timer? _scheduleTimer;
 
   MovementEngine get _engine => widget.engine;
@@ -56,7 +53,6 @@ class _DnMapsAppState extends State<DnMapsApp> {
   @override
   void initState() {
     super.initState();
-    _unlocked = !_engine.settings.pinEnabled;
     // Simpan pengaturan ke disk setiap kali berubah.
     _engine.onSettingsChanged = (s) => widget.store.saveSettings(s);
     // Notifikasi saat tiba di tujuan akhir.
@@ -123,21 +119,9 @@ class _DnMapsAppState extends State<DnMapsApp> {
       builder: (context, _, _) => MaterialApp(
         title: 'DN Maps',
         theme: buildDnTheme(),
-        home: _unlocked ? _shell() : _pinGate(),
+        home: _shell(),
         debugShowCheckedModeBanner: false,
       ),
-    );
-  }
-
-  Widget _pinGate() {
-    return PinScreen(
-      title: 'DN Maps',
-      subtitle: 'Masukkan PIN untuk membuka aplikasi.',
-      onSubmit: (pin) async {
-        final ok = await PinLockService(widget.store).verify(pin);
-        if (ok && mounted) setState(() => _unlocked = true);
-        return ok;
-      },
     );
   }
 
@@ -149,7 +133,7 @@ class _DnMapsAppState extends State<DnMapsApp> {
           HomeScreen(
             engine: _engine,
             store: widget.store,
-            onOpenRoutes: () => _goTab(2),
+            onOpenRoutes: () => _goTab(1),
             onOpenSettings: () {
               Navigator.push(
                 context,
@@ -163,7 +147,6 @@ class _DnMapsAppState extends State<DnMapsApp> {
               );
             },
           ),
-          NavigationScreen(engine: _engine),
           RoutesScreen(engine: _engine),
           MoreScreen(
             engine: _engine,
@@ -181,16 +164,12 @@ class _DnMapsAppState extends State<DnMapsApp> {
             label: 'Lokasi',
           ),
           BottomNavigationBarItem(
-            icon: Icon(Icons.navigation),
-            label: 'Navigasi',
-          ),
-          BottomNavigationBarItem(
             icon: Icon(Icons.route),
             label: 'Banyak Rute',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.menu),
-            label: 'Tambang',
+            label: 'Menu',
           ),
         ],
       ),

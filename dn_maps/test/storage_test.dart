@@ -12,8 +12,8 @@ void main() {
 
   group('settings', () {
     test('roundtrip', () async {
-      // Bawaan dulu bila belum pernah disimpan.
-      expect((await store.loadSettings()).theme, 'midnightNeon');
+      // Bawaan dulu bila belum pernah disimpan (Revisi 3: Fintech Terang).
+      expect((await store.loadSettings()).theme, 'fintechTerang');
       expect((await store.loadSettings()).speedKmh, 5);
 
       final custom = AppSettings(
@@ -27,8 +27,8 @@ void main() {
         moveMode: 'bike',
         naturalMovement: false,
         dwellSeconds: 30,
-        pinEnabled: true,
         theme: 'emeraldGlass',
+        mapType: 'satellite',
       );
       await store.saveSettings(custom);
       final loaded = await store.loadSettings();
@@ -42,8 +42,8 @@ void main() {
       expect(loaded.moveMode, 'bike');
       expect(loaded.naturalMovement, isFalse);
       expect(loaded.dwellSeconds, 30);
-      expect(loaded.pinEnabled, isTrue);
       expect(loaded.theme, 'emeraldGlass');
+      expect(loaded.mapType, 'satellite');
     });
   });
 
@@ -157,16 +157,6 @@ void main() {
     });
   });
 
-  group('pin', () {
-    test('simpan, baca, hapus', () async {
-      expect(await store.loadPinHash(), isNull);
-      await store.savePinHash('abc123');
-      expect(await store.loadPinHash(), 'abc123');
-      await store.clearPin();
-      expect(await store.loadPinHash(), isNull);
-    });
-  });
-
   group('widget & tema', () {
     test('widget favorite & tema roundtrip', () async {
       await store.saveWidgetFavorite('{"id":"f1","name":"Monas"}');
@@ -181,11 +171,9 @@ void main() {
 
   test('clearAll menghapus semua kunci', () async {
     await store.saveSettings(AppSettings(speedKmh: 9));
-    await store.savePinHash('hash');
     await store.saveTheme('royalHitamEmas');
     await store.clearAll();
     expect((await store.loadSettings()).speedKmh, 5);
-    expect(await store.loadPinHash(), isNull);
     expect(await store.loadTheme(), isNull);
   });
 }

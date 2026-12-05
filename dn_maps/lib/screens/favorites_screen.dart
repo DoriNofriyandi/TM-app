@@ -16,7 +16,7 @@ String _fmtDate(DateTime d) =>
 
 /// Favorit & Riwayat — tap item untuk memakai titiknya.
 /// Bila [onPick] diisi (dibuka dari tab Lokasi), tap memilih titik di peta;
-/// bila null (dibuka dari Tambang), tap langsung teleport.
+/// bila null (dibuka dari Menu), tap langsung teleport.
 class FavoritesScreen extends StatefulWidget {
   final AppStore store;
   final MovementEngine engine;

@@ -200,9 +200,9 @@ DnPalette dnPaletteFor(DnThemeChoice c) => switch (c) {
       DnThemeChoice.cyberTerminal => DnPalette.cyberTerminal,
     };
 
-/// Tema aktif (bawaan: Midnight Neon — sama seperti TM).
+/// Tema aktif (bawaan: Fintech Terang — keputusan bos Revisi 3).
 final ValueNotifier<DnThemeChoice> dnTheme =
-    ValueNotifier<DnThemeChoice>(DnThemeChoice.midnightNeon);
+    ValueNotifier<DnThemeChoice>(DnThemeChoice.fintechTerang);
 
 DnPalette get dnPalette => dnPaletteFor(dnTheme.value);
 

@@ -57,6 +57,43 @@ void main() {
       expect(interpolateRoute([p], 100), [p]);
       expect(interpolateRoute([], 100), isEmpty);
     });
+
+    test('multi-waypoint: urutan tap dipertahankan, lewati titik tengah', () {
+      // Revisi 2: Banyak Rute memakai garis lurus antar titik berurutan.
+      const a = LatLng(-6.1754, 106.8272);
+      const b = LatLng(-6.1800, 106.8300);
+      const c = LatLng(-6.1900, 106.8400);
+      final points = interpolateRoute([a, b, c], 100);
+      expect(points.first, a);
+      expect(points.last, c);
+      // Titik tengah b dilewati (dalam 1 m — bukan dihindari).
+      var iB = 0;
+      var bestDist = double.infinity;
+      for (var i = 0; i < points.length; i++) {
+        final d = haversineMeters(points[i], b);
+        if (d < bestDist) {
+          bestDist = d;
+          iB = i;
+        }
+      }
+      expect(bestDist, lessThan(1.0));
+      // Urutan: titik terdekat b ada di tengah rute, bukan di ujung.
+      expect(iB, greaterThan(0));
+      expect(iB, lessThan(points.length - 1));
+      // Semua titik hasil berada di garis lurus a-b atau b-c:
+      // jarak tegak lurus (cross-track) mendekati nol.
+      for (final p in points) {
+        final dAB = haversineMeters(a, b);
+        final dAP = haversineMeters(a, p);
+        final dPB = haversineMeters(p, b);
+        final dBC = haversineMeters(b, c);
+        final dBP = haversineMeters(b, p);
+        final dPC = haversineMeters(p, c);
+        final onAB = (dAP + dPB - dAB).abs() < 1.0;
+        final onBC = (dBP + dPC - dBC).abs() < 1.0;
+        expect(onAB || onBC, isTrue);
+      }
+    });
   });
 
   group('truncateCoordinate', () {

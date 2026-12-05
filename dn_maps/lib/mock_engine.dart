@@ -370,38 +370,3 @@ class MovementEngine extends ChangeNotifier {
     super.dispose();
   }
 }
-
-/// copyWith untuk AppSettings (field-nya final — perubahan pengaturan
-/// selalu lewat objek baru + [MovementEngine.updateSettings]).
-extension AppSettingsCopy on AppSettings {
-  AppSettings copyWith({
-    double? altitude,
-    double? accuracy,
-    int? decimals,
-    String? distanceUnit,
-    bool? randomize,
-    double? randomRadius,
-    bool? stopWithoutOpening,
-    double? speedKmh,
-    String? moveMode,
-    bool? naturalMovement,
-    int? dwellSeconds,
-    bool? pinEnabled,
-    String? theme,
-  }) =>
-      AppSettings(
-        altitude: altitude ?? this.altitude,
-        accuracy: accuracy ?? this.accuracy,
-        decimals: decimals ?? this.decimals,
-        distanceUnit: distanceUnit ?? this.distanceUnit,
-        randomize: randomize ?? this.randomize,
-        randomRadius: randomRadius ?? this.randomRadius,
-        stopWithoutOpening: stopWithoutOpening ?? this.stopWithoutOpening,
-        speedKmh: speedKmh ?? this.speedKmh,
-        moveMode: moveMode ?? this.moveMode,
-        naturalMovement: naturalMovement ?? this.naturalMovement,
-        dwellSeconds: dwellSeconds ?? this.dwellSeconds,
-        pinEnabled: pinEnabled ?? this.pinEnabled,
-        theme: theme ?? this.theme,
-      );
-}

@@ -1,4 +1,4 @@
-// Smoke test: shell DN Maps (4 tab) bisa dibangun.
+// Smoke test: shell DN Maps (3 tab, Revisi 4) bisa dibangun.
 // MethodChannel mock location dijawab default (tidak aktif) supaya
 // HomeScreen tidak menggantung pada plugin native.
 import 'dart:io';
@@ -33,7 +33,7 @@ void main() {
     );
   });
 
-  testWidgets('Shell 4 tab tampil', (tester) async {
+  testWidgets('Shell 3 tab tampil', (tester) async {
     final engine = MovementEngine(
       MockLocationService(),
       settings: AppSettings.defaults(),
@@ -47,9 +47,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Lokasi'), findsWidgets);
-    expect(find.text('Navigasi'), findsOneWidget);
+    expect(find.text('Navigasi'), findsNothing);
     expect(find.text('Banyak Rute'), findsOneWidget);
-    expect(find.text('Tambang'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
+    expect(find.text('Tambang'), findsNothing);
     expect(find.text('Lokasi Saat Ini'), findsOneWidget);
     expect(find.text('Lokasi Target'), findsOneWidget);
   });

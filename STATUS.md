@@ -32,7 +32,7 @@ Bos menginstal APK v1 (build OpenCode), suka tampilannya, dan meminta pilihan ta
 - `flutter analyze` bersih; `flutter test` 43/43 (36 lama + 7 baru).
 - Menunggu build ulang release arm64 oleh OpenCode dari HEAD baru.
 
-## Revisi 2 DN Maps — Banyak Rute: Garis Lurus Antar Titik + Kelola Titik Lewat Tap Pin (oleh DN, 2026-12-05 siang; DICATAT dulu atas aba-aba user "catat dulu revisinya" — BELUM dikode)
+## Revisi 2 DN Maps — Banyak Rute: Garis Lurus Antar Titik + Kelola Titik Lewat Tap Pin (oleh DN, 2026-12-05 siang; SELESAI dikode, menunggu push + build)
 
 Permintaan user 2026-12-05 13:33 (dengan screenshot 15 titik): di menu Banyak Rute, perilaku saat ini: jalur gerak mengikuti jalan (OSRM, garis biru menempel jalan) + titik tampil sebagai pin bernomor di peta DAN baris chip "Titik 1 ×, Titik 2 ×, ..." yang bisa di-scroll ke kanan di bawah slider kecepatan.
 
@@ -40,23 +40,28 @@ Permintaan user 2026-12-05 13:33 (dengan screenshot 15 titik): di menu Banyak Ru
 - **Baris chip titik dihapus**: tidak ada lagi "Titik 1 ×, Titik 2 ×, ..." di bawah slider — tidak ada lagi scroll ke kanan walau titik banyak.
 - **Kelola titik lewat tap pin di peta**: mengetuk pin titik di peta memunculkan pilihan: **"Hapus titik"** (hapus titik itu dari daftar, jalur diperbarui) atau **"Mulai dari titik ini"** (gerakan dimulai dari titik itu, titik-titik sebelumnya dilewati/dihapus dari antrean).
 - **Tanda tanya TERJAWAB oleh contoh screenshot referensi (user, 13:34)**: nomor di pin peta **TETAP** — tiap pin bernomor + label jarak kecil di sampingnya ("33 m", "21 m", ... = jarak ke titik berikutnya). Panel bawah contoh referensi: total jarak ("Jarak: 1,5km"), ikon mode jalan/sepeda/mobil, slider kecepatan, tombol **Hapus** + **Pindah** saja — tanpa baris chip. Jadi pin tetap bernomor + label jarak, chip dihapus, panel bawah mengikuti contoh itu.
-- Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna).
+- **Dikerjakan (subagen DN, 2026-12-05 siang)**: `_updateRoute()` di `routes_screen.dart` kini memakai garis lurus `interpolateRoute` (~10 m) ganti OSRM — polyline + gerakan mesin mengikutinya; baris chip "Titik 1 × ..." dihapus; pin tetap bernomor + label jarak kecil (titik terakhir = jarak dari titik sebelumnya); tap pin membuka dialog **Hapus titik** / **Mulai dari titik ini** (mulai = buang titik-titik sebelumnya lalu gerakan dimulai dari titik itu); panel bawah tinggal total jarak + mode + slider + Hapus/Pindah. `routing.dart` (OSRM) dihapus karena tak terpakai lagi.
+- `flutter analyze` bersih; `flutter test` 43/43 (termasuk tes baru multi-waypoint garis lurus di `geo_test.dart`). Menunggu push + build ulang Aluna.
 
-## Revisi 3 DN Maps — "Tambang" jadi "Menu", Tema Bawaan Fintech Terang, Hapus Kunci Aplikasi + Umpan Balik + Kebijakan Privasi (oleh DN, 2026-12-05 siang; DICATAT dulu atas aba-aba user — BELUM dikode)
+## Revisi 3 DN Maps — "Tambang" jadi "Menu", Tema Bawaan Fintech Terang, Hapus Kunci Aplikasi + Umpan Balik + Kebijakan Privasi (oleh DN, 2026-12-05 siang; SELESAI dikode, menunggu push + build)
 
 Permintaan user 2026-12-05 13:37:
 
 - **"Tambang" → "Menu"**: label tab bawah ke-4 diganti dari "Tambang" menjadi "Menu" (main.dart + komentar terkait).
 - **Tema bawaan Fintech Terang**: tema default aplikasi diganti dari Midnight Neon menjadi Fintech Terang (AppSettings theme bawaan, dnTheme bawaan, dan reset "Hapus semua data" ikut Fintech Terang). Pemilih 6 tema tetap ada.
 - **Hapus fungsi kunci aplikasi**: fitur Kunci PIN dihapus seluruhnya — bagian Kunci PIN di Pengaturan, layar buat PIN, pemeriksaan PIN saat aplikasi dibuka, dan file pendukungnya (pin_lock.dart + kunci tersimpan).
-- **Hapus "Umpan Balik" dan "Kebijakan Privasi"**: dua entri itu dihapus dari tab Menu (Tambang). Entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang, Tentang.
-- Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna, digabung dengan Revisi 1 + 2 yang masih tertahan).
+- **Hapus "Umpan Balik" dan "Kebijakan Privasi"**: dua entri itu dihapus dari tab Menu (Tambang). Entri lain tetap: Beli Sekarang (VIP), Pengaturan, Opsi Pengembang, Tentang. (Entri "Pin" ikut terhapus — bagian dari fungsi kunci aplikasi.)
+- **Dikerjakan (subagen DN, 2026-12-05 siang)**: label tab bawah "Tambang" → "Menu"; tema bawaan jadi Fintech Terang (`AppSettings.theme`, `dnTheme`, reset "Hapus semua data") — pemilih 6 tema tetap; fungsi Kunci PIN dihapus seluruhnya (seksi di Pengaturan, layar PIN, gerbang PIN di `main.dart`, `lib/pin_lock.dart`, `keyPinHash` di `AppStore` + entri "Pin" di tab Menu; ekstensi `AppSettingsCopy` yang sudah mati di `mock_engine.dart` ikut dibersihkan); entri "Umpan Balik" + "Kebijakan Privasi" dihapus dari tab Menu.
+- `flutter analyze` bersih; `flutter test` 43/43 (smoke test shell + roundtrip pengaturan diperbarui). Menunggu push + build ulang Aluna.
 
-## Revisi 4 DN Maps — Hapus Mode Navigasi (oleh DN, 2026-12-05 siang; DICATAT dulu — lalu user berkata "itu saja dulu build", jadi Revisi 1–4 DIKERJAKAN + BUILD)
+## Revisi 4 DN Maps — Hapus Mode Navigasi (oleh DN, 2026-12-05 siang; SELESAI dikode, menunggu push + build)
 
 Permintaan user 2026-12-05 13:40: **hilangkan mode Navigasi** — tab Navigasi dihapus dari aplikasi (navigasi awal → tujuan mengikuti jalan tidak lagi ada). Bottom nav tinggal 3 tab: Lokasi, Banyak Rute, Menu. Layar NavigationScreen + entri nav-nya dihapus; fungsi rute di engine yang dipakai Banyak Rute tetap dipertahankan.
 
 **Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan Revisi 1 (sudah dikode), 2, 3, 4 sekaligus, lalu push + build ulang oleh Aluna.
+
+- **Dikerjakan (subagen DN, 2026-12-05 siang)**: `lib/screens/navigation_screen.dart` dihapus; `main.dart` tanpa tab Navigasi (IndexedStack + BottomNavigationBar tinggal Lokasi/Banyak Rute/Menu, `onOpenRoutes` kini ke tab 1); fungsi `startRoute`/`_tick` di engine dipertahankan (dipakai Banyak Rute + replay GPX).
+- `flutter analyze` bersih; `flutter test` 43/43 (smoke test shell diperbarui ke 3 tab). Menunggu push + build ulang Aluna.
 
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 

@@ -366,7 +366,7 @@ tampilan peta: Satelit atau Biasa.
 - Push: repo TM-app, folder `dn_maps/`, commit `[DN] Revisi 1 DN Maps`.
   Build APK berikutnya oleh Aluna dari HEAD baru.
 
-## 11. REVISI 2 — Banyak Rute: garis lurus antar titik + kelola titik lewat tap pin (DICATAT 2026-12-05 13:33 WIB — BELUM dikode)
+## 11. REVISI 2 — Banyak Rute: garis lurus antar titik + kelola titik lewat tap pin (SELESAI dikode 2026-12-05 siang — verifikasi: analyze bersih, test 43/43)
 
 Permintaan user (dengan screenshot 15 titik): di menu Banyak Rute, jalur
 gerak jangan mengikuti jalan, tapi mengikuti pola titik yang ditentukan
@@ -379,33 +379,33 @@ jalan. Tanda tanya TERJAWAB oleh contoh screenshot referensi (user,
 titik berikutnya); panel bawah: total jarak, ikon mode, slider kecepatan,
 tombol Hapus + Pindah saja — tanpa baris chip.
 
-Implementasi yang direncanakan (saat aba-aba "kerjakan" datang):
-`routes_screen.dart` — `_updateRoute()` untuk multi-rute memakai garis
-lurus (interpolasi great-circle antar titik berurutan) ganti OSRM;
-hapus baris chip titik; tap marker membuka dialog Hapus titik / Mulai
+Implementasi (selesai): `routes_screen.dart` — `_updateRoute()` untuk
+multi-rute memakai garis lurus (`interpolateRoute` ~10 m) ganti OSRM;
+baris chip titik dihapus; tap marker membuka dialog Hapus titik / Mulai
 dari titik ini; hapus titik memperbarui jalur; "Mulai dari titik ini"
 memangkas titik-titik sebelumnya lalu memulai gerakan dari titik itu.
-Tes: jalur lurus antar titik (urutan tap dipertahankan), hapus titik,
-mulai dari titik tengah.
+Pin tetap bernomor + label jarak kecil. `routing.dart` (OSRM) dihapus.
+Tes: jalur lurus antar titik (urutan tap dipertahankan, lewati titik
+tengah) di `geo_test.dart`.
 
-## 12. REVISI 3 — "Tambang" jadi "Menu", tema bawaan Fintech Terang, hapus kunci aplikasi + Umpan Balik + Kebijakan Privasi (DICATAT 2026-12-05 13:37 WIB — BELUM dikode)
+## 12. REVISI 3 — "Tambang" jadi "Menu", tema bawaan Fintech Terang, hapus kunci aplikasi + Umpan Balik + Kebijakan Privasi (SELESAI dikode 2026-12-05 siang — verifikasi: analyze bersih, test 43/43)
 
-Permintaan user: (1) label tab bawah ke-4 "Tambang" → "Menu"; (2) tema
-bawaan aplikasi Fintech Terang (ganti bawaan Midnight Neon di
+Dikerjakan: (1) label tab bawah ke-4 "Tambang" → "Menu"; (2) tema
+bawaan aplikasi Fintech Terang (bawaan Midnight Neon diganti di
 `AppSettings`, `dnTheme`, dan reset Hapus semua data — pemilih 6 tema
-tetap); (3) hapus fungsi kunci aplikasi (Kunci PIN): seksi di Pengaturan,
-layar PIN, cek PIN saat buka aplikasi, `pin_lock.dart` + kunci tersimpan;
-(4) hapus entri "Umpan Balik" dan "Kebijakan Privasi" dari tab Menu
-(entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang,
-Tentang). Dikerjakan bareng Revisi 1 + 2 saat aba-aba datang.
+tetap); (3) fungsi kunci aplikasi (Kunci PIN) dihapus seluruhnya: seksi
+di Pengaturan, layar PIN, gerbang PIN di `main.dart`, `pin_lock.dart`,
+`keyPinHash` + entri "Pin" di tab Menu; (4) entri "Umpan Balik" dan
+"Kebijakan Privasi" dihapus dari tab Menu (entri lain tetap: Beli
+Sekarang (VIP), Pengaturan, Opsi Pengembang, Tentang).
 
-## 13. REVISI 4 — Hapus mode Navigasi (DICATAT 2026-12-05 13:40 WIB)
+## 13. REVISI 4 — Hapus mode Navigasi (SELESAI dikode 2026-12-05 siang — verifikasi: analyze bersih, test 43/43)
 
-Permintaan user: hilangkan mode Navigasi — tab Navigasi dihapus, bottom
-nav tinggal 3 tab (Lokasi, Banyak Rute, Menu). `NavigationScreen` +
-entri nav-nya dihapus; fungsi rute engine yang dipakai Banyak Rute tetap.
+Dikerjakan: tab Navigasi dihapus, bottom nav tinggal 3 tab (Lokasi,
+Banyak Rute, Menu). `NavigationScreen` dihapus; `main.dart` tanpa entri
+nav (juga `onOpenRoutes` kini ke tab 1); fungsi rute engine yang dipakai
+Banyak Rute + replay GPX tetap dipertahankan.
 
-**Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan
-Revisi 1–4 sekaligus, verifikasi (`flutter analyze` bersih +
-`flutter test` lolos semua, termasuk perbaikan smoke test shell yang
-semula 4 tab), rebase ke HEAD terbaru, push, lalu Aluna build ulang.
+**Aba-aba build (user, 13:40): "oke itu saja dulu build"** — Revisi
+1–4 selesai dikode dan terverifikasi; tinggal rebase ke HEAD terbaru,
+push, lalu Aluna build ulang.

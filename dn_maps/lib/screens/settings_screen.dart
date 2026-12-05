@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../map_style.dart';
 import '../mock_engine.dart';
 import '../models.dart';
-import '../pin_lock.dart';
 import '../storage.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -11,19 +10,17 @@ import '../widgets.dart';
 /// Halaman Pengaturan — meniru referensi DN Maps + tambahan DN Maps:
 /// ketinggian, akurasi, koordinat potong, satuan jarak, acak posisi,
 /// berhenti tanpa buka emulator, hapus data, gerakan natural, jeda
-/// otomatis, PIN lock, pemilih tema.
+/// otomatis, pemilih tema.
 class SettingsScreen extends StatefulWidget {
   final AppStore store;
   final MovementEngine engine;
   final VoidCallback onChanged;
-  final bool openPinSection;
 
   const SettingsScreen({
     super.key,
     required this.store,
     required this.engine,
     required this.onChanged,
-    this.openPinSection = false,
   });
 
   @override
@@ -32,23 +29,11 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late AppSettings _s;
-  final _pinKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _s = widget.engine.settings;
-    if (widget.openPinSection) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final ctx = _pinKey.currentContext;
-        if (ctx != null) {
-          Scrollable.ensureVisible(
-            ctx,
-            duration: const Duration(milliseconds: 300),
-          );
-        }
-      });
-    }
   }
 
   void _apply(AppSettings s) {
@@ -187,43 +172,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             60,
             (v) => _apply(_s.copyWith(dwellSeconds: v.round())),
           ),
-          const SectionTitle('Keamanan'),
-          Card(
-            key: _pinKey,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.lock, color: DnColors.accent),
-                  title: const Text('Kunci PIN'),
-                  subtitle: Text(
-                    _s.pinEnabled
-                        ? 'Aktif — aplikasi terkunci saat dibuka'
-                        : 'Tidak aktif',
-                  ),
-                  trailing: Switch(
-                    value: _s.pinEnabled,
-                    onChanged: (v) {
-                      if (v) {
-                        _setPin();
-                      } else {
-                        _disablePin();
-                      }
-                    },
-                  ),
-                ),
-                if (_s.pinEnabled)
-                  ListTile(
-                    leading: const Icon(Icons.key),
-                    title: const Text('Ubah PIN'),
-                    trailing: Icon(
-                      Icons.chevron_right,
-                      color: DnColors.textDim,
-                    ),
-                    onTap: _setPin,
-                  ),
-              ],
-            ),
-          ),
           const SectionTitle('Data'),
           Card(
             child: ListTile(
@@ -233,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(color: DnColors.dangerText),
               ),
               subtitle: const Text(
-                'Favorit, riwayat, profil, jadwal, PIN & pengaturan',
+                'Favorit, riwayat, profil, jadwal & pengaturan',
               ),
               onTap: _clearAll,
             ),
@@ -241,8 +189,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
           InfoBox(
             'DN Maps v2.0.0 • Fake GPS\n'
-            'Peta: OpenStreetMap / Esri Satelit • Rute: OSRM • '
-            'Cari alamat: Nominatim\n'
+            'Peta: OpenStreetMap / Esri Satelit • Rute: garis lurus '
+            'antar titik • Cari alamat: Nominatim\n'
             'Semua data hanya tersimpan di HP ini.',
           ),
         ],
@@ -250,46 +198,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _setPin() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PinScreen(
-          title: 'Buat PIN baru',
-          subtitle: 'PIN 4 digit untuk membuka DN Maps.',
-          onSubmit: (pin) async {
-            await PinLockService(widget.store).setPin(pin);
-            _apply(_s.copyWith(pinEnabled: true));
-            if (mounted) Navigator.pop(context);
-            return true;
-          },
-        ),
-      ),
-    );
-  }
-
-  Future<void> _disablePin() async {
-    final ok = await confirmDialog(
-      context,
-      'Matikan kunci PIN?',
-      'Aplikasi tidak lagi meminta PIN saat dibuka.',
-    );
-    if (!ok) return;
-    await PinLockService(widget.store).clear();
-    _apply(_s.copyWith(pinEnabled: false));
-  }
-
   Future<void> _clearAll() async {
     final ok = await confirmDialog(
       context,
       'Hapus semua data?',
-      'Favorit, riwayat, profil, jadwal, PIN, dan pengaturan '
+      'Favorit, riwayat, profil, jadwal, dan pengaturan '
       'akan dihapus. Tindakan ini tidak bisa dibatalkan.',
       yesLabel: 'Hapus',
     );
     if (!ok) return;
     await widget.store.clearAll();
-    await saveDnTheme(DnThemeChoice.midnightNeon);
+    await saveDnTheme(DnThemeChoice.fintechTerang);
     _apply(AppSettings.defaults());
     if (mounted) showDnSnackBar(context, 'Semua data sudah dihapus.');
   }
