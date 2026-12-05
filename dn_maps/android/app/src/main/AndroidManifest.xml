@@ -1,7 +1,12 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Mock location (wajib): aplikasi harus dipilih sebagai mock location app
-         di Developer Options. -->
-    <uses-permission android:name="android.permission.ACCESS_MOCK_LOCATION" />
+         di Developer Options. Izin ini sengaja dipertahankan di build release;
+         lint MockLocation diabaikan karena aplikasi ini memang aplikasi mock
+         location (bukan sekadar test). -->
+    <uses-permission
+        android:name="android.permission.ACCESS_MOCK_LOCATION"
+        tools:ignore="MockLocation" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_LOCATION_EXTRA_COMMANDS" />
