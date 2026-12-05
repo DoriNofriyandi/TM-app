@@ -398,3 +398,14 @@ layar PIN, cek PIN saat buka aplikasi, `pin_lock.dart` + kunci tersimpan;
 (4) hapus entri "Umpan Balik" dan "Kebijakan Privasi" dari tab Menu
 (entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang,
 Tentang). Dikerjakan bareng Revisi 1 + 2 saat aba-aba datang.
+
+## 13. REVISI 4 — Hapus mode Navigasi (DICATAT 2026-12-05 13:40 WIB)
+
+Permintaan user: hilangkan mode Navigasi — tab Navigasi dihapus, bottom
+nav tinggal 3 tab (Lokasi, Banyak Rute, Menu). `NavigationScreen` +
+entri nav-nya dihapus; fungsi rute engine yang dipakai Banyak Rute tetap.
+
+**Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan
+Revisi 1–4 sekaligus, verifikasi (`flutter analyze` bersih +
+`flutter test` lolos semua, termasuk perbaikan smoke test shell yang
+semula 4 tab), rebase ke HEAD terbaru, push, lalu Aluna build ulang.

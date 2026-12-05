@@ -52,6 +52,12 @@ Permintaan user 2026-12-05 13:37:
 - **Hapus "Umpan Balik" dan "Kebijakan Privasi"**: dua entri itu dihapus dari tab Menu (Tambang). Entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang, Tentang.
 - Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna, digabung dengan Revisi 1 + 2 yang masih tertahan).
 
+## Revisi 4 DN Maps — Hapus Mode Navigasi (oleh DN, 2026-12-05 siang; DICATAT dulu — lalu user berkata "itu saja dulu build", jadi Revisi 1–4 DIKERJAKAN + BUILD)
+
+Permintaan user 2026-12-05 13:40: **hilangkan mode Navigasi** — tab Navigasi dihapus dari aplikasi (navigasi awal → tujuan mengikuti jalan tidak lagi ada). Bottom nav tinggal 3 tab: Lokasi, Banyak Rute, Menu. Layar NavigationScreen + entri nav-nya dihapus; fungsi rute di engine yang dipakai Banyak Rute tetap dipertahankan.
+
+**Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan Revisi 1 (sudah dikode), 2, 3, 4 sekaligus, lalu push + build ulang oleh Aluna.
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).
