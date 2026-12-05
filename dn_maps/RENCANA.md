@@ -461,7 +461,9 @@ Karawang): CyclOSM, Esri Jalan, OSM Humanitarian, Topografi
 (https://tile.openstreetmap.org/{z}/{x}/{y}.png), pilihan hanya 2:
 Biasa (OSM Klasik) + Satelit (Esri) — tanpa gaya tambahan. Kode
 Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum
-di-push). Implementasi menunggu aba-aba user ("catet dulu").
+di-push). SELESAI dikode (DN, 2026-12-05 sore) saat user meminta APK
+revisi: template Biasa Positron → OSM Klasik (map_style.dart + tes);
+analyze bersih, test 56/56; ikut di-push bersama Revisi 9–12.
 
 ## 17. REVISI 8 — Perbaiki mock location tidak berjalan + FAB kecil
 dengan aksi mengambang (DICATAT + DIKERJAKAN 2026-12-05 15:53 WIB)

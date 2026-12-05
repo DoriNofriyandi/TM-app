@@ -1,17 +1,19 @@
 /// Gaya tampilan peta DN Maps: Biasa atau Satelit.
 ///
-/// Biasa memakai ubin CartoDB Positron (terang, bersih, modern),
-/// Satelit memakai citra Esri World Imagery — keduanya gratis tanpa
-/// API key. Pilihan tersimpan di [AppSettings.mapType]
-/// ('standard' | 'satellite'). Revisi 5: tema aplikasi tunggal
-/// (terang, ala Google Maps), jadi tidak ada lagi varian ubin gelap.
+/// Biasa memakai ubin OSM Klasik (OpenStreetMap Standard), Satelit
+/// memakai citra Esri World Imagery — keduanya gratis tanpa API key.
+/// Pilihan tersimpan di [AppSettings.mapType]
+/// ('standard' | 'satellite'). Revisi 7: default OSM Klasik
+/// (keputusan user 2026-12-05 15:46) — CartoDB Positron/Voyager
+/// dicabut karena kini minta API key (ubinnya berisi watermark
+/// "API KEY REQUIRED").
 library;
 
 const String kMapTypeStandard = 'standard';
 const String kMapTypeSatellite = 'satellite';
 
-const String kCartoPositronTemplate =
-    'https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png';
+const String kOsmStandardTemplate =
+    'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const String kEsriSatelliteTemplate =
     'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 
@@ -20,7 +22,7 @@ const String kEsriSatelliteTemplate =
 String tileUrlTemplateFor(String mapType) =>
     mapType == kMapTypeSatellite
         ? kEsriSatelliteTemplate
-        : kCartoPositronTemplate;
+        : kOsmStandardTemplate;
 
 /// Label Indonesia untuk jenis peta.
 String mapTypeLabel(String mapType) =>

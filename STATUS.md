@@ -99,7 +99,8 @@ Permintaan user 2026-12-05 15:39 (dengan screenshot aplikasi referensi): tampila
 
 - **TEMUAN 15:41 — CARTO minta API key**: saat membuat contoh visual dari ubin asli, ketiga gaya CartoDB (Voyager/Positron/Dark Matter) ternyata mengembalikan ubin watermark "API KEY REQUIRED" — tidak bisa dipakai gratis tanpa daftar key.
 - **Perbandingan visual dibuat dari ubin asli 6 gaya yang berfungsi** (`dn_maps/docs/perbandingan-gaya-peta.jpg`, lokasi sama di Karawang): CyclOSM, Esri Jalan, OSM Humanitarian, Topografi (OpenTopoMap), OSM Klasik, Satelit (Esri).
-- **KEPUTUSAN FINAL user 15:46: default = OSM Klasik** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), **pilihan hanya 2: Biasa (OSM Klasik) + Satelit (Esri)** — tidak ada gaya tambahan. Kode Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum di-push) karena CartoDB butuh API key. Implementasi OSM Klasik sebagai default menunggu aba-aba user ("catet dulu revisinya").
+- **KEPUTUSAN FINAL user 15:46: default = OSM Klasik** (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`), **pilihan hanya 2: Biasa (OSM Klasik) + Satelit (Esri)** — tidak ada gaya tambahan. Kode Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum di-push) karena CartoDB butuh API key.
+- **SELESAI dikode (DN, 2026-12-05 sore)**: saat user meminta APK revisi ("nanti kasih revisi apk nya ya", 16:29), Revisi 7 ikut dikode supaya peta di build tidak menampilkan watermark API-key CartoDB — `map_style.dart`: template Biasa Positron → OSM Klasik; tes disesuaikan. Analyze bersih, test 56/56. Ikut di-push bersama Revisi 9–12.
 
 ## Revisi 8 DN Maps — Perbaiki Mock Location Tidak Berjalan + FAB Kecil dengan Aksi Mengambang (oleh DN, 2026-12-05 sore; SELESAI dikode, menunggu build)
 

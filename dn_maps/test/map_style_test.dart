@@ -4,14 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('tileUrlTemplateFor', () {
-    test('Biasa memakai ubin CartoDB Positron (Revisi 5)', () {
+    test('Biasa memakai ubin OSM Klasik (Revisi 7)', () {
       expect(
         tileUrlTemplateFor(kMapTypeStandard),
-        contains('basemaps.cartocdn.com'),
-      );
-      expect(
-        tileUrlTemplateFor(kMapTypeStandard),
-        contains('light_all'),
+        contains('tile.openstreetmap.org'),
       );
     });
 
