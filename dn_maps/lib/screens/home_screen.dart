@@ -14,9 +14,11 @@ import '../widgets.dart';
 import 'favorites_screen.dart';
 import 'search_screen.dart';
 
-/// Tab Lokasi — layar utama (meniru referensi DN Maps):
-/// kolom cari, peta OSM, pin target + titik lokasi asli, panel
-/// Lokasi Saat Ini & Lokasi Target (Plus Code), tombol Mulai/Berhenti.
+/// Tab Lokasi — layar utama (Revisi 5):
+/// bilah cari mengambang di atas peta, satu FAB aksi, pin target +
+/// titik lokasi asli berhalo, panel bawah berupa bottom sheet yang
+/// bisa dilipat (tertutup: Lokasi Target + Mulai; terbuka: detail
+/// lengkap). Tetap gaya kotak/boxy.
 class HomeScreen extends StatefulWidget {
   final MovementEngine engine;
   final AppStore store;
@@ -38,8 +40,13 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   static const LatLng _initialCenter = LatLng(-6.1754, 106.8272);
 
+  /// Tinggi panel bawah saat tertutup (dipakai juga untuk posisi FAB).
+  static const double _collapsedSheetPx = 180;
+
   final MapController _mapController = MapController();
   final _geo = GeocodingService();
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
 
   LatLng? _selectedPoint;
   String? _currentAddress;
@@ -47,6 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _mockAppEnabled = false;
   bool _busy = false;
   bool _joystickOn = false;
+  bool _sheetExpanded = false;
+  double _sheetMinSize = 0.25;
 
   MovementEngine get _engine => widget.engine;
 
@@ -57,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _engine.refreshRealPosition().then((_) => _loadCurrentAddress());
     _engine.addListener(_onEngineChanged);
     _engine.setJoystickHandlerSafe();
+    _sheetController.addListener(_onSheetSizeChanged);
   }
 
   void _onEngineChanged() {
@@ -64,8 +74,27 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {});
   }
 
+  void _onSheetSizeChanged() {
+    if (!_sheetController.isAttached || !mounted) return;
+    final expanded = _sheetController.size > 0.5;
+    if (expanded != _sheetExpanded) {
+      setState(() => _sheetExpanded = expanded);
+    }
+  }
+
+  void _toggleSheet() {
+    if (!_sheetController.isAttached) return;
+    _sheetController.animateTo(
+      _sheetExpanded ? _sheetMinSize : 0.85,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
+    _sheetController.removeListener(_onSheetSizeChanged);
+    _sheetController.dispose();
     _engine.removeListener(_onEngineChanged);
     super.dispose();
   }
@@ -91,6 +120,29 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _selectedPoint = point);
     _loadTargetAddress(point);
     if (moveMap) _mapController.move(point, 16);
+  }
+
+  Future<void> _goToRealLocation() async {
+    final p = await _engine.refreshRealPosition();
+    if (p != null) {
+      _mapController.move(p, 16);
+      _loadCurrentAddress();
+    }
+  }
+
+  void _openFavorites() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FavoritesScreen(
+          store: widget.store,
+          engine: _engine,
+          onPick: (p) {
+            _selectPoint(p, moveMap: true);
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleMock() async {
@@ -261,6 +313,103 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!ok) showDnSnackBar(context, 'Gagal menampilkan joystick.');
   }
 
+  /// Panel aksi — satu FAB membuka keenam aksi yang dulu berjejer
+  /// di kolom kanan peta (Revisi 5: peta jadi lega).
+  Future<void> _showActionPanel() async {
+    final settings = _engine.settings;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: DnColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(dnCorner),
+          topRight: Radius.circular(dnCorner),
+        ),
+      ),
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: DnColors.textFaint,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ListTile(
+              leading: Icon(Icons.my_location, color: DnColors.accent),
+              title: const Text('Lokasi saya'),
+              subtitle: const Text('Pindah peta ke posisi saat ini'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _goToRealLocation();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.star, color: DnColors.accent),
+              title: const Text('Favorit'),
+              subtitle: const Text('Favorit & Riwayat tersimpan'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _openFavorites();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.gamepad, color: DnColors.accent),
+              title: const Text('Joystick'),
+              subtitle: Text(
+                _joystickOn
+                    ? 'Aktif — tap untuk mematikan'
+                    : 'Tampil di atas aplikasi lain',
+              ),
+              trailing: _joystickOn
+                  ? Icon(Icons.check_circle, color: DnColors.accent)
+                  : null,
+              onTap: () {
+                Navigator.pop(ctx);
+                _toggleJoystick();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.route, color: DnColors.accent),
+              title: const Text('Rute'),
+              subtitle: const Text('Buka Banyak Rute'),
+              onTap: () {
+                Navigator.pop(ctx);
+                widget.onOpenRoutes();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.layers, color: DnColors.accent),
+              title: const Text('Jenis peta'),
+              subtitle: Text(
+                'Saat ini: ${mapTypeLabel(settings.mapType)} '
+                '— tap untuk beralih',
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _toggleMapType();
+              },
+            ),
+            ListTile(
+              leading: Icon(Icons.settings, color: DnColors.accent),
+              title: const Text('Pengaturan'),
+              onTap: () {
+                Navigator.pop(ctx);
+                widget.onOpenSettings();
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  }
+
   @override
   Widget build(BuildContext context) {
     final mockActive = _engine.state != EngineState.idle;
@@ -273,342 +422,356 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: MarqueeStrip(
-                onTap: () async {
-                  final picked = await showDnThemePicker(context);
-                  if (picked != null) await saveDnTheme(picked);
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: InkWell(
-                onTap: () async {
-                  final res = await Navigator.push<PlaceResult>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SearchScreen(),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final minSize =
+                (_collapsedSheetPx / constraints.maxHeight).clamp(0.18, 0.35);
+            _sheetMinSize = minSize;
+            return Stack(
+              children: [
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: _initialCenter,
+                    initialZoom: 15,
+                    onTap: (tapPosition, point) => _selectPoint(point),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate: tileUrlTemplateFor(settings.mapType),
+                      userAgentPackageName: 'com.dn.fakegps',
+                      tileProvider: CachedTileProvider(cacheDir: dnTileDir),
                     ),
-                  );
-                  if (res != null) _selectPoint(res.point, moveMap: true);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
-                  decoration: BoxDecoration(
-                    color: DnColors.card,
-                    border: Border.all(color: DnColors.fieldEdge),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search, color: DnColors.textDim),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Alamat atau GPS koordinat',
-                        style: TextStyle(color: DnColors.textDim),
+                    if (_engine.currentRoute.isNotEmpty)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: _engine.currentRoute,
+                            color: DnColors.accent,
+                            strokeWidth: 4,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (!_mockAppEnabled)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: MaterialBanner(
-                  content: const Text(
-                    'Aplikasi belum dipilih sebagai mock location app. '
-                    'Aktifkan di Developer Options.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () async {
-                        await _engine.mock.openDeveloperSettings();
-                        await _refreshMockAppStatus();
-                      },
-                      child: const Text('BUKA PENGATURAN'),
+                    MarkerLayer(
+                      markers: [
+                        if (real != null)
+                          Marker(
+                            point: real,
+                            width: 48,
+                            height: 48,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(0x332196F3),
+                                  ),
+                                ),
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: const Color(0xFF2196F3),
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (target != null)
+                          Marker(
+                            point: target,
+                            width: 48,
+                            height: 48,
+                            child: const Icon(
+                              Icons.location_pin,
+                              color: Colors.red,
+                              size: 48,
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-            Expanded(
-              child: Stack(
-                children: [
-                  FlutterMap(
-                    mapController: _mapController,
-                    options: MapOptions(
-                      initialCenter: _initialCenter,
-                      initialZoom: 15,
-                      onTap: (tapPosition, point) => _selectPoint(point),
-                    ),
+                // Bilah atas mengambang: marquee + cari + spanduk + Lat/Lng.
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      TileLayer(
-                        urlTemplate:
-                            tileUrlTemplateFor(settings.mapType),
-                        userAgentPackageName: 'com.dn.fakegps',
-                        tileProvider: CachedTileProvider(cacheDir: dnTileDir),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: MarqueeStrip(),
                       ),
-                      if (_engine.currentRoute.isNotEmpty)
-                        PolylineLayer(
-                          polylines: [
-                            Polyline(
-                              points: _engine.currentRoute,
-                              color: DnColors.accent,
-                              strokeWidth: 4,
-                            ),
-                          ],
-                        ),
-                      MarkerLayer(
-                        markers: [
-                          if (real != null)
-                            Marker(
-                              point: real,
-                              width: 24,
-                              height: 24,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.blue,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          if (target != null)
-                            Marker(
-                              point: target,
-                              width: 48,
-                              height: 48,
-                              child: const Icon(
-                                Icons.location_pin,
-                                color: Colors.red,
-                                size: 48,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  Positioned(
-                    right: 12,
-                    top: 12,
-                    child: Column(
-                      children: [
-                        _mapButton(
-                          Icons.my_location,
-                          'Lokasi saya',
-                          () async {
-                            final p =
-                                await _engine.refreshRealPosition();
-                            if (p != null) {
-                              _mapController.move(p, 16);
-                              _loadCurrentAddress();
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        _mapButton(
-                          Icons.star,
-                          'Favorit',
-                          _toggleFavorite,
-                        ),
-                        const SizedBox(height: 8),
-                        _mapButton(
-                          Icons.gamepad,
-                          'Joystick',
-                          _toggleJoystick,
-                          active: _joystickOn,
-                        ),
-                        const SizedBox(height: 8),
-                        _mapButton(
-                          Icons.route,
-                          'Rute',
-                          widget.onOpenRoutes,
-                        ),
-                        const SizedBox(height: 8),
-                        _mapButton(
-                          Icons.layers,
-                          'Jenis peta: ${mapTypeLabel(settings.mapType)}',
-                          _toggleMapType,
-                          active: settings.mapType == kMapTypeSatellite,
-                        ),
-                        const SizedBox(height: 8),
-                        _mapButton(
-                          Icons.settings,
-                          'Pengaturan',
-                          widget.onOpenSettings,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (target != null)
-                    Positioned(
-                      left: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        color: DnColors.card,
-                        child: Text(
-                          'Lat:${target.latitude.toStringAsFixed(7)}\n'
-                          'Lng:${target.longitude.toStringAsFixed(7)}'
-                          '${distance != null ? '\nJarak: ${formatDistance(distance, settings.distanceUnit)}' : ''}',
-                          style: TextStyle(
-                            color: DnColors.dangerText,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Container(
-              color: DnColors.card,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _locationRow(
-                    'Lokasi Saat Ini',
-                    real == null
-                        ? 'Belum diketahui — tap ikon lokasi.'
-                        : (_currentAddress ??
-                            '${real.latitude.toStringAsFixed(5)}, '
-                                '${real.longitude.toStringAsFixed(5)}'),
-                    real == null
-                        ? null
-                        : plusCodeEncode(
-                            real.latitude, real.longitude),
-                    onEdit: real == null
-                        ? null
-                        : () => _mapController.move(real, 16),
-                  ),
-                  const SizedBox(height: 10),
-                  _locationRow(
-                    'Lokasi Target',
-                    target == null
-                        ? 'Belum dipilih — tap peta.'
-                        : (_targetAddress ??
-                            '${target.latitude.toStringAsFixed(5)}, '
-                                '${target.longitude.toStringAsFixed(5)}'),
-                    target == null
-                        ? null
-                        : plusCodeEncode(
-                            target.latitude, target.longitude),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Icon(
-                        mockActive
-                            ? Icons.location_on
-                            : Icons.location_off,
-                        color: mockActive
-                            ? DnColors.green
-                            : DnColors.textDim,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          mockActive
-                              ? 'Lokasi palsu AKTIF'
-                                  '${_engine.state == EngineState.navigating || _engine.state == EngineState.multiRoute ? ' — bergerak ${formatDistance(_engine.totalDistanceMeters, settings.distanceUnit)}' : ''}'
-                              : 'Lokasi palsu tidak aktif',
-                          style: TextStyle(
-                            color: mockActive
-                                ? DnColors.green
-                                : DnColors.textDim,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (mockActive &&
-                          (_engine.state == EngineState.navigating ||
-                              _engine.state == EngineState.multiRoute))
-                        Text(
-                          '${_engine.currentSpeedKmh.toStringAsFixed(1)} km/h',
-                          style: TextStyle(color: DnColors.textDim),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: BoxButton(
-                          label: mockActive ? 'Berhenti' : 'Mulai',
-                          icon: mockActive
-                              ? Icons.stop
-                              : Icons.play_arrow,
-                          onPressed: _busy ? null : _toggleMock,
-                          busy: _busy,
-                          danger: mockActive,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: BoxButton(
-                          label: 'Favorit & Riwayat',
-                          icon: Icons.history,
-                          outline: true,
-                          onPressed: () {
-                            Navigator.push(
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: InkWell(
+                          onTap: () async {
+                            final res =
+                                await Navigator.push<PlaceResult>(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => FavoritesScreen(
-                                  store: widget.store,
-                                  engine: _engine,
-                                  onPick: (p) {
-                                    _selectPoint(p, moveMap: true);
-                                  },
-                                ),
+                                builder: (_) => const SearchScreen(),
                               ),
                             );
+                            if (res != null) {
+                              _selectPoint(res.point, moveMap: true);
+                            }
                           },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 13,
+                            ),
+                            decoration: BoxDecoration(
+                              color: DnColors.card,
+                              border:
+                                  Border.all(color: DnColors.fieldEdge),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x26000000),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.search,
+                                    color: DnColors.textDim),
+                                const SizedBox(width: 10),
+                                Text(
+                                  'Alamat atau GPS koordinat',
+                                  style:
+                                      TextStyle(color: DnColors.textDim),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
+                      if (!_mockAppEnabled)
+                        Padding(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 12),
+                          child: MaterialBanner(
+                            content: const Text(
+                              'Aplikasi belum dipilih sebagai mock '
+                              'location app. Aktifkan di Developer Options.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () async {
+                                  await _engine.mock
+                                      .openDeveloperSettings();
+                                  await _refreshMockAppStatus();
+                                },
+                                child: const Text('BUKA PENGATURAN'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (target != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Padding(
+                            padding:
+                                const EdgeInsets.only(left: 12, top: 4),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: DnColors.card,
+                                border: Border.all(
+                                    color: DnColors.fieldEdge),
+                              ),
+                              child: Text(
+                                'Lat:${target.latitude.toStringAsFixed(7)}\n'
+                                'Lng:${target.longitude.toStringAsFixed(7)}'
+                                '${distance != null ? '\nJarak: ${formatDistance(distance, settings.distanceUnit)}' : ''}',
+                                style: TextStyle(
+                                  color: DnColors.dangerText,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
-                ],
-              ),
-            ),
-          ],
+                ),
+                // Satu FAB aksi (Revisi 5) — di atas panel tertutup.
+                Positioned(
+                  right: 16,
+                  bottom: _collapsedSheetPx + 16,
+                  child: FloatingActionButton(
+                    heroTag: 'map_actions',
+                    onPressed: _showActionPanel,
+                    tooltip: 'Aksi peta',
+                    backgroundColor: DnColors.accent,
+                    foregroundColor: DnColors.onAccent,
+                    shape: RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.circular(dnCorner),
+                    ),
+                    child: const Icon(Icons.layers, size: 28),
+                  ),
+                ),
+                // Panel bawah lipat (Revisi 5).
+                DraggableScrollableSheet(
+                  controller: _sheetController,
+                  initialChildSize: minSize,
+                  minChildSize: minSize,
+                  maxChildSize: 0.85,
+                  snap: true,
+                  snapSizes: [minSize, 0.85],
+                  builder: (context, scrollController) {
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: DnColors.card,
+                        border: Border(
+                          top: BorderSide(color: DnColors.fieldEdge),
+                          left: BorderSide(color: DnColors.fieldEdge),
+                          right: BorderSide(color: DnColors.fieldEdge),
+                        ),
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(dnCorner),
+                          topRight: Radius.circular(dnCorner),
+                        ),
+                      ),
+                      child: SingleChildScrollView(
+                        controller: scrollController,
+                        child: _sheetContent(
+                            mockActive, settings, target, real),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _mapButton(
-    IconData icon,
-    String tooltip,
-    VoidCallback onPressed, {
-    bool active = false,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: active ? DnColors.accent : DnColors.card,
-        border: Border.all(color: DnColors.fieldEdge),
-      ),
-      child: IconButton(
-        icon: Icon(
-          icon,
-          color: active ? DnColors.onAccent : DnColors.text,
-        ),
-        tooltip: tooltip,
-        onPressed: onPressed,
+  /// Isi panel bawah. Tertutup: hanya Lokasi Target + Mulai.
+  /// Ditarik ke atas: Lokasi Saat Ini + Lokasi Target + status + Mulai.
+  Widget _sheetContent(
+    bool mockActive,
+    AppSettings settings,
+    LatLng? target,
+    LatLng? real,
+  ) {
+    final targetText = target == null
+        ? 'Belum dipilih — tap peta.'
+        : (_targetAddress ??
+            '${target.latitude.toStringAsFixed(5)}, '
+                '${target.longitude.toStringAsFixed(5)}');
+    final targetPlus = target == null
+        ? null
+        : plusCodeEncode(target.latitude, target.longitude);
+    final currentText = real == null
+        ? 'Belum diketahui — tap ikon lokasi.'
+        : (_currentAddress ??
+            '${real.latitude.toStringAsFixed(5)}, '
+                '${real.longitude.toStringAsFixed(5)}');
+    final currentPlus =
+        real == null ? null : plusCodeEncode(real.latitude, real.longitude);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Center(
+            child: GestureDetector(
+              key: const Key('sheet-handle'),
+              onTap: _toggleSheet,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: DnColors.textFaint,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (_sheetExpanded) ...[
+            _locationRow(
+              'Lokasi Saat Ini',
+              currentText,
+              currentPlus,
+              onEdit: real == null
+                  ? null
+                  : () => _mapController.move(real, 16),
+            ),
+            const SizedBox(height: 10),
+          ],
+          _locationRow(
+            'Lokasi Target',
+            targetText,
+            targetPlus,
+            onStar: target == null ? null : _toggleFavorite,
+          ),
+          if (_sheetExpanded) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  mockActive ? Icons.location_on : Icons.location_off,
+                  color:
+                      mockActive ? DnColors.green : DnColors.textDim,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    mockActive
+                        ? 'Lokasi palsu AKTIF'
+                            '${_engine.state == EngineState.navigating || _engine.state == EngineState.multiRoute ? ' — bergerak ${formatDistance(_engine.totalDistanceMeters, settings.distanceUnit)}' : ''}'
+                        : 'Lokasi palsu tidak aktif',
+                    style: TextStyle(
+                      color:
+                          mockActive ? DnColors.green : DnColors.textDim,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (mockActive &&
+                    (_engine.state == EngineState.navigating ||
+                        _engine.state == EngineState.multiRoute))
+                  Text(
+                    '${_engine.currentSpeedKmh.toStringAsFixed(1)} km/h',
+                    style: TextStyle(color: DnColors.textDim),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          BoxButton(
+            label: mockActive ? 'Berhenti' : 'Mulai',
+            icon: mockActive ? Icons.stop : Icons.play_arrow,
+            onPressed: _busy ? null : _toggleMock,
+            busy: _busy,
+            danger: mockActive,
+          ),
+        ],
       ),
     );
   }
@@ -618,6 +781,7 @@ class _HomeScreenState extends State<HomeScreen> {
     String address,
     String? plusCode, {
     VoidCallback? onEdit,
+    VoidCallback? onStar,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -652,6 +816,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        if (onStar != null)
+          IconButton(
+            icon: const Icon(Icons.star_border),
+            tooltip: 'Simpan ke favorit',
+            color: DnColors.accent,
+            onPressed: onStar,
+          ),
         if (onEdit != null)
           FilledButton(
             onPressed: onEdit,

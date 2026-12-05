@@ -126,6 +126,12 @@ class _RoutesScreenState extends State<RoutesScreen> {
     }
   }
 
+  /// Revisi 6: pindah peta ke lokasi asli saat ini.
+  Future<void> _goToRealLocation() async {
+    final p = await _engine.refreshRealPosition();
+    if (p != null) _mapController.move(p, 16);
+  }
+
   Future<void> _start() async {
     if (_route.length < 2) {
       showDnSnackBar(context, 'Tambah minimal 2 titik dulu (tap peta).');
@@ -195,6 +201,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       MarkerLayer(
                         markers: [
                           for (var i = 0; i < _points.length; i++)
+
                             Marker(
                               point: _points[i],
                               width: 72,
@@ -248,6 +255,25 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         ],
                       ),
                     ],
+                  ),
+                  // Revisi 6: tombol Lokasi Terkini di kanan atas peta.
+                  Positioned(
+                    right: 12,
+                    top: 12,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: DnColors.card,
+                        border: Border.all(color: DnColors.fieldEdge),
+                      ),
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.my_location,
+                          color: DnColors.text,
+                        ),
+                        tooltip: 'Lokasi Terkini',
+                        onPressed: _goToRealLocation,
+                      ),
+                    ),
                   ),
                 ],
               ),

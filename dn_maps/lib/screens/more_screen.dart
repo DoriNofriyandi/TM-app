@@ -102,18 +102,6 @@ class MoreScreen extends StatelessWidget {
               ),
             ),
             MenuRow(
-              icon: Icons.palette,
-              title: 'Tema',
-              subtitle: 'Pilih dari 6 tema model TM',
-              onTap: () async {
-                final picked = await showDnThemePicker(context);
-                if (picked != null) {
-                  await saveDnTheme(picked);
-                  onSettingsChanged();
-                }
-              },
-            ),
-            MenuRow(
               icon: Icons.person_pin_circle,
               title: 'Profil Lokasi',
               subtitle: 'Kerja, Rumah, Liburan — sekali tap ganti',

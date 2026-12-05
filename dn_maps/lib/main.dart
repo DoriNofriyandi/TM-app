@@ -15,18 +15,10 @@ import 'tile_cache.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadDnTheme();
   dnTileDir = await tileCacheDir();
 
   final store = const AppStore();
   final settings = await store.loadSettings();
-  // Tema dari pengaturan tersimpan menang atas tema default.
-  for (final c in DnThemeChoice.values) {
-    if (c.name == settings.theme) {
-      dnTheme.value = c;
-      break;
-    }
-  }
 
   final engine = MovementEngine(
     MockLocationService(),
@@ -114,14 +106,12 @@ class _DnMapsAppState extends State<DnMapsApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<DnThemeChoice>(
-      valueListenable: dnTheme,
-      builder: (context, _, _) => MaterialApp(
-        title: 'DN Maps',
-        theme: buildDnTheme(),
-        home: _shell(),
-        debugShowCheckedModeBanner: false,
-      ),
+    // Tema tunggal tetap (Revisi 5) — tidak ada lagi pemilih tema.
+    return MaterialApp(
+      title: 'DN Maps',
+      theme: buildDnTheme(),
+      home: _shell(),
+      debugShowCheckedModeBanner: false,
     );
   }
 

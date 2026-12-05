@@ -173,7 +173,6 @@ class AppSettings {
     this.moveMode = 'walk',
     this.naturalMovement = true,
     this.dwellSeconds = 0,
-    this.theme = 'fintechTerang',
     this.mapType = 'standard',
   });
 
@@ -188,7 +187,6 @@ class AppSettings {
   String moveMode; // 'walk' | 'bike' | 'drive'
   bool naturalMovement;
   int dwellSeconds;
-  String theme;
   String mapType; // 'standard' | 'satellite'
 
   /// Pengaturan bawaan aplikasi.
@@ -207,7 +205,6 @@ class AppSettings {
     String? moveMode,
     bool? naturalMovement,
     int? dwellSeconds,
-    String? theme,
     String? mapType,
   }) => AppSettings(
     altitude: altitude ?? this.altitude,
@@ -221,7 +218,6 @@ class AppSettings {
     moveMode: moveMode ?? this.moveMode,
     naturalMovement: naturalMovement ?? this.naturalMovement,
     dwellSeconds: dwellSeconds ?? this.dwellSeconds,
-    theme: theme ?? this.theme,
     mapType: mapType ?? this.mapType,
   );
 
@@ -237,7 +233,6 @@ class AppSettings {
     'moveMode': moveMode,
     'naturalMovement': naturalMovement,
     'dwellSeconds': dwellSeconds,
-    'theme': theme,
     'mapType': mapType,
   };
 
@@ -253,7 +248,6 @@ class AppSettings {
     moveMode: json['moveMode'] as String? ?? 'walk',
     naturalMovement: json['naturalMovement'] as bool? ?? true,
     dwellSeconds: (json['dwellSeconds'] as num?)?.toInt() ?? 0,
-    theme: json['theme'] as String? ?? 'fintechTerang',
     mapType: json['mapType'] as String? ?? 'standard',
   );
 }

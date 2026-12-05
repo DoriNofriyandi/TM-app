@@ -1,34 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-/// Pilihan tema DN Maps — model tema TM bos (6 gaya, 2026-12-03).
-/// Palet disalin persis dari ~/workspace/tm-rebuild/tm_app/lib/theme.dart.
-enum DnThemeChoice {
-  emeraldGlass,
-  fintechTerang,
-  midnightNeon,
-  pastelEstetik,
-  royalHitamEmas,
-  cyberTerminal,
-}
-
-String dnThemeLabel(DnThemeChoice c) => switch (c) {
-      DnThemeChoice.emeraldGlass => 'Emerald Glass',
-      DnThemeChoice.fintechTerang => 'Fintech Terang',
-      DnThemeChoice.midnightNeon => 'Midnight Neon',
-      DnThemeChoice.pastelEstetik => 'Pastel Estetik',
-      DnThemeChoice.royalHitamEmas => 'Royal Hitam-Emas',
-      DnThemeChoice.cyberTerminal => 'Cyber Terminal',
-    };
-
-String dnThemeTagline(DnThemeChoice c) => switch (c) {
-      DnThemeChoice.emeraldGlass => 'Hijau-teal gelap berkaca',
-      DnThemeChoice.fintechTerang => 'Terang ala aplikasi bank',
-      DnThemeChoice.midnightNeon => 'Navy-hitam + cyan neon menyala',
-      DnThemeChoice.pastelEstetik => 'Peach–lavender lembut, kalem',
-      DnThemeChoice.royalHitamEmas => 'Hitam pekat + emas, premium',
-      DnThemeChoice.cyberTerminal => 'Hitam + hijau fosfor ala terminal',
-    };
+/// Tema DN Maps — SATU tema tetap ala Google Maps (keputusan bos
+/// Revisi 5): tidak ada lagi pemilih tema. Terang, bersih,
+/// permukaan putih/abu muda, aksen biru Google, teks gelap.
 
 /// Satu set warna lengkap untuk satu tema.
 class DnPalette {
@@ -70,141 +44,30 @@ class DnPalette {
     required this.fieldEdge,
   });
 
-  static const midnightNeon = DnPalette(
-    brightness: Brightness.dark,
-    background: Color(0xFF050914),
-    card: Color(0xFF0B1226),
-    cardSoft: Color(0xFF131F3E),
-    accent: Color(0xFF00E5FF),
-    money: Color(0xFFFFB020),
-    onAccent: Color(0xFF02202B),
-    edge: Color(0xFF175A75),
-    text: Color(0xFFFFFFFF),
-    textDim: Color(0xFF93A5C7),
-    textFaint: Color(0xFF71809F),
-    dangerBg: Color(0xFF33182B),
-    dangerText: Color(0xFFF2A7B0),
-    infoBg: Color(0xFF0E2145),
-    infoText: Color(0xFFBFD8F2),
-    green: Color(0xFF2FD65F),
-    fieldEdge: Color(0xFF26355A),
-  );
-
-  static const emeraldGlass = DnPalette(
-    brightness: Brightness.dark,
-    background: Color(0xFF06120D),
-    card: Color(0xFF0C1F16),
-    cardSoft: Color(0xFF143325),
-    accent: Color(0xFF34D399),
-    money: Color(0xFFFFB020),
-    onAccent: Color(0xFF052E1B),
-    edge: Color(0xFF1E5C40),
-    text: Color(0xFFFFFFFF),
-    textDim: Color(0xFF9CC5AE),
-    textFaint: Color(0xFF739C85),
-    dangerBg: Color(0xFF33182B),
-    dangerText: Color(0xFFF2A7B0),
-    infoBg: Color(0xFF0E2E22),
-    infoText: Color(0xFFBFE8D2),
-    green: Color(0xFF2FD65F),
-    fieldEdge: Color(0xFF1E4630),
-  );
-
-  static const fintechTerang = DnPalette(
+  /// Tema tunggal DN Maps — ala Google Maps: terang, bersih,
+  /// permukaan putih/abu muda, aksen biru Google (#1a73e8), teks gelap.
+  static const googleMaps = DnPalette(
     brightness: Brightness.light,
-    background: Color(0xFFF5F8FC),
+    background: Color(0xFFF8F9FA),
     card: Color(0xFFFFFFFF),
-    cardSoft: Color(0xFFEAF1F9),
-    accent: Color(0xFF1B6EF3),
-    money: Color(0xFFB45309),
+    cardSoft: Color(0xFFF1F3F4),
+    accent: Color(0xFF1A73E8),
+    money: Color(0xFF188038),
     onAccent: Color(0xFFFFFFFF),
-    edge: Color(0xFFD3E0EE),
-    text: Color(0xFF12263F),
-    textDim: Color(0xFF4A617C),
-    textFaint: Color(0xFF6B88A6),
-    dangerBg: Color(0xFFFDECEC),
-    dangerText: Color(0xFFC62828),
-    infoBg: Color(0xFFE3EFFC),
-    infoText: Color(0xFF175CD3),
-    green: Color(0xFF12A150),
-    fieldEdge: Color(0xFFCBDAEA),
-  );
-
-  static const pastelEstetik = DnPalette(
-    brightness: Brightness.light,
-    background: Color(0xFFFBF6F2),
-    card: Color(0xFFFFFFFF),
-    cardSoft: Color(0xFFF6E9F0),
-    accent: Color(0xFF8B52D6),
-    money: Color(0xFFC05621),
-    onAccent: Color(0xFFFFFFFF),
-    edge: Color(0xFFEBD9E4),
-    text: Color(0xFF3D3350),
-    textDim: Color(0xFF6F6191),
-    textFaint: Color(0xFF8F81A8),
-    dangerBg: Color(0xFFFDECEC),
-    dangerText: Color(0xFFB02A52),
-    infoBg: Color(0xFFE6E9FB),
-    infoText: Color(0xFF4B4BC4),
-    green: Color(0xFF3FA46A),
-    fieldEdge: Color(0xFFEADCE8),
-  );
-
-  static const royalHitamEmas = DnPalette(
-    brightness: Brightness.dark,
-    background: Color(0xFF0A0906),
-    card: Color(0xFF14110A),
-    cardSoft: Color(0xFF1F1A10),
-    accent: Color(0xFFD4AF37),
-    money: Color(0xFFFFD34D),
-    onAccent: Color(0xFF1A1405),
-    edge: Color(0xFF6B5A2A),
-    text: Color(0xFFF7F0DC),
-    textDim: Color(0xFFC9B98F),
-    textFaint: Color(0xFF9A8A63),
-    dangerBg: Color(0xFF33182B),
-    dangerText: Color(0xFFF2A7B0),
-    infoBg: Color(0xFF221B0E),
-    infoText: Color(0xFFEAD9A0),
-    green: Color(0xFF4CAF6D),
-    fieldEdge: Color(0xFF3A3018),
-  );
-
-  static const cyberTerminal = DnPalette(
-    brightness: Brightness.dark,
-    background: Color(0xFF000000),
-    card: Color(0xFF050805),
-    cardSoft: Color(0xFF0A120A),
-    accent: Color(0xFF33FF66),
-    money: Color(0xFFFFB000),
-    onAccent: Color(0xFF001A05),
-    edge: Color(0xFF1A3D24),
-    text: Color(0xFFA7F3C0),
-    textDim: Color(0xFF4ADE80),
-    textFaint: Color(0xFF2E7D4F),
-    dangerBg: Color(0xFF2B0E0E),
-    dangerText: Color(0xFFFF6B6B),
-    infoBg: Color(0xFF071A0D),
-    infoText: Color(0xFF7DFF9E),
-    green: Color(0xFF33FF66),
-    fieldEdge: Color(0xFF1A3D24),
+    edge: Color(0xFFDADCE0),
+    text: Color(0xFF202124),
+    textDim: Color(0xFF5F6368),
+    textFaint: Color(0xFF80868B),
+    dangerBg: Color(0xFFFCE8E6),
+    dangerText: Color(0xFFC5221F),
+    infoBg: Color(0xFFE8F0FE),
+    infoText: Color(0xFF174EA6),
+    green: Color(0xFF188038),
+    fieldEdge: Color(0xFFDADCE0),
   );
 }
-
-DnPalette dnPaletteFor(DnThemeChoice c) => switch (c) {
-      DnThemeChoice.emeraldGlass => DnPalette.emeraldGlass,
-      DnThemeChoice.fintechTerang => DnPalette.fintechTerang,
-      DnThemeChoice.midnightNeon => DnPalette.midnightNeon,
-      DnThemeChoice.pastelEstetik => DnPalette.pastelEstetik,
-      DnThemeChoice.royalHitamEmas => DnPalette.royalHitamEmas,
-      DnThemeChoice.cyberTerminal => DnPalette.cyberTerminal,
-    };
-
-/// Tema aktif (bawaan: Fintech Terang — keputusan bos Revisi 3).
-final ValueNotifier<DnThemeChoice> dnTheme =
-    ValueNotifier<DnThemeChoice>(DnThemeChoice.fintechTerang);
-
-DnPalette get dnPalette => dnPaletteFor(dnTheme.value);
+/// Palet tunggal yang dipakai seluruh aplikasi.
+const DnPalette dnPalette = DnPalette.googleMaps;
 
 /// Akses warna tema aktif dari mana saja.
 class DnColors {
@@ -224,27 +87,6 @@ class DnColors {
   static Color get infoText => dnPalette.infoText;
   static Color get green => dnPalette.green;
   static Color get fieldEdge => dnPalette.fieldEdge;
-}
-
-const String _themeKey = 'theme';
-
-Future<void> loadDnTheme() async {
-  final prefs = await SharedPreferences.getInstance();
-  final name = prefs.getString(_themeKey);
-  if (name != null) {
-    for (final c in DnThemeChoice.values) {
-      if (c.name == name) {
-        dnTheme.value = c;
-        break;
-      }
-    }
-  }
-}
-
-Future<void> saveDnTheme(DnThemeChoice c) async {
-  final prefs = await SharedPreferences.getInstance();
-  await prefs.setString(_themeKey, c.name);
-  dnTheme.value = c;
 }
 
 /// Gaya kotak/boxy — sudut siku (radius 4) di semua komponen,
@@ -376,82 +218,11 @@ ThemeData buildDnTheme() {
   );
 }
 
-/// Pemilih tema manual (model TM): daftar 6 gaya dengan contoh warna;
-/// mengembalikan pilihan yang dikonfirmasi OK, atau null bila batal.
-Future<DnThemeChoice?> showDnThemePicker(BuildContext context) {
-  var selected = dnTheme.value;
-  return showDialog<DnThemeChoice>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: const Text('Pilih Tema'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final c in DnThemeChoice.values)
-                  ListTile(
-                    leading: _ThemeSwatch(choice: c),
-                    title: Text(dnThemeLabel(c)),
-                    subtitle: Text(dnThemeTagline(c)),
-                    trailing: selected == c
-                        ? Icon(Icons.check_circle, color: DnColors.accent)
-                        : Icon(Icons.circle_outlined,
-                            color: DnColors.textFaint),
-                    onTap: () => setState(() => selected = c),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, selected),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _ThemeSwatch extends StatelessWidget {
-  final DnThemeChoice choice;
-  const _ThemeSwatch({required this.choice});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = dnPaletteFor(choice);
-    return Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: p.background,
-        border: Border.all(color: p.accent, width: 2),
-      ),
-      child: Center(
-        child: Container(
-          width: 12,
-          height: 12,
-          color: p.money,
-        ),
-      ),
-    );
-  }
-}
-
-/// Strip teks berjalan "DN MAPS •" di kepala layar — diketuk untuk
-/// membuka pemilih tema (model marquee TM "TM DESIGN BY DN").
+/// Strip teks berjalan "DN MAPS •" di kepala layar — judul statis
+/// (model marquee TM "TM DESIGN BY DN").
 class MarqueeStrip extends StatefulWidget {
   final String text;
-  final VoidCallback? onTap;
-  const MarqueeStrip({super.key, this.text = 'DN MAPS', this.onTap});
+  const MarqueeStrip({super.key, this.text = 'DN MAPS'});
 
   @override
   State<MarqueeStrip> createState() => _MarqueeStripState();
@@ -538,11 +309,6 @@ class _MarqueeStripState extends State<MarqueeStrip>
         ),
       ),
     );
-    if (widget.onTap == null) return strip;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      child: strip,
-    );
+    return strip;
   }
 }

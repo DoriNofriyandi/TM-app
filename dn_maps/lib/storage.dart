@@ -16,10 +16,10 @@ class AppStore {
   static const String keyProfiles = 'profiles';
   static const String keySchedules = 'schedules';
   static const String keyWidgetFavorite = 'widget_favorite';
-  static const String keyTheme = 'theme';
 
   /// Semua kunci yang dikelola store ini.
   /// (Revisi 3: kunci 'pin_hash' dihapus bersama fitur Kunci PIN;
+  /// Revisi 5: kunci 'theme' dihapus bersama pemilih tema;
   /// nilai lama yang tersimpan di HP tidak lagi dibaca.)
   static const List<String> allKeys = [
     keySettings,
@@ -28,7 +28,6 @@ class AppStore {
     keyProfiles,
     keySchedules,
     keyWidgetFavorite,
-    keyTheme,
   ];
 
   /// Batas riwayat yang disimpan.
@@ -164,16 +163,6 @@ class AppStore {
   Future<void> saveWidgetFavorite(String json) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(keyWidgetFavorite, json);
-  }
-
-  Future<String?> loadTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(keyTheme);
-  }
-
-  Future<void> saveTheme(String name) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(keyTheme, name);
   }
 
   // -- Bersihkan semua -----------------------------------------------------

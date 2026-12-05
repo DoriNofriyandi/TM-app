@@ -50,24 +50,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           const SectionTitle('Tampilan'),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.palette, color: DnColors.accent),
-              title: const Text('Tema'),
-              subtitle: Text(dnThemeLabel(dnTheme.value)),
-              trailing: Icon(
-                Icons.chevron_right,
-                color: DnColors.textDim,
-              ),
-              onTap: () async {
-                final picked = await showDnThemePicker(context);
-                if (picked != null) {
-                  await saveDnTheme(picked);
-                  _apply(_s.copyWith(theme: picked.name));
-                }
-              },
-            ),
-          ),
           _choiceRow(
             'Jenis peta',
             [kMapTypeStandard, kMapTypeSatellite],
@@ -208,7 +190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (!ok) return;
     await widget.store.clearAll();
-    await saveDnTheme(DnThemeChoice.fintechTerang);
     _apply(AppSettings.defaults());
     if (mounted) showDnSnackBar(context, 'Semua data sudah dihapus.');
   }

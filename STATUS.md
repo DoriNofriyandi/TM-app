@@ -60,7 +60,7 @@ Permintaan user 2026-12-05 13:40: **hilangkan mode Navigasi** — tab Navigasi d
 
 **Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan Revisi 1 (sudah dikode), 2, 3, 4 sekaligus, lalu push + build ulang oleh Aluna.
 
-## Revisi 5 DN Maps — Perombakan UI: Peta Lega, Tombol Aksi Satu FAB, Gaya Peta Modern, TANPA Pemilih Tema (oleh DN, 2026-12-05 sore; mockup 2 disetujui 15:06 + tanpa pemilih tema 15:08 — DIKERJAKAN)
+## Revisi 5 DN Maps — Perombakan UI: Peta Lega, Tombol Aksi Satu FAB, Gaya Peta Modern, TANPA Pemilih Tema (oleh DN, 2026-12-05 sore; mockup 2 disetujui 15:06 + tanpa pemilih tema 15:08 — SELESAI dikode, menunggu push + build Aluna)
 
 Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menampilkan Navigasi + Tambang karena build Revisi 1–4 belum terinstal): tampilan UI harus direvisi — peta terlihat penuh/sesak, dan tampilan kota-kotanya terasa kaku/klasik.
 
@@ -72,13 +72,16 @@ Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menam
 - **TANPA pemilih tema (tambahan user 15:08, menggantikan tema bawaan Fintech Terang dari Revisi 3)**: pemilih 6 tema dihapus seluruhnya — marquee tidak lagi membuka pemilih tema (jadi judul statis), entri "Tema" di Pengaturan dihapus. Aplikasi memakai satu tema tetap ala Google Maps: terang, bersih, permukaan putih/abu muda, aksen biru Google (#1a73e8). Ubin peta "Biasa" cukup CartoDB Positron (terang); Dark Matter tidak diperlukan. Pilihan Satelit (Esri) tetap ada.
 - Bos menyetujui mockup 2 (panel bawah expanded) 15:06 — Revisi 5 DIKERJAKAN (satu FAB + panel aksi, peta modern, bilah cari mengambang, panel bawah lipat, pin modern, tanpa pemilih tema).
 - **Model peta ala Google Maps (penegasan user 15:14)**: ubin "Biasa" harus terlihat seperti Google Maps — terang, bersih, jalan putih bertepi abu-abu, taman hijau lembut, air biru — yaitu CartoDB Positron. Bukan krem klasik OSM. Pilihan Satelit (Esri) tetap ada.
+- **SELESAI dikode (subagen DN, 2026-12-05 sore)**: `lib/theme.dart` satu tema tetap Google Maps (biru #1a73e8, permukaan putih/abu muda, teks gelap; pemilih 6 tema + DnThemeChoice/loadDnTheme/saveDnTheme/showDnThemePicker dihapus); `lib/map_style.dart` ubin "Biasa" = CartoDB Positron saja (Dark Matter dihapus), Satelit Esri tetap; `lib/models.dart` field tema di AppSettings + keyTheme/loadTheme/saveTheme di `lib/storage.dart` dihapus; `lib/screens/home_screen.dart` ditulis ulang (bilah cari mengambang + marquee statis "DN MAPS", satu FAB ikon layers di kanan bawah peta → panel aksi berisi 6 aksi, DraggableScrollableSheet panel bawah dengan gagang tarik, pin target merah + titik lokasi asli biru berhalo, tombol bintang simpan favorit di baris target — TIDAK lagi tombol "Favorit & Riwayat" di panel bawah); entri "Tema" dihapus dari `settings_screen.dart` + `more_screen.dart`; `main.dart` disederhanakan (tanpa loadDnTheme/ValueListenableBuilder); tes diperbarui (map_style_test, storage_test, widget_test).
+- **Verifikasi**: `flutter analyze` bersih (0 masalah); `flutter test` **47/47 lolos**. Perbaikan saat verifikasi: (a) widget_test kehilangan `import 'package:flutter/services.dart'` → MethodChannel tidak dikenal — import dikembalikan; (b) panel aksi 6 ListTile meluber 91 px di layar pendek — konten panel dibungkus SingleChildScrollView (aman juga di HP layar kecil/font besar).
 
-## Revisi 6 DN Maps — Tombol Lokasi Terkini di Tab Banyak Rute (oleh DN, 2026-12-05 sore; DICATAT + diteruskan ke pelaksana Revisi 5)
+## Revisi 6 DN Maps — Tombol Lokasi Terkini di Tab Banyak Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, menunggu push + build Aluna)
 
 Permintaan user 2026-12-05 15:13 (dengan screenshot tab Banyak Rute dari build Revisi 1–4 yang sudah terinstal — info banner baru "lewat garis lurus" + nav 3 tab terlihat di screenshot): tambahkan tombol lokasi terkini di tab Banyak Rute.
 
 - Tombol kotak ikon my_location di peta tab Banyak Rute (kanan atas); diketuk → peta pindah ke lokasi asli saat ini (refreshRealPosition + zoom 16), seperti tombol Lokasi saya di tab Lokasi.
 - Dikerjakan bareng Revisi 5 (satu paket kirim berikutnya).
+- **SELESAI dikode (subagen DN, 2026-12-05 sore)**: `lib/screens/routes_screen.dart` — helper `_goToRealLocation` + tombol kotak my_location di kanan atas peta; tes widget baru (pindah ke tab Banyak Rute, ikon my_location ada, diketuk tanpa crash — Geolocator tidak ada di tes, refreshRealPosition menangkap dan mengembalikan null). Verifikasi bareng Revisi 5: analyze bersih, test 47/47 lolos.
 
 - **Dikerjakan (subagen DN, 2026-12-05 siang)**: `lib/screens/navigation_screen.dart` dihapus; `main.dart` tanpa tab Navigasi (IndexedStack + BottomNavigationBar tinggal Lokasi/Banyak Rute/Menu, `onOpenRoutes` kini ke tab 1); fungsi `startRoute`/`_tick` di engine dipertahankan (dipakai Banyak Rute + replay GPX).
 - `flutter analyze` bersih; `flutter test` 43/43 (smoke test shell diperbarui ke 3 tab). Menunggu push + build ulang Aluna.

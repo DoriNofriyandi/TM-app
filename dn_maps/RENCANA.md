@@ -427,9 +427,24 @@ Pengaturan + marquee pemilih tema dihapus; ubin "Biasa" cukup Positron.
 Penegasan user 15:14: model peta ALA GOOGLE MAPS — Positron (terang,
 bersih, jalan putih, taman hijau lembut, air biru), bukan krem klasik OSM.
 
+**SELESAI dikode (subagen DN, 2026-12-05 sore)** — tema tetap Google
+Maps (biru #1a73e8) tanpa pemilih tema; ubin "Biasa" = CartoDB Positron
+saja, Satelit Esri tetap; home_screen ditulis ulang (bilah cari
+mengambang + marquee statis, satu FAB layers → panel aksi 6 aksi,
+DraggableScrollableSheet dengan gagang tarik, pin merah + titik asli
+biru berhalo, tombol bintang simpan favorit di baris target). Verifikasi:
+`flutter analyze` bersih; `flutter test` 47/47 lolos (perbaikan: import
+services.dart di widget_test + panel aksi dibungkus SingleChildScrollView
+agar tidak meluber di layar pendek). Menunggu push + build Aluna.
+
 ## 15. REVISI 6 — Tombol Lokasi Terkini di tab Banyak Rute (DICATAT 2026-12-05 15:13 WIB — dikerjakan bareng Revisi 5)
 
 Permintaan user (screenshot build Revisi 1–4 terinstal): tombol kotak
 ikon my_location di peta tab Banyak Rute (kanan atas); diketuk → peta
 pindah ke lokasi asli saat ini (`refreshRealPosition` + zoom 16).
 Dikerjakan bareng Revisi 5 dalam satu paket kirim berikutnya.
+
+**SELESAI dikode (subagen DN, 2026-12-05 sore)** — `routes_screen.dart`:
+helper `_goToRealLocation` + tombol kotak my_location kanan atas peta;
+tes widget baru (ikon ada, diketuk tanpa crash). Verifikasi bareng
+Revisi 5: analyze bersih, test 47/47 lolos. Menunggu push + build Aluna.

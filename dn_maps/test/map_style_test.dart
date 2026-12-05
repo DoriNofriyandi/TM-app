@@ -4,10 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('tileUrlTemplateFor', () {
-    test('Biasa memakai ubin OpenStreetMap', () {
+    test('Biasa memakai ubin CartoDB Positron (Revisi 5)', () {
       expect(
         tileUrlTemplateFor(kMapTypeStandard),
-        contains('tile.openstreetmap.org'),
+        contains('basemaps.cartocdn.com'),
+      );
+      expect(
+        tileUrlTemplateFor(kMapTypeStandard),
+        contains('light_all'),
       );
     });
 
@@ -43,7 +47,13 @@ void main() {
     });
 
     test('JSON lama tanpa mapType tetap terbaca sebagai Biasa', () {
-      final restored = AppSettings.fromJson({'theme': 'midnightNeon'});
+      final restored = AppSettings.fromJson({});
+      expect(restored.mapType, kMapTypeStandard);
+    });
+
+    test('JSON lama dengan kunci tak dikenal tetap terbaca', () {
+      final restored =
+          AppSettings.fromJson({'theme': 'midnightNeon'});
       expect(restored.mapType, kMapTypeStandard);
     });
   });
