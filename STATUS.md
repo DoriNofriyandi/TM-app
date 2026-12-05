@@ -32,6 +32,16 @@ Bos menginstal APK v1 (build OpenCode), suka tampilannya, dan meminta pilihan ta
 - `flutter analyze` bersih; `flutter test` 43/43 (36 lama + 7 baru).
 - Menunggu build ulang release arm64 oleh OpenCode dari HEAD baru.
 
+## Revisi 2 DN Maps — Banyak Rute: Garis Lurus Antar Titik + Kelola Titik Lewat Tap Pin (oleh DN, 2026-12-05 siang; DICATAT dulu atas aba-aba user "catat dulu revisinya" — BELUM dikode)
+
+Permintaan user 2026-12-05 13:33 (dengan screenshot 15 titik): di menu Banyak Rute, perilaku saat ini: jalur gerak mengikuti jalan (OSRM, garis biru menempel jalan) + titik tampil sebagai pin bernomor di peta DAN baris chip "Titik 1 ×, Titik 2 ×, ..." yang bisa di-scroll ke kanan di bawah slider kecepatan.
+
+- **Jalur gerak TIDAK lagi mengikuti jalan**: di Banyak Rute, alur gerak mengikuti pola titik yang ditentukan user — garis lurus dari titik ke titik sesuai urutan tap. (Tab Navigasi tetap mengikuti jalan seperti sekarang.)
+- **Baris chip titik dihapus**: tidak ada lagi "Titik 1 ×, Titik 2 ×, ..." di bawah slider — tidak ada lagi scroll ke kanan walau titik banyak.
+- **Kelola titik lewat tap pin di peta**: mengetuk pin titik di peta memunculkan pilihan: **"Hapus titik"** (hapus titik itu dari daftar, jalur diperbarui) atau **"Mulai dari titik ini"** (gerakan dimulai dari titik itu, titik-titik sebelumnya dilewati/dihapus dari antrean).
+- **Tanda tanya TERJAWAB oleh contoh screenshot referensi (user, 13:34)**: nomor di pin peta **TETAP** — tiap pin bernomor + label jarak kecil di sampingnya ("33 m", "21 m", ... = jarak ke titik berikutnya). Panel bawah contoh referensi: total jarak ("Jarak: 1,5km"), ikon mode jalan/sepeda/mobil, slider kecepatan, tombol **Hapus** + **Pindah** saja — tanpa baris chip. Jadi pin tetap bernomor + label jarak, chip dihapus, panel bawah mengikuti contoh itu.
+- Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna).
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

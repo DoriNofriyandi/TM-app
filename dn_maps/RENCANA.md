@@ -365,3 +365,25 @@ tampilan peta: Satelit atau Biasa.
   baru di `test/map_style_test.dart`).
 - Push: repo TM-app, folder `dn_maps/`, commit `[DN] Revisi 1 DN Maps`.
   Build APK berikutnya oleh Aluna dari HEAD baru.
+
+## 11. REVISI 2 — Banyak Rute: garis lurus antar titik + kelola titik lewat tap pin (DICATAT 2026-12-05 13:33 WIB — BELUM dikode)
+
+Permintaan user (dengan screenshot 15 titik): di menu Banyak Rute, jalur
+gerak jangan mengikuti jalan, tapi mengikuti pola titik yang ditentukan
+(garis lurus titik-ke-titik sesuai urutan tap). Baris chip "Titik 1 ×,
+Titik 2 ×, ..." di bawah slider dihapus (banyak titik = banyak scroll ke
+kanan). Sebagai gantinya, mengetuk pin titik di peta memunculkan pilihan:
+"Hapus titik" atau "Mulai dari titik ini". Tab Navigasi tetap mengikuti
+jalan. Tanda tanya TERJAWAB oleh contoh screenshot referensi (user,
+13:34): pin di peta TETAP bernomor + label jarak kecil ("XX m" = jarak ke
+titik berikutnya); panel bawah: total jarak, ikon mode, slider kecepatan,
+tombol Hapus + Pindah saja — tanpa baris chip.
+
+Implementasi yang direncanakan (saat aba-aba "kerjakan" datang):
+`routes_screen.dart` — `_updateRoute()` untuk multi-rute memakai garis
+lurus (interpolasi great-circle antar titik berurutan) ganti OSRM;
+hapus baris chip titik; tap marker membuka dialog Hapus titik / Mulai
+dari titik ini; hapus titik memperbarui jalur; "Mulai dari titik ini"
+memangkas titik-titik sebelumnya lalu memulai gerakan dari titik itu.
+Tes: jalur lurus antar titik (urutan tap dipertahankan), hapus titik,
+mulai dari titik tengah.
