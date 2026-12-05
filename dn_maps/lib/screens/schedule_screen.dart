@@ -7,6 +7,7 @@ import '../models.dart';
 import '../storage.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'route_picker.dart';
 import 'search_screen.dart';
 
 const _dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -56,6 +57,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Future<void> _save(List<ScheduleEntry> list) async {
     await widget.store.saveSchedules(list);
     await _reload();
+  }
+
+  /// Pilih sumber jadwal baru (Revisi 17): cari lokasi, atau ambil
+  /// rute dari Riwayat Rute.
+  Future<void> _addChoice() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Tambah Jadwal'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'search'),
+            child: const Text('Cari lokasi'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'route'),
+            child: const Text('Ambil dari Riwayat Rute'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    if (choice == 'route') {
+      final route = await pickRouteDialog(context, widget.store);
+      if (route == null || !mounted) return;
+      await _add(route);
+    } else {
+      await _add();
+    }
   }
 
   /// Tambah jadwal. Bila [route] diisi (dari Riwayat Rute), lokasi
@@ -358,7 +388,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               child: BoxButton(
                 label: 'Tambah Jadwal',
                 icon: Icons.add,
-                onPressed: _add,
+                onPressed: _addChoice,
               ),
             ),
           ),

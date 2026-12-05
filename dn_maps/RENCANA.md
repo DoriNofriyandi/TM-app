@@ -638,6 +638,34 @@ baca ulang aksi peluncur setiap resumed → _engine.stop(). Analyze
 bersih, test 60/60. Wajib uji di HP: bintang → tersimpan di Favorit;
 Mulai → notif muncul → "Berhenti" di notif → mock berhenti, notif
 hilang, UI tidak aktif.
+
+## 26. REVISI 17 — Jadwal & Profil bisa ambil dari Riwayat Rute
+(SELESAI dikode 2026-12-05 18:24 WIB)
+
+Permintaan user: jadwal otomatis atau profil bisa mengambil dari
+hasil rute. Sebelumnya hanya dari layar Riwayat (menu tiap entri).
+Perbaikan: pemilih rute bersama pickRouteDialog (route_picker.dart);
+tombol Tambah Jadwal & Tambah Profil menanyakan sumber ("Cari
+lokasi" / "Ambil dari Riwayat Rute"); nama profil terisi dari nama
+rute. Analyze bersih, test 62/62 (tes baru route_picker).
+
+## 27. REVISI 18 — Titik biru lokasi terkini di tab Banyak Rute
+(SELESAI dikode 2026-12-05 18:26 WIB)
+
+Permintaan user: ketuk Lokasi Terkini di Banyak Rute → beri tanda
+titik bulat biru seperti tab Lokasi. Perbaikan: penanda biru yang
+sama (halo + titik berbingkai putih) + listener engine di
+routes_screen supaya muncul begitu refreshRealPosition selesai.
+Analyze bersih, test 62/62.
+
+## 28. REVISI 19 — Notifikasi hanya "DN Maps aktif" (SELESAI dikode
+2026-12-05 18:27 WIB)
+
+Permintaan user: notif jangan tampilkan "lokasi palsu aktif", cukup
+"DN Maps aktif". Perbaikan: judul notifikasi persisten jadi "DN
+Maps aktif" saja (tanpa isi koordinat); deskripsi channel jadi
+"Notifikasi DN Maps". Aksi "Berhenti" tetap ada. Perubahan Kotlin —
+wajib uji di HP.
 SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
 analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
 (VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak

@@ -165,7 +165,7 @@ object MockEngine {
             "DN Maps",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Notifikasi lokasi palsu DN Maps"
+            description = "Notifikasi DN Maps"
         }
         manager.createNotificationChannel(channel)
     }

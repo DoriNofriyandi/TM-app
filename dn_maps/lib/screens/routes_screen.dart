@@ -36,6 +36,19 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
   MovementEngine get _engine => widget.engine;
 
+  @override
+  void initState() {
+    super.initState();
+    // Revisi 18: dengarkan mesin supaya titik biru lokasi terkini
+    // muncul begitu refreshRealPosition selesai.
+    _engine.addListener(_onEngineChanged);
+  }
+
+  void _onEngineChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
   /// Bangun jalur garis lurus antar titik berurutan (tanpa OSRM).
   /// Titik interpolasi rapat (~10 m) supaya gerakan mesin halus.
   void _updateRoute() {
@@ -221,6 +234,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
 
   @override
   void dispose() {
+    _engine.removeListener(_onEngineChanged);
     _engine.onMultiRouteFinished = null;
     super.dispose();
   }
@@ -229,6 +243,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
   Widget build(BuildContext context) {
     final moving = _engine.state == EngineState.multiRoute;
     final settings = _engine.settings;
+    final real = _engine.realPoint;
 
     return Scaffold(
       body: SafeArea(
@@ -285,6 +300,40 @@ class _RoutesScreenState extends State<RoutesScreen> {
                         ),
                       MarkerLayer(
                         markers: [
+                          // Revisi 18: titik bulat biru lokasi terkini,
+                          // sama seperti tab Lokasi (muncul setelah ketuk
+                          // tombol Lokasi Terkini).
+                          if (real != null)
+                            Marker(
+                              point: real,
+                              width: 48,
+                              height: 48,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(0x332196F3),
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 20,
+                                    height: 20,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: const Color(0xFF2196F3),
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           for (var i = 0; i < _points.length; i++)
 
                             Marker(

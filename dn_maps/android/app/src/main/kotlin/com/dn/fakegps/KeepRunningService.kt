@@ -51,14 +51,8 @@ class KeepRunningService : Service() {
     }
 
     private fun buildNotification(): Notification {
-        val lat = MockEngine.currentLat
-        val lng = MockEngine.currentLng
-        val body = if (lat != null && lng != null) {
-            "Lokasi palsu aktif — $lat, $lng"
-        } else {
-            "Lokasi palsu aktif"
-        }
-
+        // Revisi 19: notifikasi hanya menampilkan "DN Maps aktif" —
+        // tanpa kata "lokasi palsu" (permintaan user 2026-12-05 18:27).
         val stopIntent = Intent(this, MainActivity::class.java).apply {
             action = MainActivity.ACTION_STOP
             putExtra("action", MainActivity.ACTION_STOP)
@@ -83,8 +77,7 @@ class KeepRunningService : Service() {
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, MockEngine.CHANNEL_ID)
-                .setContentTitle("DN Maps — Lokasi palsu aktif")
-                .setContentText(body)
+                .setContentTitle("DN Maps aktif")
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentIntent(openPendingIntent)
                 .setOngoing(true)
@@ -99,8 +92,7 @@ class KeepRunningService : Service() {
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
-                .setContentTitle("DN Maps — Lokasi palsu aktif")
-                .setContentText(body)
+                .setContentTitle("DN Maps aktif")
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentIntent(openPendingIntent)
                 .setOngoing(true)

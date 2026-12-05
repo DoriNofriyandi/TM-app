@@ -7,6 +7,7 @@ import '../models.dart';
 import '../storage.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'route_picker.dart';
 import 'search_screen.dart';
 
 /// Profil lokasi — sekali tap langsung teleport.
@@ -40,23 +41,64 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     if (mounted) setState(() => _profiles = list);
   }
 
-  Future<void> _addProfile([String? presetName]) async {
-    final res = await Navigator.push<PlaceResult>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const SearchScreen(hint: 'Cari lokasi profil'),
+  /// Pilih sumber profil baru (Revisi 17): cari lokasi, atau ambil
+  /// rute dari Riwayat Rute.
+  Future<void> _addProfileChoice([String? presetName]) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Tambah Profil'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'search'),
+            child: const Text('Cari lokasi'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'route'),
+            child: const Text('Ambil dari Riwayat Rute'),
+          ),
+        ],
       ),
     );
-    if (res == null) return;
-    if (!mounted) return;
-    final name = presetName ?? await _askName(context);
+    if (choice == null || !mounted) return;
+    if (choice == 'route') {
+      final route = await pickRouteDialog(context, widget.store);
+      if (route == null || !mounted) return;
+      await _addProfile(presetName, route);
+    } else {
+      await _addProfile(presetName);
+    }
+  }
+
+  /// Tambah profil. Bila [route] diisi (dari Riwayat Rute), profil
+  /// menyimpan rutenya (sekali tap langsung menjalankan rute).
+  Future<void> _addProfile([String? presetName, SavedRoute? route]) async {
+    final LatLng point;
+    if (route != null) {
+      point = route.points.first;
+    } else {
+      final res = await Navigator.push<PlaceResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const SearchScreen(hint: 'Cari lokasi profil'),
+        ),
+      );
+      if (res == null) return;
+      if (!mounted) return;
+      point = res.point;
+    }
+    final name = presetName ?? await _askName(context, route?.name);
     if (name == null || name.isEmpty) return;
     await widget.store.addProfile(
       LocationProfile(
         id: DateTime.now().millisecondsSinceEpoch.toString(),
         name: name,
-        lat: res.point.latitude,
-        lng: res.point.longitude,
+        lat: point.latitude,
+        lng: point.longitude,
+        routePoints:
+            route == null ? null : List.of(route.points),
+        moveMode: route?.moveMode,
+        speedKmh: route?.speedKmh,
       ),
     );
     await _reload();
@@ -65,8 +107,8 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     }
   }
 
-  Future<String?> _askName(BuildContext context) async {
-    final c = TextEditingController();
+  Future<String?> _askName(BuildContext context, [String? initial]) async {
+    final c = TextEditingController(text: initial);
     final res = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -245,7 +287,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
               child: BoxButton(
                 label: 'Tambah Profil',
                 icon: Icons.add,
-                onPressed: () => _addProfile(),
+                onPressed: () => _addProfileChoice(),
               ),
             ),
           ),
