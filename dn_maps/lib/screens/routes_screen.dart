@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../geo.dart';
 import '../map_style.dart';
 import '../mock_engine.dart';
+import '../models.dart';
+import '../storage.dart';
 import '../theme.dart';
 import '../tile_cache.dart';
 import '../widgets.dart';
+import 'route_history_screen.dart';
 
 /// Tab Banyak Rute — rute multi-titik: tap peta untuk menambah titik
 /// bernomor, slider kecepatan + mode, tombol Hapus / Pindah.
@@ -17,7 +20,8 @@ import '../widgets.dart';
 /// peta untuk menghapus titik atau memulai gerakan dari titik itu.
 class RoutesScreen extends StatefulWidget {
   final MovementEngine engine;
-  const RoutesScreen({super.key, required this.engine});
+  final AppStore store;
+  const RoutesScreen({super.key, required this.engine, required this.store});
 
   @override
   State<RoutesScreen> createState() => _RoutesScreenState();
@@ -45,22 +49,9 @@ class _RoutesScreenState extends State<RoutesScreen> {
     // Indeks waypoint untuk jeda otomatis: titik rute terdekat
     // dengan tiap waypoint asli.
     _engine.waypointIndices = _points
-        .map((w) => _nearestIndex(r, w))
+        .map((w) => nearestRouteIndex(r, w))
         .where((i) => i > 0 && i < r.length - 1)
         .toSet();
-  }
-
-  int _nearestIndex(List<LatLng> route, LatLng w) {
-    var best = 0;
-    var bestDist = double.infinity;
-    for (var i = 0; i < route.length; i++) {
-      final d = haversineMeters(route[i], w);
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
-    }
-    return best;
   }
 
   double get _totalDistance {
@@ -132,6 +123,54 @@ class _RoutesScreenState extends State<RoutesScreen> {
     if (p != null) _mapController.move(p, 16);
   }
 
+  /// Tombol ikon kecil di atas peta (Lokasi Terkini / Riwayat Rute).
+  Widget _mapButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: DnColors.card,
+        border: Border.all(color: DnColors.fieldEdge),
+        borderRadius: BorderRadius.circular(dnCorner),
+      ),
+      child: IconButton(
+        icon: Icon(icon, color: DnColors.text),
+        tooltip: tooltip,
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  /// Buka layar Riwayat Rute; bila pengguna memilih satu entri, muat
+  /// titik-titiknya kembali ke peta beserta mode & kecepatannya.
+  Future<void> _openRouteHistory() async {
+    final result = await Navigator.push<SavedRoute>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RouteHistoryScreen(
+          store: widget.store,
+          engine: _engine,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _points.clear();
+      _points.addAll(result.points);
+    });
+    _engine.updateSettings(
+      _engine.settings.copyWith(
+        moveMode: result.moveMode,
+        speedKmh: result.speedKmh,
+      ),
+    );
+    _updateRoute();
+    if (_points.isNotEmpty) _mapController.move(_points.first, 15);
+    showDnSnackBar(context, 'Rute "${result.name}" dimuat ke peta.');
+  }
+
   Future<void> _start() async {
     if (_route.length < 2) {
       showDnSnackBar(context, 'Tambah minimal 2 titik dulu (tap peta).');
@@ -141,10 +180,49 @@ class _RoutesScreenState extends State<RoutesScreen> {
     final ok = await _engine.startRoute(_route, multi: true);
     setState(() => _busy = false);
     if (!mounted) return;
+    if (ok) {
+      // Revisi 9: rute yang selesai dijalankan tersimpan otomatis
+      // ke Riwayat Rute. Callback dibersihkan sesudah tersimpan
+      // (atau saat rute dihentikan) supaya tidak menyimpan ulang
+      // rute lain yang dijalankan dari Profil/Jadwal.
+      final waypoints = List<LatLng>.of(_points);
+      final mode = _engine.settings.moveMode;
+      final speed = _engine.settings.speedKmh;
+      final distance = _totalDistance;
+      _engine.onMultiRouteFinished = () async {
+        _engine.onMultiRouteFinished = null;
+        final now = DateTime.now();
+        await widget.store.addRouteHistory(
+          SavedRoute(
+            id: now.millisecondsSinceEpoch.toString(),
+            name: 'Rute ${now.day}/${now.month} '
+                '${now.hour.toString().padLeft(2, '0')}:'
+                '${now.minute.toString().padLeft(2, '0')}',
+            points: waypoints,
+            moveMode: mode,
+            speedKmh: speed,
+            distanceMeters: distance,
+            createdAt: now,
+          ),
+        );
+      };
+    }
     showDnSnackBar(
       context,
       ok ? 'Rute multi-titik dimulai.' : 'Gagal memulai — periksa mock location app.',
     );
+  }
+
+  /// Berhenti di tengah jalan: bersihkan callback simpan-riwayat.
+  Future<void> _stopRoute() async {
+    _engine.onMultiRouteFinished = null;
+    await _engine.stop();
+  }
+
+  @override
+  void dispose() {
+    _engine.onMultiRouteFinished = null;
+    super.dispose();
   }
 
   @override
@@ -256,23 +334,26 @@ class _RoutesScreenState extends State<RoutesScreen> {
                       ),
                     ],
                   ),
-                  // Revisi 6: tombol Lokasi Terkini di kanan atas peta.
+                  // Revisi 9: Lokasi Terkini pindah ke kanan BAWAH
+                  // peta; di atasnya ikon Riwayat Rute.
                   Positioned(
                     right: 12,
-                    top: 12,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: DnColors.card,
-                        border: Border.all(color: DnColors.fieldEdge),
-                      ),
-                      child: IconButton(
-                        icon: Icon(
-                          Icons.my_location,
-                          color: DnColors.text,
+                    bottom: 12,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _mapButton(
+                          icon: Icons.history,
+                          tooltip: 'Riwayat Rute',
+                          onPressed: _openRouteHistory,
                         ),
-                        tooltip: 'Lokasi Terkini',
-                        onPressed: _goToRealLocation,
-                      ),
+                        const SizedBox(height: 10),
+                        _mapButton(
+                          icon: Icons.my_location,
+                          tooltip: 'Lokasi Terkini',
+                          onPressed: _goToRealLocation,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -349,9 +430,7 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           label: moving ? 'Berhenti' : 'Pindah',
                           danger: moving,
                           busy: _busy,
-                          onPressed: moving
-                              ? () => _engine.stop()
-                              : _start,
+                          onPressed: moving ? _stopRoute : _start,
                         ),
                       ),
                     ],

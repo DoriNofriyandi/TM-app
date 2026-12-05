@@ -143,7 +143,7 @@ class _DnMapsAppState extends State<DnMapsApp> {
               },
             ),
           ),
-          RoutesScreen(engine: _engine),
+          RoutesScreen(engine: _engine, store: widget.store),
           MoreScreen(
             engine: _engine,
             store: widget.store,

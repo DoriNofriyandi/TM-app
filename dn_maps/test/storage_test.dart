@@ -1,6 +1,7 @@
 import 'package:fakegps/models.dart';
 import 'package:fakegps/storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -152,6 +153,104 @@ void main() {
       expect(list.first.matches(DateTime(2026, 12, 6, 8, 0)), isFalse);
       // Jam berbeda.
       expect(list.first.matches(DateTime(2026, 12, 7, 9, 0)), isFalse);
+    });
+  });
+
+  group('route history (Revisi 9)', () {
+    SavedRoute route(String id, String name) => SavedRoute(
+      id: id,
+      name: name,
+      points: const [
+        LatLng(-6.1754, 106.8272),
+        LatLng(-6.1800, 106.8300),
+        LatLng(-6.1850, 106.8350),
+      ],
+      moveMode: 'walk',
+      speedKmh: 5,
+      distanceMeters: 1200,
+      createdAt: DateTime.utc(2026, 12, 5, 9, 0),
+    );
+
+    test('roundtrip SavedRoute', () async {
+      final r = route('r1', 'Rute Tes');
+      await store.addRouteHistory(r);
+      final list = await store.loadRouteHistory();
+      expect(list.length, 1);
+      expect(list.first.name, 'Rute Tes');
+      expect(list.first.points.length, 3);
+      expect(list.first.points.first.latitude, -6.1754);
+      expect(list.first.moveMode, 'walk');
+      expect(list.first.speedKmh, 5);
+      expect(list.first.distanceMeters, 1200);
+      expect(list.first.pointCount, 3);
+    });
+
+    test('tambah lalu hapus, terbaru dulu', () async {
+      await store.addRouteHistory(route('r1', 'Satu'));
+      await store.addRouteHistory(route('r2', 'Dua'));
+      var list = await store.loadRouteHistory();
+      expect(list.length, 2);
+      expect(list.first.id, 'r2');
+      await store.removeRouteHistory('r2');
+      list = await store.loadRouteHistory();
+      expect(list.length, 1);
+      expect(list.first.id, 'r1');
+    });
+  });
+
+  group('profiles & schedules with route (Revisi 9)', () {
+    test('LocationProfile rute roundtrip + isRoute', () async {
+      const p = LocationProfile(
+        id: 'pr1',
+        name: 'Rute Kantor',
+        lat: -6.1754,
+        lng: 106.8272,
+        routePoints: [
+          LatLng(-6.1754, 106.8272),
+          LatLng(-6.1800, 106.8300),
+        ],
+        moveMode: 'bike',
+        speedKmh: 15,
+      );
+      expect(p.isRoute, isTrue);
+      await store.addProfile(p);
+      final loaded = (await store.loadProfiles()).first;
+      expect(loaded.isRoute, isTrue);
+      expect(loaded.routePoints!.length, 2);
+      expect(loaded.moveMode, 'bike');
+      expect(loaded.speedKmh, 15);
+
+      const single = LocationProfile(
+        id: 'p2',
+        name: 'Rumah',
+        lat: -6.2,
+        lng: 106.8,
+      );
+      expect(single.isRoute, isFalse);
+    });
+
+    test('ScheduleEntry rute roundtrip + isRoute', () async {
+      const s = ScheduleEntry(
+        id: 'sr1',
+        label: 'Rute Pagi',
+        lat: -6.1754,
+        lng: 106.8272,
+        hour: 8,
+        minute: 0,
+        days: {1, 2, 3, 4, 5},
+        routePoints: [
+          LatLng(-6.1754, 106.8272),
+          LatLng(-6.1800, 106.8300),
+        ],
+        moveMode: 'walk',
+        speedKmh: 5,
+      );
+      expect(s.isRoute, isTrue);
+      await store.saveSchedules([s]);
+      final loaded = (await store.loadSchedules()).first;
+      expect(loaded.isRoute, isTrue);
+      expect(loaded.routePoints!.length, 2);
+      expect(loaded.matches(DateTime(2026, 12, 7, 8, 0)), isTrue);
     });
   });
 

@@ -87,6 +87,21 @@ LatLng _slerp(LatLng a, LatLng b, double t) {
   return LatLng(_toDegrees(atan2(z, sqrt(x * x + y * y))), _toDegrees(atan2(y, x)));
 }
 
+/// Indeks titik rute terdekat dengan waypoint [w]
+/// (untuk jeda otomatis di titik pemberhentian asli).
+int nearestRouteIndex(List<LatLng> route, LatLng w) {
+  var best = 0;
+  var bestDist = double.infinity;
+  for (var i = 0; i < route.length; i++) {
+    final d = haversineMeters(route[i], w);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
 /// Interpolasi rute: titik-titik di sepanjang [waypoints] dengan jarak
 /// antar titik kira-kira [stepMeters]. Titik akhir selalu disertakan.
 List<LatLng> interpolateRoute(List<LatLng> waypoints, double stepMeters) {

@@ -1,4 +1,76 @@
 // Model data murni untuk DN Maps (tanpa dependensi Flutter).
+import 'package:latlong2/latlong.dart';
+
+/// Label mode gerak untuk tampilan ('walk' -> 'Jalan', dst).
+String moveModeLabel(String mode) => switch (mode) {
+  'bike' => 'Sepeda',
+  'drive' => 'Mobil',
+  _ => 'Jalan',
+};
+
+/// Serialisasi daftar titik rute: [{'lat': .., 'lng': ..}, ...].
+List<Map<String, double>> routePointsToJson(List<LatLng> points) =>
+    points
+        .map((p) => {'lat': p.latitude, 'lng': p.longitude})
+        .toList();
+
+/// Deserialisasi daftar titik rute; null bila tidak ada / bukan daftar.
+List<LatLng>? routePointsFromJson(dynamic raw) {
+  if (raw == null) return null;
+  final points = <LatLng>[];
+  for (final e in (raw as List<dynamic>)) {
+    final m = e as Map<String, dynamic>;
+    points.add(
+      LatLng((m['lat'] as num).toDouble(), (m['lng'] as num).toDouble()),
+    );
+  }
+  return points;
+}
+
+/// Satu rute tersimpan di Riwayat Rute (Revisi 9): waypoint ASLI yang
+/// diketuk pengguna (bukan titik hasil interpolasi), beserta mode,
+/// kecepatan, dan jarak total saat rute dibuat.
+class SavedRoute {
+  const SavedRoute({
+    required this.id,
+    required this.name,
+    required this.points,
+    required this.moveMode,
+    required this.speedKmh,
+    required this.distanceMeters,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final List<LatLng> points;
+  final String moveMode; // 'walk' | 'bike' | 'drive'
+  final double speedKmh;
+  final double distanceMeters;
+  final DateTime createdAt;
+
+  int get pointCount => points.length;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'points': routePointsToJson(points),
+    'moveMode': moveMode,
+    'speedKmh': speedKmh,
+    'distanceMeters': distanceMeters,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory SavedRoute.fromJson(Map<String, dynamic> json) => SavedRoute(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    points: routePointsFromJson(json['points']) ?? const [],
+    moveMode: json['moveMode'] as String? ?? 'walk',
+    speedKmh: (json['speedKmh'] as num?)?.toDouble() ?? 5,
+    distanceMeters: (json['distanceMeters'] as num?)?.toDouble() ?? 0,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+  );
+}
 
 /// Lokasi favorit yang disimpan pengguna.
 class Favorite {
@@ -67,24 +139,41 @@ class HistoryEntry {
 }
 
 /// Profil lokasi (mis. Rumah, Kantor) untuk widget & akses cepat.
+/// Revisi 9: profil bisa juga menyimpan RUTE (bukan satu titik) —
+/// [routePoints] terisi berarti profil rute: diketuk, rutenya
+/// dijalankan, bukan teleport. [lat]/[lng] tetap diisi titik awal
+/// rute supaya data lama & widget tetap kompatibel.
 class LocationProfile {
   const LocationProfile({
     required this.id,
     required this.name,
     required this.lat,
     required this.lng,
+    this.routePoints,
+    this.moveMode,
+    this.speedKmh,
   });
 
   final String id;
   final String name;
   final double lat;
   final double lng;
+  final List<LatLng>? routePoints;
+  final String? moveMode;
+  final double? speedKmh;
+
+  /// True bila profil ini menyimpan rute multi-titik.
+  bool get isRoute =>
+      routePoints != null && routePoints!.length >= 2;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'lat': lat,
     'lng': lng,
+    if (routePoints != null) 'points': routePointsToJson(routePoints!),
+    if (moveMode != null) 'moveMode': moveMode,
+    if (speedKmh != null) 'speedKmh': speedKmh,
   };
 
   factory LocationProfile.fromJson(Map<String, dynamic> json) =>
@@ -93,10 +182,17 @@ class LocationProfile {
         name: json['name'] as String,
         lat: (json['lat'] as num).toDouble(),
         lng: (json['lng'] as num).toDouble(),
+        routePoints: routePointsFromJson(json['points']),
+        moveMode: json['moveMode'] as String?,
+        speedKmh: (json['speedKmh'] as num?)?.toDouble(),
       );
 }
 
-/// Jadwal teleport otomatis. [days] memakai 1=Senin .. 7=Minggu.
+/// Jadwal otomatis. [days] memakai 1=Senin .. 7=Minggu.
+/// Tanpa rute: teleport ke satu titik. Revisi 9: [routePoints] terisi
+/// berarti jadwal menjalankan RUTE multi-titik (bukan teleport).
+/// [lat]/[lng] tetap diisi titik awal rute supaya data lama tetap
+/// kompatibel.
 class ScheduleEntry {
   const ScheduleEntry({
     required this.id,
@@ -107,6 +203,9 @@ class ScheduleEntry {
     required this.minute,
     required this.days,
     this.enabled = true,
+    this.routePoints,
+    this.moveMode,
+    this.speedKmh,
   });
 
   final String id;
@@ -117,6 +216,13 @@ class ScheduleEntry {
   final int minute;
   final Set<int> days;
   final bool enabled;
+  final List<LatLng>? routePoints;
+  final String? moveMode;
+  final double? speedKmh;
+
+  /// True bila jadwal ini menjalankan rute multi-titik.
+  bool get isRoute =>
+      routePoints != null && routePoints!.length >= 2;
 
   /// Jam dalam format "08:00".
   String get timeLabel =>
@@ -140,6 +246,9 @@ class ScheduleEntry {
     // Diurutkan supaya JSON stabil.
     'days': [...days]..sort(),
     'enabled': enabled,
+    if (routePoints != null) 'points': routePointsToJson(routePoints!),
+    if (moveMode != null) 'moveMode': moveMode,
+    if (speedKmh != null) 'speedKmh': speedKmh,
   };
 
   factory ScheduleEntry.fromJson(Map<String, dynamic> json) => ScheduleEntry(
@@ -153,6 +262,9 @@ class ScheduleEntry {
       for (final d in (json['days'] as List<dynamic>)) (d as num).toInt(),
     },
     enabled: json['enabled'] as bool? ?? true,
+    routePoints: routePointsFromJson(json['points']),
+    moveMode: json['moveMode'] as String?,
+    speedKmh: (json['speedKmh'] as num?)?.toDouble(),
   );
 }
 

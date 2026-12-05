@@ -17,10 +17,15 @@ const _dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 class ScheduleScreen extends StatefulWidget {
   final AppStore store;
   final MovementEngine engine;
+
+  /// Rute dari Riwayat Rute yang mau dijadikan jadwal (Revisi 9):
+  /// bila diisi, dialog tambah jadwal langsung dibuka dengan rute ini.
+  final SavedRoute? pendingRoute;
   const ScheduleScreen({
     super.key,
     required this.store,
     required this.engine,
+    this.pendingRoute,
   });
 
   @override
@@ -34,6 +39,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   void initState() {
     super.initState();
     _reload();
+    // Revisi 9: datang dari Riwayat Rute — langsung buka dialog
+    // tambah jadwal yang sudah terisi rute tersebut.
+    if (widget.pendingRoute != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _add(widget.pendingRoute),
+      );
+    }
   }
 
   Future<void> _reload() async {
@@ -46,19 +58,31 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     await _reload();
   }
 
-  Future<void> _add() async {
-    final res = await Navigator.push<PlaceResult>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            const SearchScreen(hint: 'Cari lokasi jadwal'),
-      ),
-    );
-    if (res == null || !mounted) return;
+  /// Tambah jadwal. Bila [route] diisi (dari Riwayat Rute), lokasi
+  /// diambil dari titik awal rute dan rutenya ikut tersimpan.
+  Future<void> _add([SavedRoute? route]) async {
+    LatLng point;
+    String label;
+    if (route != null) {
+      point = route.points.first;
+      label = route.name;
+    } else {
+      final res = await Navigator.push<PlaceResult>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              const SearchScreen(hint: 'Cari lokasi jadwal'),
+        ),
+      );
+      if (res == null || !mounted) return;
+      point = res.point;
+      label = res.displayName.split(',').first;
+    }
     final entry = await _editDialog(
       context,
-      label: res.displayName.split(',').first,
-      point: res.point,
+      label: label,
+      point: point,
+      route: route,
     );
     if (entry == null) return;
     final list = [..._schedules, entry];
@@ -76,6 +100,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     required String label,
     required LatLng point,
     ScheduleEntry? existing,
+    SavedRoute? route,
   }) async {
     final labelC = TextEditingController(text: existing?.label ?? label);
     var hour = existing?.hour ?? 8;
@@ -97,8 +122,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Lokasi: ${point.latitude.toStringAsFixed(5)}, '
-                  '${point.longitude.toStringAsFixed(5)}',
+                  (route ?? existing?.routePoints) != null
+                      ? 'Rute • ${(route?.points ?? existing!.routePoints!).length} titik • '
+                          '${moveModeLabel(route?.moveMode ?? existing?.moveMode ?? 'walk')}\n'
+                          'Mulai: ${point.latitude.toStringAsFixed(5)}, '
+                          '${point.longitude.toStringAsFixed(5)}'
+                      : 'Lokasi: ${point.latitude.toStringAsFixed(5)}, '
+                          '${point.longitude.toStringAsFixed(5)}',
                   style: TextStyle(color: DnColors.textDim, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
@@ -175,6 +205,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           minute: minute,
                           days: days,
                           enabled: existing?.enabled ?? true,
+                          // Rute baru (dari Riwayat) atau rute lama
+                          // yang dipertahankan saat mengedit.
+                          routePoints: route?.points ??
+                              existing?.routePoints,
+                          moveMode: route?.moveMode ??
+                              existing?.moveMode,
+                          speedKmh: route?.speedKmh ??
+                              existing?.speedKmh,
                         ),
                       ),
               child: const Text('Simpan'),
@@ -240,9 +278,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           ),
                           title: Text(s.label),
                           subtitle: Text(
-                            '${_daysLabel(s.days)}\n'
-                            '${s.lat.toStringAsFixed(5)}, '
-                            '${s.lng.toStringAsFixed(5)}',
+                            s.isRoute
+                                ? 'Rute • ${s.routePoints!.length} titik • '
+                                    '${moveModeLabel(s.moveMode ?? 'walk')}\n'
+                                    '${_daysLabel(s.days)}'
+                                : '${_daysLabel(s.days)}\n'
+                                    '${s.lat.toStringAsFixed(5)}, '
+                                    '${s.lng.toStringAsFixed(5)}',
                           ),
                           isThreeLine: true,
                           trailing: Row(
@@ -261,6 +303,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                                     minute: s.minute,
                                     days: s.days,
                                     enabled: v,
+                                    routePoints: s.routePoints,
+                                    moveMode: s.moveMode,
+                                    speedKmh: s.speedKmh,
                                   );
                                   await _save(list);
                                 },

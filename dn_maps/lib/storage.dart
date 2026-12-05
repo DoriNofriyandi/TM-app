@@ -15,6 +15,7 @@ class AppStore {
   static const String keyHistory = 'history';
   static const String keyProfiles = 'profiles';
   static const String keySchedules = 'schedules';
+  static const String keyRouteHistory = 'route_history';
   static const String keyWidgetFavorite = 'widget_favorite';
 
   /// Semua kunci yang dikelola store ini.
@@ -27,6 +28,7 @@ class AppStore {
     keyHistory,
     keyProfiles,
     keySchedules,
+    keyRouteHistory,
     keyWidgetFavorite,
   ];
 
@@ -142,6 +144,28 @@ class AppStore {
     final list = await loadProfiles();
     list.removeWhere((e) => e.id == id);
     await saveProfiles(list);
+  }
+
+  // -- Riwayat rute --------------------------------------------------------
+
+  Future<List<SavedRoute>> loadRouteHistory() =>
+      _loadList(keyRouteHistory, SavedRoute.fromJson);
+
+  /// Tambah rute di urutan teratas, maksimal 50 entri.
+  Future<void> addRouteHistory(SavedRoute r) async {
+    final list = await loadRouteHistory();
+    list.removeWhere((e) => e.id == r.id);
+    list.insert(0, r);
+    final trimmed = list.length > maxHistoryEntries
+        ? list.sublist(0, maxHistoryEntries)
+        : list;
+    await _saveList(keyRouteHistory, trimmed, (e) => e.toJson());
+  }
+
+  Future<void> removeRouteHistory(String id) async {
+    final list = await loadRouteHistory();
+    list.removeWhere((e) => e.id == id);
+    await _saveList(keyRouteHistory, list, (e) => e.toJson());
   }
 
   // -- Jadwal --------------------------------------------------------------

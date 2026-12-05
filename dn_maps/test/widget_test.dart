@@ -13,6 +13,7 @@ import 'package:fakegps/storage.dart';
 import 'package:fakegps/tile_cache.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -98,6 +99,71 @@ void main() {
     await tester.tap(find.byIcon(Icons.my_location));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byIcon(Icons.my_location), findsOneWidget);
+  });
+
+  testWidgets('Riwayat Rute: ikon di atas Lokasi Terkini, layar kosong '
+      '(Revisi 9)', (tester) async {
+    await pumpShell(tester);
+
+    await tester.tap(find.text('Banyak Rute'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Kedua ikon ada di kanan peta.
+    expect(find.byIcon(Icons.history), findsOneWidget);
+    expect(find.byIcon(Icons.my_location), findsOneWidget);
+
+    // Ketuk Riwayat → layar Riwayat Rute (kosong).
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Riwayat Rute'), findsOneWidget);
+    expect(find.text('Belum ada riwayat rute'), findsOneWidget);
+  });
+
+  testWidgets('Riwayat Rute: tap entri memuat kembali ke peta (Revisi 9)',
+      (tester) async {
+    // Seeded: satu rute tersimpan (3 titik).
+    final route = SavedRoute(
+      id: 'r1',
+      name: 'Rute Tes',
+      points: const [
+        LatLng(-6.1754, 106.8272),
+        LatLng(-6.1800, 106.8300),
+        LatLng(-6.1850, 106.8350),
+      ],
+      moveMode: 'walk',
+      speedKmh: 5,
+      distanceMeters: 1200,
+      createdAt: DateTime.utc(2026, 12, 5, 9, 0),
+    );
+    SharedPreferences.setMockInitialValues({
+      'route_history':
+          '[{"id":"r1","name":"Rute Tes","points":'
+          '[{"lat":-6.1754,"lng":106.8272},'
+          '{"lat":-6.18,"lng":106.83},'
+          '{"lat":-6.185,"lng":106.835}],'
+          '"moveMode":"walk","speedKmh":5,"distanceMeters":1200,'
+          '"createdAt":"2026-12-05T09:00:00.000Z"}]',
+    });
+    await pumpShell(tester);
+
+    await tester.tap(find.text('Banyak Rute'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byIcon(Icons.history));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Rute Tes'), findsOneWidget);
+
+    await tester.tap(find.text('Rute Tes'));
+    // Biarkan animasi pop selesai (300ms) supaya layar Riwayat
+    // benar-benar hilang sebelum assert.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 200));
+    // Kembali di tab Banyak Rute dengan 3 titik dimuat.
+    expect(find.textContaining('3 titik'), findsOneWidget);
+    expect(route.pointCount, 3);
   });
 
   testWidgets('FAB kecil membuka aksi mengambang (Revisi 8)',

@@ -60,6 +60,13 @@ class MovementEngine extends ChangeNotifier {
   /// Dipanggil saat tiba di tujuan akhir.
   void Function()? onArrive;
 
+  /// Dipanggil saat rute MULTI-titik selesai dijalankan (tiba di titik
+  /// terakhir). Dipakai tab Banyak Rute untuk menyimpan rute ke
+  /// Riwayat Rute (Revisi 9). Tidak dipanggil bila rute dihentikan
+  /// di tengah jalan atau bila yang jalan adalah teleport/navigasi
+  /// biasa.
+  void Function()? onMultiRouteFinished;
+
   MovementEngine(this._mock, {required this.settings});
 
   void updateSettings(AppSettings s) {
@@ -141,6 +148,33 @@ class MovementEngine extends ChangeNotifier {
     return true;
   }
 
+  /// Jalankan rute dari daftar waypoint ASLI (bukan titik interpolasi):
+  /// diinterpolasi rapat, indeks waypoint dihitung untuk jeda otomatis,
+  /// lalu dijalankan sebagai rute multi-titik. Dipakai Profil rute,
+  /// Jadwal rute, dan Riwayat Rute (Revisi 9). Mode/kecepatan dari
+  /// rute diterapkan ke pengaturan bila diberikan.
+  Future<bool> startRouteFromWaypoints(
+    List<LatLng> waypoints, {
+    String? moveMode,
+    double? speedKmh,
+  }) async {
+    if (waypoints.length < 2) return false;
+    if (moveMode != null || speedKmh != null) {
+      updateSettings(
+        settings.copyWith(
+          moveMode: moveMode ?? settings.moveMode,
+          speedKmh: speedKmh ?? settings.speedKmh,
+        ),
+      );
+    }
+    final route = interpolateRoute(waypoints, 10);
+    waypointIndices = waypoints
+        .map((w) => nearestRouteIndex(route, w))
+        .where((i) => i > 0 && i < route.length - 1)
+        .toSet();
+    return startRoute(route, multi: true);
+  }
+
   void _startTick(Duration interval) {
     _timer?.cancel();
     _timer = Timer.periodic(interval, (_) => _tick());
@@ -220,10 +254,12 @@ class MovementEngine extends ChangeNotifier {
 
     // Tiba di tujuan akhir.
     if (routeIndex >= currentRoute.length - 1) {
+      final wasMulti = state == EngineState.multiRoute;
       state = EngineState.teleport;
       currentSpeedKmh = 0;
       notifyListeners();
       onArrive?.call();
+      if (wasMulti) onMultiRouteFinished?.call();
       return;
     }
     notifyListeners();
@@ -342,7 +378,8 @@ class MovementEngine extends ChangeNotifier {
   // ------------------------------------------------------------------
 
   /// Periksa jadwal yang jatuh tempo pada [now]; bila ada, terapkan
-  /// lokasinya (teleport) dan kembalikan entri itu. Dipanggil berkala
+  /// lokasinya (teleport, atau jalankan rutenya bila jadwal menyimpan
+  /// rute — Revisi 9) dan kembalikan entri itu. Dipanggil berkala
   /// (tiap 30 detik) dari main.
   Future<ScheduleEntry?> applyDueSchedule(
     List<ScheduleEntry> schedules,
@@ -350,6 +387,25 @@ class MovementEngine extends ChangeNotifier {
   ) async {
     for (final s in schedules) {
       if (!s.matches(now)) continue;
+      if (s.isRoute) {
+        // Jangan mulai ulang bila rutenya sedang berjalan, atau bila
+        // sudah tiba di titik akhir rute (timer 30 detik bisa mengenai
+        // menit yang sama dua kali).
+        if (state == EngineState.multiRoute) continue;
+        final p = currentMockPoint;
+        if (p != null &&
+            state == EngineState.teleport &&
+            haversineMeters(p, s.routePoints!.last) < 20) {
+          continue;
+        }
+        final ok = await startRouteFromWaypoints(
+          s.routePoints!,
+          moveMode: s.moveMode,
+          speedKmh: s.speedKmh,
+        );
+        if (ok) return s;
+        continue;
+      }
       // Jangan terapkan ulang bila sudah di titik itu.
       final p = currentMockPoint;
       if (p != null &&

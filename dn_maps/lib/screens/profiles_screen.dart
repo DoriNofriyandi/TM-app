@@ -110,6 +110,22 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   }
 
   Future<void> _use(LocationProfile p) async {
+    // Revisi 9: profil rute menjalankan rutenya, bukan teleport.
+    if (p.isRoute) {
+      final ok = await widget.engine.startRouteFromWaypoints(
+        p.routePoints!,
+        moveMode: p.moveMode,
+        speedKmh: p.speedKmh,
+      );
+      if (!mounted) return;
+      showDnSnackBar(
+        context,
+        ok
+            ? 'Rute "${p.name}" dimulai.'
+            : 'Gagal — periksa mock location app.',
+      );
+      return;
+    }
     final ok = await widget.engine.teleport(LatLng(p.lat, p.lng));
     if (!mounted) return;
     showDnSnackBar(
@@ -172,21 +188,29 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                             height: 40,
                             color: DnColors.cardSoft,
                             alignment: Alignment.center,
-                            child: Text(
-                              p.name.isEmpty
-                                  ? '?'
-                                  : p.name[0].toUpperCase(),
-                              style: TextStyle(
-                                color: DnColors.accent,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                              ),
-                            ),
+                            child: p.isRoute
+                                ? Icon(
+                                    Icons.route,
+                                    color: DnColors.accent,
+                                  )
+                                : Text(
+                                    p.name.isEmpty
+                                        ? '?'
+                                        : p.name[0].toUpperCase(),
+                                    style: TextStyle(
+                                      color: DnColors.accent,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 18,
+                                    ),
+                                  ),
                           ),
                           title: Text(p.name),
                           subtitle: Text(
-                            '${p.lat.toStringAsFixed(5)}, '
-                            '${p.lng.toStringAsFixed(5)}',
+                            p.isRoute
+                                ? 'Rute • ${p.routePoints!.length} titik • '
+                                    '${moveModeLabel(p.moveMode ?? 'walk')}'
+                                : '${p.lat.toStringAsFixed(5)}, '
+                                    '${p.lng.toStringAsFixed(5)}',
                           ),
                           trailing: IconButton(
                             icon: Icon(
