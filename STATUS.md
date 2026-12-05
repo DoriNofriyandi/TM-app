@@ -127,6 +127,14 @@ Permintaan user 2026-12-05 16:14 (dengan screenshot tab Lokasi): hilangkan fungs
 - **Gaya ikon**: kecil (kisaran 24px), hanya ikon saja tanpa background/kotak/tombol — langsung di atas peta, bukan tombol berlatar biru seperti FAB lama.
 - **Urutan kerja**: DICATAT dulu saja (instruksi user 16:09); implementasi menunggu aba-aba user bersama Revisi 9+10.
 
+## Revisi 12 DN Maps — Hapus Badge VIP di Header Menu, Tetap Tampilkan "Beli Sekarang (VIP)" (oleh DN, 2026-12-05 sore; DICATAT, implementasi DITAHAN — menunggu aba-aba user)
+
+Permintaan user 2026-12-05 16:15 (dengan screenshot tab Menu): di menu ini hilangkan tulisan VIP, terus tampilkan Beli Sekarang VIP.
+
+- **Badge VIP header dihapus**: lencana hijau "VIP" di kanan header "DN Maps - v2.0.0" (`more_screen.dart` baris ~83) dihapus.
+- **Baris "Beli Sekarang (VIP)" tetap tampil**: entri menu pertama tetap ada seperti sekarang (judul "Beli Sekarang (VIP)", subjudul "Segera hadir — monetisasi belum diputuskan", ketuk → pesan "VIP belum tersedia di v2.0.0.").
+- **Urutan kerja**: DICATAT dulu saja (instruksi user 16:09); implementasi menunggu aba-aba user bersama Revisi 9–11.
+
 ## Revisi 10 DN Maps — Navigasi Ala iPhone (Pill Mengambang) + Semua Bentuk Jadi Bulat (oleh DN, 2026-12-05 sore; DICATAT, implementasi DITAHAN atas permintaan user 16:09 — "catet dulu aja sebelum saya mulai", menunggu revisi lanjutan dari user)
 
 Permintaan user 2026-12-05 16:06 (dengan screenshot contoh nav iPhone ala WhatsApp): UI navigasi dibuat seperti contoh — bar pill mengambang ala iPhone — dan semua bentuk tab juga diubah, jangan kotak lagi, serasi dengan gaya ini.
