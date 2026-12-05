@@ -443,6 +443,9 @@ Permintaan user (screenshot build Revisi 1–4 terinstal): tombol kotak
 ikon my_location di peta tab Banyak Rute (kanan atas); diketuk → peta
 pindah ke lokasi asli saat ini (`refreshRealPosition` + zoom 16).
 Dikerjakan bareng Revisi 5 dalam satu paket kirim berikutnya.
+SELESAI dikode: helper `_goToRealLocation` + tombol kotak my_location
+kanan atas peta; tes widget baru (ikon ada, diketuk tanpa crash);
+verifikasi bareng Revisi 5: analyze bersih, test 47/47 lolos.
 
 ## 16. REVISI 7 — Peta default OSM Klasik + Satelit saja (DICATAT 2026-12-05 15:39 WIB — menunggu aba-aba user untuk dikode)
 
@@ -478,8 +481,7 @@ Joystick, Rute, Jenis peta, Pengaturan) muncul sebagai kolom tombol
 kecil mengambang di kanan peta di atas tombol (speed-dial), ketuk
 lagi untuk menyembunyikan; `_showActionPanel` (bottom sheet)
 dihapus. Build berikutnya menunggu aba-aba user.
-
-**SELESAI dikode (subagen DN, 2026-12-05 sore)** — `MockEngine.kt`:
+SELESAI dikode (subagen DN, 2026-12-05 sore) — `MockEngine.kt`:
 `addTestProvider` tanpa syarat + retry hapus-pasang bila
 IllegalArgumentException (helper `addTestProviderRaw`);
 `removeTestProvider`/`stop()`/kirim 1 detik/Fused tak berubah; API
@@ -492,12 +494,22 @@ hijau); `_showActionPanel` dihapus; panel bawah + Mulai tak berubah.
 context State (di atas MaterialApp, tanpa Navigator) sehingga tap
 'Pengaturan' selalu gagal sejak Revisi 5; HomeScreen kini dibungkus
 `Builder`. Verifikasi: analyze bersih, test 48/48 lolos (2 tes baru:
-buka/tutup speed-dial + keenam aksi jalan; viewport tes 800×900 —
-600px terlalu pendek untuk kolom, 1400px membuat panel menutupi
-FAB). Perbaikan Kotlin wajib diuji di HP asli (Mulai → lokasi palsu
+buka/tutup speed-dial + keenam aksi jalan; viewport tes 800×900).
+Perbaikan Kotlin wajib diuji di HP asli (Mulai → lokasi palsu
 aktif). Menunggu push + build Aluna.
 
-**SELESAI dikode (subagen DN, 2026-12-05 sore)** — `routes_screen.dart`:
-helper `_goToRealLocation` + tombol kotak my_location kanan atas peta;
-tes widget baru (ikon ada, diketuk tanpa crash). Verifikasi bareng
-Revisi 5: analyze bersih, test 47/47 lolos. Menunggu push + build Aluna.
+## 18. REVISI 9 — Lokasi Terkini ke bawah + ikon Riwayat Rute
+(DICATAT 2026-12-05 16:05 WIB — dikerjakan setelah Revisi 8)
+
+Permintaan user (screenshot tab Banyak Rute): ikon Lokasi Terkini
+pindah ke BAWAH (saat ini kanan atas peta, `Positioned right: 12,
+top: 12`); di atasnya ikon Riwayat. Fungsi Riwayat: merekam hasil
+rute yang dibuat sebelumnya, bisa disimpan di Profil atau dijadikan
+Jadwal Otomatis. Perlu model baru untuk satu rute tersimpan (daftar
+titik + mode + kecepatan + nama + tanggal + jarak) — HistoryEntry,
+LocationProfile, ScheduleEntry yang ada semuanya satu titik. Rute
+yang selesai dijalankan otomatis tersimpan; daftar riwayat bisa
+dimuat kembali ke peta, dihapus, dan dari tiap entri bisa "Simpan ke
+Profil" dan "Jadikan Jadwal" (penjadwal saat ini hanya teleport ke
+satu titik — perlu diperluas ke rute multi-titik). Dikerjakan
+setelah Revisi 8 selesai.
