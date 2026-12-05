@@ -387,3 +387,14 @@ dari titik ini; hapus titik memperbarui jalur; "Mulai dari titik ini"
 memangkas titik-titik sebelumnya lalu memulai gerakan dari titik itu.
 Tes: jalur lurus antar titik (urutan tap dipertahankan), hapus titik,
 mulai dari titik tengah.
+
+## 12. REVISI 3 — "Tambang" jadi "Menu", tema bawaan Fintech Terang, hapus kunci aplikasi + Umpan Balik + Kebijakan Privasi (DICATAT 2026-12-05 13:37 WIB — BELUM dikode)
+
+Permintaan user: (1) label tab bawah ke-4 "Tambang" → "Menu"; (2) tema
+bawaan aplikasi Fintech Terang (ganti bawaan Midnight Neon di
+`AppSettings`, `dnTheme`, dan reset Hapus semua data — pemilih 6 tema
+tetap); (3) hapus fungsi kunci aplikasi (Kunci PIN): seksi di Pengaturan,
+layar PIN, cek PIN saat buka aplikasi, `pin_lock.dart` + kunci tersimpan;
+(4) hapus entri "Umpan Balik" dan "Kebijakan Privasi" dari tab Menu
+(entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang,
+Tentang). Dikerjakan bareng Revisi 1 + 2 saat aba-aba datang.

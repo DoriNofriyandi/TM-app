@@ -42,6 +42,16 @@ Permintaan user 2026-12-05 13:33 (dengan screenshot 15 titik): di menu Banyak Ru
 - **Tanda tanya TERJAWAB oleh contoh screenshot referensi (user, 13:34)**: nomor di pin peta **TETAP** — tiap pin bernomor + label jarak kecil di sampingnya ("33 m", "21 m", ... = jarak ke titik berikutnya). Panel bawah contoh referensi: total jarak ("Jarak: 1,5km"), ikon mode jalan/sepeda/mobil, slider kecepatan, tombol **Hapus** + **Pindah** saja — tanpa baris chip. Jadi pin tetap bernomor + label jarak, chip dihapus, panel bawah mengikuti contoh itu.
 - Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna).
 
+## Revisi 3 DN Maps — "Tambang" jadi "Menu", Tema Bawaan Fintech Terang, Hapus Kunci Aplikasi + Umpan Balik + Kebijakan Privasi (oleh DN, 2026-12-05 siang; DICATAT dulu atas aba-aba user — BELUM dikode)
+
+Permintaan user 2026-12-05 13:37:
+
+- **"Tambang" → "Menu"**: label tab bawah ke-4 diganti dari "Tambang" menjadi "Menu" (main.dart + komentar terkait).
+- **Tema bawaan Fintech Terang**: tema default aplikasi diganti dari Midnight Neon menjadi Fintech Terang (AppSettings theme bawaan, dnTheme bawaan, dan reset "Hapus semua data" ikut Fintech Terang). Pemilih 6 tema tetap ada.
+- **Hapus fungsi kunci aplikasi**: fitur Kunci PIN dihapus seluruhnya — bagian Kunci PIN di Pengaturan, layar buat PIN, pemeriksaan PIN saat aplikasi dibuka, dan file pendukungnya (pin_lock.dart + kunci tersimpan).
+- **Hapus "Umpan Balik" dan "Kebijakan Privasi"**: dua entri itu dihapus dari tab Menu (Tambang). Entri lain tetap: Beli Sekarang (VIP), Pin, Pengaturan, Opsi Pengembang, Tentang.
+- Menunggu aba-aba user untuk dikerjakan (kode + tes + push + build ulang Aluna, digabung dengan Revisi 1 + 2 yang masih tertahan).
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).
