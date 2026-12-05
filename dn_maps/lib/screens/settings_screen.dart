@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../map_style.dart';
 import '../mock_engine.dart';
 import '../models.dart';
 import '../pin_lock.dart';
@@ -81,6 +82,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 }
               },
             ),
+          ),
+          _choiceRow(
+            'Jenis peta',
+            [kMapTypeStandard, kMapTypeSatellite],
+            _s.mapType,
+            (v) => _apply(_s.copyWith(mapType: v)),
+            labels: const {
+              kMapTypeStandard: 'Biasa',
+              kMapTypeSatellite: 'Satelit',
+            },
           ),
           const SectionTitle('Lokasi Palsu'),
           _sliderRow(
@@ -230,7 +241,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 16),
           InfoBox(
             'DN Maps v2.0.0 • Fake GPS\n'
-            'Peta: OpenStreetMap • Rute: OSRM • Cari alamat: Nominatim\n'
+            'Peta: OpenStreetMap / Esri Satelit • Rute: OSRM • '
+            'Cari alamat: Nominatim\n'
             'Semua data hanya tersimpan di HP ini.',
           ),
         ],

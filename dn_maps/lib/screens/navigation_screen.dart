@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../geo.dart';
 import '../geocoding.dart';
+import '../map_style.dart';
 import '../mock_engine.dart';
 import '../routing.dart';
 import '../theme.dart';
@@ -162,8 +163,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        urlTemplate: tileUrlTemplateFor(
+                          _engine.settings.mapType,
+                        ),
                         userAgentPackageName: 'com.dn.fakegps',
                         tileProvider: CachedTileProvider(cacheDir: dnTileDir),
                       ),

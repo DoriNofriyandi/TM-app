@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../geo.dart';
 import '../geocoding.dart';
+import '../map_style.dart';
 import '../mock_engine.dart';
 import '../models.dart';
 import '../storage.dart';
@@ -213,6 +214,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return res;
   }
 
+  void _toggleMapType() {
+    final current = _engine.settings.mapType;
+    final next =
+        current == kMapTypeSatellite ? kMapTypeStandard : kMapTypeSatellite;
+    _engine.updateSettings(_engine.settings.copyWith(mapType: next));
+    showDnSnackBar(context, 'Tampilan peta: ${mapTypeLabel(next)}.');
+  }
+
   Future<void> _toggleJoystick() async {
     if (_joystickOn) {
       await _engine.mock.stopJoystick();
@@ -341,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       TileLayer(
                         urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            tileUrlTemplateFor(settings.mapType),
                         userAgentPackageName: 'com.dn.fakegps',
                         tileProvider: CachedTileProvider(cacheDir: dnTileDir),
                       ),
@@ -423,6 +432,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           Icons.route,
                           'Rute',
                           widget.onOpenRoutes,
+                        ),
+                        const SizedBox(height: 8),
+                        _mapButton(
+                          Icons.layers,
+                          'Jenis peta: ${mapTypeLabel(settings.mapType)}',
+                          _toggleMapType,
+                          active: settings.mapType == kMapTypeSatellite,
                         ),
                         const SizedBox(height: 8),
                         _mapButton(

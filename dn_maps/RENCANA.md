@@ -346,3 +346,22 @@ project saya") dan memberi keputusan berikut — **build penuh v1 jalan**:
 **Langkah berikut:** (1) buat repo GitHub `DN Maps` + push; (2) build di HP
 via Aluna (`flutter build apk --split-per-abi` / release arm64); (3) uji di HP:
 pilih mock location app, teleport, navigasi, joystick, jadwal, widget.
+
+## 10. REVISI 1 — Pilihan tampilan peta: Biasa / Satelit (2026-12-05 13:26 WIB)
+
+Bos menginstal APK v1 dari Aluna, suka tampilannya, dan meminta pilihan
+tampilan peta: Satelit atau Biasa.
+
+- `AppSettings.mapType` baru ('standard' bawaan | 'satellite'), tersimpan
+  otomatis lewat `onSettingsChanged` seperti pengaturan lain; JSON lama
+  tanpa field ini tetap terbaca sebagai Biasa.
+- `lib/map_style.dart` baru: Biasa = ubin OpenStreetMap, Satelit = citra
+  Esri World Imagery (gratis, tanpa API key).
+- Tombol baru di kolom kanan peta (ikon layers) pada tab Lokasi — ketuk
+  untuk beralih Biasa ↔ Satelit, dengan snackbar penanda; pilihan juga ada
+  di Pengaturan → Jenis peta (Biasa/Satelit).
+- Pilihan berlaku di semua peta: Lokasi, Navigasi, Banyak Rute.
+- Verifikasi: `flutter analyze` bersih; `flutter test` 43/43 (36 lama + 7
+  baru di `test/map_style_test.dart`).
+- Push: repo TM-app, folder `dn_maps/`, commit `[DN] Revisi 1 DN Maps`.
+  Build APK berikutnya oleh Aluna dari HEAD baru.

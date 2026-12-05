@@ -3,6 +3,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../geo.dart';
+import '../map_style.dart';
 import '../mock_engine.dart';
 import '../routing.dart';
 import '../theme.dart';
@@ -121,8 +122,9 @@ class _RoutesScreenState extends State<RoutesScreen> {
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        urlTemplate: tileUrlTemplateFor(
+                          _engine.settings.mapType,
+                        ),
                         userAgentPackageName: 'com.dn.fakegps',
                         tileProvider: CachedTileProvider(cacheDir: dnTileDir),
                       ),

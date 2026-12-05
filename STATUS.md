@@ -22,6 +22,16 @@ Proyek baru `dn_maps/` di repo ini (paket `com.dn.fakegps`, label "DN Maps", v2.
 
   Perbaikan minimal: izin `ACCESS_MOCK_LOCATION` **tetap dipertahankan** (aplikasi memang perlu muncul sebagai mock location app di Developer Options), lalu ditambahkan namespace `tools` + `tools:ignore="MockLocation"` pada izin tersebut di `AndroidManifest.xml` — perilaku aplikasi tidak berubah, hanya cek lint yang dibisukan untuk izin yang memang disengaja. Build release ulang `--split-per-abi` **BERHASIL** dalam 132,8 s (log `~/tm-build-release-dnmaps2.log`). Hasil arm64 disalin ke `/sdcard/Download/DN-Maps-release-arm64.apk`: 19.643.425 byte, package `com.dn.fakegps` v2.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `174f077082bcba949aee7ec55963abee01994af04b8bcf5eeab4b548fcdb5da1`. Varian lain: `app-armeabi-v7a-release.apk` 17.509.149 byte, SHA-256 `92a51a10cada734f4d780ab226746ffe0d1d0d5bc8a0fdfe4abc805634766318`; `app-x86_64-release.apk` 21.009.909 byte, SHA-256 `944f0e3ffc95aacdda3b1df8371c8c18641f785f78603257ca692b6e2de861ed`. `aapt2 dump permissions` menunjukkan `android.permission.ACCESS_MOCK_LOCATION` dan `android.permission.INTERNET` tetap ada. Sebelum perbaikan, cadangan debug juga sudah dibuat: `/sdcard/Download/DN-Maps-debug.apk` — 171.983.824 byte, SHA-256 `f96670cbb325b6d3a74b093cc55d27af71a2dbb9ad9f10de84a9e422e2ade886` (log `~/tm-build-debug-dnmaps.log`). Init script compileSdk 37, shim qemu, dan wrapper CMake/Ninja tidak diubah.
 
+## Revisi 1 DN Maps — Pilihan Tampilan Peta: Biasa / Satelit (oleh DN, 2026-12-05 siang; SELESAI dikode, menunggu build)
+
+Bos menginstal APK v1 (build OpenCode), suka tampilannya, dan meminta pilihan tampilan peta: Satelit atau Biasa.
+
+- `AppSettings.mapType` baru ('standard' bawaan | 'satellite'), tersimpan otomatis seperti pengaturan lain; JSON lama tanpa field ini tetap terbaca sebagai Biasa.
+- `lib/map_style.dart` baru: Biasa = ubin OpenStreetMap, Satelit = citra Esri World Imagery (gratis, tanpa API key).
+- Tombol baru di kolom kanan peta (ikon layers) pada tab Lokasi — ketuk untuk beralih Biasa ↔ Satelit (+ snackbar penanda); pilihan yang sama ada di Pengaturan → Jenis peta. Berlaku di semua peta: Lokasi, Navigasi, Banyak Rute.
+- `flutter analyze` bersih; `flutter test` 43/43 (36 lama + 7 baru).
+- Menunggu build ulang release arm64 oleh OpenCode dari HEAD baru.
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

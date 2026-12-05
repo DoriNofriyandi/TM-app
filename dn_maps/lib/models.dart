@@ -175,6 +175,7 @@ class AppSettings {
     this.dwellSeconds = 0,
     this.pinEnabled = false,
     this.theme = 'midnightNeon',
+    this.mapType = 'standard',
   });
 
   double altitude;
@@ -190,6 +191,7 @@ class AppSettings {
   int dwellSeconds;
   bool pinEnabled;
   String theme;
+  String mapType; // 'standard' | 'satellite'
 
   /// Pengaturan bawaan aplikasi.
   static AppSettings defaults() => AppSettings();
@@ -209,6 +211,7 @@ class AppSettings {
     int? dwellSeconds,
     bool? pinEnabled,
     String? theme,
+    String? mapType,
   }) => AppSettings(
     altitude: altitude ?? this.altitude,
     accuracy: accuracy ?? this.accuracy,
@@ -223,6 +226,7 @@ class AppSettings {
     dwellSeconds: dwellSeconds ?? this.dwellSeconds,
     pinEnabled: pinEnabled ?? this.pinEnabled,
     theme: theme ?? this.theme,
+    mapType: mapType ?? this.mapType,
   );
 
   Map<String, dynamic> toJson() => {
@@ -239,6 +243,7 @@ class AppSettings {
     'dwellSeconds': dwellSeconds,
     'pinEnabled': pinEnabled,
     'theme': theme,
+    'mapType': mapType,
   };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) => AppSettings(
@@ -255,5 +260,6 @@ class AppSettings {
     dwellSeconds: (json['dwellSeconds'] as num?)?.toInt() ?? 0,
     pinEnabled: json['pinEnabled'] as bool? ?? false,
     theme: json['theme'] as String? ?? 'midnightNeon',
+    mapType: json['mapType'] as String? ?? 'standard',
   );
 }
