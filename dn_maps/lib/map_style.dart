@@ -6,7 +6,9 @@
 /// ('standard' | 'satellite'). Revisi 7: default OSM Klasik
 /// (keputusan user 2026-12-05 15:46) — CartoDB Positron/Voyager
 /// dicabut karena kini minta API key (ubinnya berisi watermark
-/// "API KEY REQUIRED").
+/// "API KEY REQUIRED"). Revisi 15: pilihan Satelit diperbaiki agar
+/// benar-benar mengubah peta (sebelumnya tidak berpengaruh karena
+/// provider tile mengabaikan template yang dipilih).
 library;
 
 const String kMapTypeStandard = 'standard';

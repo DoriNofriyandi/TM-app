@@ -264,7 +264,14 @@ class _RoutesScreenState extends State<RoutesScreen> {
                           _engine.settings.mapType,
                         ),
                         userAgentPackageName: 'com.dn.fakegps',
-                        tileProvider: CachedTileProvider(cacheDir: dnTileDir),
+                        // Revisi 15: template HARUS diteruskan — provider
+                        // mengabaikan TileLayer.urlTemplate.
+                        tileProvider: CachedTileProvider(
+                          cacheDir: dnTileDir,
+                          urlTemplate: tileUrlTemplateFor(
+                            _engine.settings.mapType,
+                          ),
+                        ),
                       ),
                       if (_route.isNotEmpty)
                         PolylineLayer(

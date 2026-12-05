@@ -609,6 +609,19 @@ Favorit, Jenis Peta — Revisi 11) jangan menyamping, buat ke atas.
 Perubahan: Row → Column di home_screen.dart (posisi tetap kanan
 bawah peta, di atas panel bawah lipat); ikon tetap 24px tanpa
 background. Analyze bersih, test 56/56.
+
+## 24. REVISI 15 — Perbaiki pilihan Satelit tidak mengubah peta
+(SELESAI dikode 2026-12-05 18:15 WIB)
+
+Laporan user: pilih tampilan Satelit, peta tidak berubah. Penyebab:
+CachedTileProvider mengabaikan TileLayer.urlTemplate — provider
+memakai template bawaannya (OSM) sehingga pilihan Biasa/Satelit
+tidak pernah berpengaruh (peta selalu OSM sejak v1). Perbaikan:
+template diteruskan ke provider (home + routes), cache dipisah per
+gaya (osm/esri), fallback sekali ke OSM bila ubin utama gagal,
+unduhan offline ke folder osm. Gaya tetap Revisi 7 (Biasa OSM
+Klasik, Satelit Esri). Analyze bersih, test 60/60. Wajib uji di HP:
+Satelit → citra satelit; Biasa → peta jalan.
 SELESAI dikode (subagen DN, 2026-12-05 sore; commit 9c7da0f;
 analyze bersih, test 56/56): badge VIP + baris "Beli Sekarang
 (VIP)" dihapus dari more_screen.dart; tidak ada lagi jejak

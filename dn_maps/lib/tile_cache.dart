@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:fakegps/map_style.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
@@ -13,33 +14,56 @@ import 'package:path_provider/path_provider.dart';
 /// Direktori cache tile global — diisi di main() sebelum runApp.
 late Directory dnTileDir;
 
-/// Penyedia tile OSM dengan cache disk: bila tile sudah ada di cache,
+/// Kunci cache untuk satu template ubin — tiap gaya peta punya folder
+/// sendiri supaya tile OSM tidak tertukar dengan tile Esri.
+/// (Revisi 15: cache lama tanpa namespace jadi yatim; tile diunduh
+/// ulang sekali setelah update.)
+String cacheKeyForTemplate(String template) {
+  if (template.contains('arcgisonline.com')) return 'esri';
+  return 'osm';
+}
+
+/// Penyedia tile dengan cache disk: bila tile sudah ada di cache,
 /// dibaca dari file (peta offline); bila belum, diunduh lalu disimpan.
 ///
-/// Struktur cache: `<dir>`/dn_tiles/{z}/{x}/{y}.png
+/// Struktur cache: `<dir>`/`[gaya]`/{z}/{x}/{y}.png
+///
+/// PENTING (Revisi 15): template HARUS diteruskan ke provider —
+/// provider ini mengabaikan `TileLayer.urlTemplate`, jadi pilihan
+/// Biasa/Satelit sebelumnya tidak pernah berpengaruh (peta selalu
+/// OSM — itu sebabnya pilih Satelit tidak mengubah peta). Bila ubin
+/// utama gagal dimuat, dicoba sekali ke ubin cadangan (OSM Klasik)
+/// tanpa menyimpannya ke cache.
 class CachedTileProvider extends TileProvider {
   final Directory cacheDir;
   final String urlTemplate;
+  final String fallbackUrlTemplate;
+  final String cacheKey;
 
   CachedTileProvider({
     required this.cacheDir,
-    this.urlTemplate = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-  });
+    this.urlTemplate = kOsmStandardTemplate,
+    this.fallbackUrlTemplate = kOsmStandardTemplate,
+  }) : cacheKey = cacheKeyForTemplate(urlTemplate);
 
   File _tileFile(TileCoordinates c) => File(
-        '${cacheDir.path}/${c.z}/${c.x}/${c.y}.png',
+        '${cacheDir.path}/$cacheKey/${c.z}/${c.x}/${c.y}.png',
       );
 
-  String _tileUrl(TileCoordinates c) => urlTemplate
+  String _tileUrl(String template, TileCoordinates c) => template
       .replaceAll('{z}', c.z.toString())
       .replaceAll('{x}', c.x.toString())
       .replaceAll('{y}', c.y.toString());
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    final fallback = fallbackUrlTemplate == urlTemplate
+        ? null
+        : _tileUrl(fallbackUrlTemplate, coordinates);
     return _TileImageProvider(
       file: _tileFile(coordinates),
-      url: _tileUrl(coordinates),
+      url: _tileUrl(urlTemplate, coordinates),
+      fallbackUrl: fallback,
     );
   }
 
@@ -69,7 +93,16 @@ class _TileImageProvider
   final File file;
   final String url;
 
-  const _TileImageProvider({required this.file, required this.url});
+  /// URL cadangan (OSM Klasik) — dicoba sekali bila ubin utama gagal.
+  /// Tile cadangan ditampilkan TANPA disimpan ke cache, supaya tidak
+  /// mengotori cache gaya utama.
+  final String? fallbackUrl;
+
+  const _TileImageProvider({
+    required this.file,
+    required this.url,
+    this.fallbackUrl,
+  });
 
   @override
   ImageStreamCompleter loadImage(
@@ -93,25 +126,46 @@ class _TileImageProvider
         return await decode(
             await ui.ImmutableBuffer.fromUint8List(bytes));
       }
+      final bytes = await _fetch(url, cache: true);
+      if (bytes != null) {
+        return await decode(
+            await ui.ImmutableBuffer.fromUint8List(bytes));
+      }
+      if (fallbackUrl != null) {
+        final fallbackBytes = await _fetch(fallbackUrl!, cache: false);
+        if (fallbackBytes != null) {
+          return await decode(
+              await ui.ImmutableBuffer.fromUint8List(fallbackBytes));
+        }
+      }
+      throw HttpException('Tile gagal dimuat: $url');
+    } catch (e) {
+      // Tile gagal dimuat — flutter_map menampilkan tile kosong.
+      return await decode(await ui.ImmutableBuffer.fromUint8List(
+          Uint8List(0)));
+    }
+  }
+
+  /// Unduh satu tile; kembalikan null bila gagal. Bila [cache] true,
+  /// simpan hasilnya ke [file].
+  Future<Uint8List?> _fetch(String tileUrl, {required bool cache}) async {
+    try {
       final res = await http
-          .get(Uri.parse(url),
+          .get(Uri.parse(tileUrl),
               headers: {'User-Agent': 'DN Maps/2.0 (Android)'})
           .timeout(const Duration(seconds: 15));
-      if (res.statusCode == 200) {
+      if (res.statusCode != 200) return null;
+      if (cache) {
         try {
           await file.parent.create(recursive: true);
           await file.writeAsBytes(res.bodyBytes);
         } catch (_) {
           // Gagal menyimpan cache — tetap tampilkan tile.
         }
-        return await decode(
-            await ui.ImmutableBuffer.fromUint8List(res.bodyBytes));
       }
-      throw HttpException('Tile HTTP ${res.statusCode}');
-    } catch (e) {
-      // Tile gagal dimuat — flutter_map menampilkan tile kosong.
-      return await decode(await ui.ImmutableBuffer.fromUint8List(
-          Uint8List(0)));
+      return res.bodyBytes;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -180,8 +234,9 @@ class OfflineDownloader {
     final client = http.Client();
     try {
       for (final job in jobs) {
+        // Unduhan offline selalu OSM Klasik → folder cache 'osm'.
         final file = File(
-          '${cacheDir.path}/${job.z}/${job.x}/${job.y}.png',
+          '${cacheDir.path}/osm/${job.z}/${job.x}/${job.y}.png',
         );
         if (!await file.exists()) {
           try {

@@ -316,7 +316,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     TileLayer(
                       urlTemplate: tileUrlTemplateFor(settings.mapType),
                       userAgentPackageName: 'com.dn.fakegps',
-                      tileProvider: CachedTileProvider(cacheDir: dnTileDir),
+                      // Revisi 15: template HARUS diteruskan — provider
+                      // mengabaikan TileLayer.urlTemplate.
+                      tileProvider: CachedTileProvider(
+                        cacheDir: dnTileDir,
+                        urlTemplate:
+                            tileUrlTemplateFor(settings.mapType),
+                      ),
                     ),
                     if (_engine.currentRoute.isNotEmpty)
                       PolylineLayer(
