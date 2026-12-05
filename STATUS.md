@@ -180,26 +180,28 @@ Permintaan user 2026-12-05 18:20: (a) kembalikan tombol bintang di baris Lokasi 
 - **(b) Notifikasi sudah ada, tapi Berhenti-nya bocor**: notifikasi persisten "DN Maps — Lokasi palsu aktif" dengan aksi "Berhenti" sudah ada sejak v1 (KeepRunningService → MainActivity ACTION_STOP → `MockEngine.stop()` + `stopKeepRunning()`). Namun ditemukan celah nyata: bila aplikasi sudah berjalan, stop dari notifikasi hanya terjadi di sisi native — timer Dart (kirim ulang lokasi tiap 1 detik) akan menyalakan lagi mock dalam 1 detik dan UI tetap menampilkan status aktif. Perbaikan: `_DnMapsAppState` kini `WidgetsBindingObserver` — setiap aplikasi kembali ke depan (`resumed`), aksi peluncur dibaca ulang (`_handleLaunchAction` → `_engine.stop()`), sehingga stop dari notifikasi benar-benar menghentikan mock + timer + UI.
 - **Verifikasi**: analyze bersih, test 60/60. WAJIB uji di HP asli: (1) ketuk bintang di Lokasi Target → beri nama → muncul di Favorit; (2) Mulai → notifikasi persisten muncul → ketuk "Berhenti" di notifikasi → mock berhenti, notifikasi hilang, aplikasi menampilkan status tidak aktif.
 
-## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode)
+## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.
 
 - **Perbaikan**: pemilih rute bersama baru `pickRouteDialog` (route_picker.dart) — menampilkan daftar Riwayat Rute (nama, jumlah titik, jarak), ketuk untuk memilih; bila riwayat kosong, beri tahu user untuk menjalankan rute dulu. Tombol "Tambah Jadwal" kini menanyakan sumbernya ("Cari lokasi" / "Ambil dari Riwayat Rute"); tombol "Tambah Profil" juga (nama profil terisi otomatis dari nama rute, bisa diubah). Profil rute tersimpan dengan routePoints/moveMode/speedKmh sehingga sekali tap langsung menjalankan rute (sudah didukung Revisi 9).
 - **Verifikasi**: analyze bersih, test 62/62 (tes baru route_picker: riwayat kosong + pilih rute). WAJIB uji di HP asli: buat jadwal/profil dari Riwayat Rute lewat tombol Tambah.
 
-## Revisi 18 DN Maps — Titik Bulat Biru Lokasi Terkini di Tab Banyak Rute (oleh DN, 2026-12-05 sore; SELESAI dikode)
+## Revisi 18 DN Maps — Titik Bulat Biru Lokasi Terkini di Tab Banyak Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:26 (dengan screenshot tab Banyak Rute): "jika kita klik lokasi terkini, berikan tanda seperti di menu lokasi, titik bulat biru".
 
 - **Perbaikan**: layar Banyak Rute kini menampilkan penanda lokasi asli yang sama seperti tab Lokasi (titik biru 20px berbingkai putih + halo biru muda 48px) begitu tombol Lokasi Terkini diketuk. Layar ini sebelumnya tidak mendengarkan perubahan mesin, jadi ditambahkan listener engine (initState/dispose) supaya titik muncul begitu `refreshRealPosition` selesai.
 - **Verifikasi**: analyze bersih, test 62/62. WAJIB uji di HP asli: tab Banyak Rute → ketuk Lokasi Terkini → titik biru muncul di posisi HP.
 
-## Revisi 19 DN Maps — Notifikasi Hanya "DN Maps aktif" (oleh DN, 2026-12-05 sore; SELESAI dikode)
+## Revisi 19 DN Maps — Notifikasi Hanya "DN Maps aktif" (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:27: "untuk notif dn maps jangan tampilkan lokasi palsu aktif, cukup DN map aktif itu saja".
 
 - **Perbaikan**: notifikasi persisten (KeepRunningService) kini berjudul "DN Maps aktif" saja, tanpa teks isi koordinat dan tanpa kata "lokasi palsu". Deskripsi channel ikut diubah menjadi "Notifikasi DN Maps" (berlaku untuk instalasi baru; channel lama tidak bisa diubah Android). Aksi "Berhenti" tetap ada.
 - **Verifikasi**: perubahan Kotlin (tidak terjangkau flutter test) — WAJIB uji di HP asli: Mulai → notifikasi menampilkan "DN Maps aktif".
+
+**Catatan build DN Maps Revisi 17-19 (OpenCode, HEAD `e1df56b`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 458,8 s (log `~/tm-build-release-dnmaps-r1719b.log`), tanpa kegagalan lint (perbaikan `tools:ignore="MockLocation"` tetap ada). Arm64 disalin ke `/sdcard/Download/DN-Maps-release-arm64.apk`: 19.773.869 byte, package `com.dn.fakegps` v2.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `9ed9546e5a39df5cbddb1dd4cfb327a0f1faafb6365900e26f695a6d01e114ae`. Varian lain: `app-armeabi-v7a-release.apk` 17.557.673 byte, SHA-256 `a8dd53ee882cdd1c26282ad88bcb78a564761f4f43197e8224c5f9e1a6faf38c`; `app-x86_64-release.apk` 21.009.281 byte, SHA-256 `1bacff3f73cd7f10eb5f036e12ae68cc8815efbe0ce01f3b5d5d8389360449bc`. Build ini memuat Revisi 17 (jadwal/profil bisa mengambil dari Riwayat Rute), Revisi 18 (titik biru lokasi terkini di tab Banyak Rute), dan Revisi 19 (notifikasi hanya "DN Maps aktif"). Perubahan Kotlin Revisi 19 tidak terjangkau flutter test — wajib uji di HP asli. Tidak perlu debug fallback. Init script compileSdk 37, shim qemu, dan wrapper CMake/Ninja tidak diubah. Catatan: percobaan build pertama (log `~/tm-build-release-dnmaps-r1719.log`) mati diam-diam tanpa error saat sesi tool diinterupsi; build ulang berhasil penuh.
 
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
