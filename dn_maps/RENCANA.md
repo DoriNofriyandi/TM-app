@@ -420,4 +420,7 @@ modern CartoDB Positron (terang) / Dark Matter (gelap), gratis tanpa API
 key, mengikuti tema aplikasi — Satelit (Esri) tetap ada; (3) bilah cari
 mengambang di atas peta; (4) panel bawah bisa dilipat (bottom sheet);
 (5) pin modern + halo berdenyut untuk lokasi asli. Implementasi setelah
-user memilih ide yang disukai.
+user memilih ide yang disukai. Bos menyetujui mockup 2 (15:06) +
+tambahan 15:08: TANPA pemilih tema — satu tema tetap ala Google Maps
+(terang, bersih, aksen biru #1a73e8); pemilih 6 tema + entri Tema di
+Pengaturan + marquee pemilih tema dihapus; ubin "Biasa" cukup Positron.

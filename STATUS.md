@@ -60,7 +60,7 @@ Permintaan user 2026-12-05 13:40: **hilangkan mode Navigasi** — tab Navigasi d
 
 **Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan Revisi 1 (sudah dikode), 2, 3, 4 sekaligus, lalu push + build ulang oleh Aluna.
 
-## Revisi 5 DN Maps — Perombakan UI: Peta Lega, Tombol Aksi Satu FAB, Gaya Peta Modern (oleh DN, 2026-12-05 sore; IDE diusulkan 15:01 — MENUNGGU pilihan user, BELUM dikode)
+## Revisi 5 DN Maps — Perombakan UI: Peta Lega, Tombol Aksi Satu FAB, Gaya Peta Modern, TANPA Pemilih Tema (oleh DN, 2026-12-05 sore; mockup 2 disetujui 15:06 + tanpa pemilih tema 15:08 — DIKERJAKAN)
 
 Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menampilkan Navigasi + Tambang karena build Revisi 1–4 belum terinstal): tampilan UI harus direvisi — peta terlihat penuh/sesak, dan tampilan kota-kotanya terasa kaku/klasik.
 
@@ -69,7 +69,8 @@ Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menam
 - **Bilah cari mengambang di atas peta** (ala Google Maps) ganti tumpukan marquee + kotak cari + spanduk di atas peta, supaya peta dapat ruang lebih.
 - **Panel bawah bisa dilipat** (bottom sheet): tertutup hanya menampilkan target + tombol Mulai; ditarik ke atas untuk detail Lokasi Saat Ini / Lokasi Target.
 - **Pin modern**: pin target aksen aplikasi + titik lokasi asli dengan halo berdenyut (ala Google Maps).
-- Menunggu pilihan user atas ide-ide di atas sebelum dikode.
+- **TANPA pemilih tema (tambahan user 15:08, menggantikan tema bawaan Fintech Terang dari Revisi 3)**: pemilih 6 tema dihapus seluruhnya — marquee tidak lagi membuka pemilih tema (jadi judul statis), entri "Tema" di Pengaturan dihapus. Aplikasi memakai satu tema tetap ala Google Maps: terang, bersih, permukaan putih/abu muda, aksen biru Google (#1a73e8). Ubin peta "Biasa" cukup CartoDB Positron (terang); Dark Matter tidak diperlukan. Pilihan Satelit (Esri) tetap ada.
+- Bos menyetujui mockup 2 (panel bawah expanded) 15:06 — Revisi 5 DIKERJAKAN (satu FAB + panel aksi, peta modern, bilah cari mengambang, panel bawah lipat, pin modern, tanpa pemilih tema).
 
 - **Dikerjakan (subagen DN, 2026-12-05 siang)**: `lib/screens/navigation_screen.dart` dihapus; `main.dart` tanpa tab Navigasi (IndexedStack + BottomNavigationBar tinggal Lokasi/Banyak Rute/Menu, `onOpenRoutes` kini ke tab 1); fungsi `startRoute`/`_tick` di engine dipertahankan (dipakai Banyak Rute + replay GPX).
 - `flutter analyze` bersih; `flutter test` 43/43 (smoke test shell diperbarui ke 3 tab). Menunggu push + build ulang Aluna.
