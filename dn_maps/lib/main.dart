@@ -120,22 +120,28 @@ class _DnMapsAppState extends State<DnMapsApp> {
       body: IndexedStack(
         index: _tab,
         children: [
-          HomeScreen(
-            engine: _engine,
-            store: widget.store,
-            onOpenRoutes: () => _goTab(1),
-            onOpenSettings: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SettingsScreen(
-                    store: widget.store,
-                    engine: _engine,
-                    onChanged: () => setState(() {}),
+          // Builder: context di sini berada DI BAWAH MaterialApp
+          // (punya Navigator). Tanpa ini, Navigator.push dari context
+          // State (di atas MaterialApp) gagal — bug laten sejak
+          // Revisi 5, ketahuan saat tes Revisi 8 mengetuk 'Pengaturan'.
+          Builder(
+            builder: (innerContext) => HomeScreen(
+              engine: _engine,
+              store: widget.store,
+              onOpenRoutes: () => _goTab(1),
+              onOpenSettings: () {
+                Navigator.push(
+                  innerContext,
+                  MaterialPageRoute(
+                    builder: (_) => SettingsScreen(
+                      store: widget.store,
+                      engine: _engine,
+                      onChanged: () => setState(() {}),
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
           RoutesScreen(engine: _engine),
           MoreScreen(

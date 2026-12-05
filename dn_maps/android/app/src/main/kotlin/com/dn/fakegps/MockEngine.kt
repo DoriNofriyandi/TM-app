@@ -203,39 +203,57 @@ object MockEngine {
     // Internal: test provider + pengiriman lokasi
     // ------------------------------------------------------------------
 
+    /**
+     * Pasang test provider tanpa syarat (Revisi 8).
+     *
+     * Penjaga lama `if (lm.getProvider(provider) == null)` SALAH: di HP
+     * asli provider GPS/Network selalu ada (yang asli), jadi
+     * addTestProvider TIDAK PERNAH dipanggil dan setTestProviderEnabled
+     * pada provider asli gagal → start() mengembalikan false.
+     * Bila provider sudah ada sebagai test provider (mis. start()
+     * sebelumnya yang tidak sempat di-stop), addTestProvider melempar
+     * IllegalArgumentException — hapus dulu lalu pasang lagi.
+     */
     private fun addTestProvider(provider: String) {
         val lm = locationManager ?: return
-        if (lm.getProvider(provider) == null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                lm.addTestProvider(
-                    provider,
-                    false, // requiresNetwork
-                    false, // requiresSatellite
-                    false, // requiresCell
-                    false, // hasMonetaryCost
-                    true,  // supportsAltitude
-                    true,  // supportsSpeed
-                    true,  // supportsBearing
-                    ProviderProperties.POWER_USAGE_LOW,
-                    ProviderProperties.ACCURACY_FINE,
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                lm.addTestProvider(
-                    provider,
-                    false, // requiresNetwork
-                    false, // requiresSatellite
-                    false, // requiresCell
-                    false, // hasMonetaryCost
-                    true,  // supportsAltitude
-                    true,  // supportsSpeed
-                    true,  // supportsBearing
-                    0,     // powerRequirement
-                    1,     // accuracy
-                )
-            }
+        try {
+            addTestProviderRaw(lm, provider)
+        } catch (e: IllegalArgumentException) {
+            removeTestProvider(provider)
+            addTestProviderRaw(lm, provider)
         }
         lm.setTestProviderEnabled(provider, true)
+    }
+
+    private fun addTestProviderRaw(lm: LocationManager, provider: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            lm.addTestProvider(
+                provider,
+                false, // requiresNetwork
+                false, // requiresSatellite
+                false, // requiresCell
+                false, // hasMonetaryCost
+                true,  // supportsAltitude
+                true,  // supportsSpeed
+                true,  // supportsBearing
+                ProviderProperties.POWER_USAGE_LOW,
+                ProviderProperties.ACCURACY_FINE,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            lm.addTestProvider(
+                provider,
+                false, // requiresNetwork
+                false, // requiresSatellite
+                false, // requiresCell
+                false, // hasMonetaryCost
+                true,  // supportsAltitude
+                true,  // supportsSpeed
+                true,  // supportsBearing
+                0,     // powerRequirement
+                1,     // accuracy
+            )
+        }
     }
 
     private fun removeTestProvider(provider: String) {

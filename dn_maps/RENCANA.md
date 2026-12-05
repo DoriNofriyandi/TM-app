@@ -460,6 +460,43 @@ Biasa (OSM Klasik) + Satelit (Esri) — tanpa gaya tambahan. Kode
 Voyager yang sempat dibuat 15:39 DIBATALKAN dan dikembalikan (belum
 di-push). Implementasi menunggu aba-aba user ("catet dulu").
 
+## 17. REVISI 8 — Perbaiki mock location tidak berjalan + FAB kecil
+dengan aksi mengambang (DICATAT + DIKERJAKAN 2026-12-05 15:53 WIB)
+
+Laporan user (screenshot build bed8b46): (a) mock location TIDAK
+berjalan padahal DN Maps sudah dipilih sebagai mock location app;
+(b) FAB lapisan dibuat kecil, saat diklik aksinya mengambang saja di
+sisi kanan peta (area yang ditandai), tidak membuka menu lagi.
+Perbaikan mock: `MockEngine.addTestProvider` — hapus penjaga
+`getProvider == null` (di HP asli provider selalu ada sehingga
+addTestProvider tidak pernah dipanggil, lalu setTestProviderEnabled
+pada provider asli gagal); panggil addTestProvider tanpa syarat
+(bila sudah ada sebagai test provider, hapus dulu lalu tambah lagi);
+`_toggleMock` menyegarkan status mock app tepat sebelum mengecek.
+FAB: tombol kecil ~40px; keenam aksi (Lokasi saya, Favorit,
+Joystick, Rute, Jenis peta, Pengaturan) muncul sebagai kolom tombol
+kecil mengambang di kanan peta di atas tombol (speed-dial), ketuk
+lagi untuk menyembunyikan; `_showActionPanel` (bottom sheet)
+dihapus. Build berikutnya menunggu aba-aba user.
+
+**SELESAI dikode (subagen DN, 2026-12-05 sore)** — `MockEngine.kt`:
+`addTestProvider` tanpa syarat + retry hapus-pasang bila
+IllegalArgumentException (helper `addTestProviderRaw`);
+`removeTestProvider`/`stop()`/kirim 1 detik/Fused tak berubah; API
+MethodChannel tak berubah. `home_screen.dart`: `_toggleMock`
+refresh status mock app tepat sebelum cek; FAB
+`FloatingActionButton.small` 40px (ikon layers 22, kotak) +
+speed-dial 6 tombol kecil (ikon + tooltip; Joystick aktif berlatar
+hijau); `_showActionPanel` dihapus; panel bawah + Mulai tak berubah.
+`main.dart`: bug laten diperbaiki — `onOpenSettings` memakai
+context State (di atas MaterialApp, tanpa Navigator) sehingga tap
+'Pengaturan' selalu gagal sejak Revisi 5; HomeScreen kini dibungkus
+`Builder`. Verifikasi: analyze bersih, test 48/48 lolos (2 tes baru:
+buka/tutup speed-dial + keenam aksi jalan; viewport tes 800×900 —
+600px terlalu pendek untuk kolom, 1400px membuat panel menutupi
+FAB). Perbaikan Kotlin wajib diuji di HP asli (Mulai → lokasi palsu
+aktif). Menunggu push + build Aluna.
+
 **SELESAI dikode (subagen DN, 2026-12-05 sore)** — `routes_screen.dart`:
 helper `_goToRealLocation` + tombol kotak my_location kanan atas peta;
 tes widget baru (ikon ada, diketuk tanpa crash). Verifikasi bareng

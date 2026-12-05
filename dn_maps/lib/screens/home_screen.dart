@@ -14,11 +14,13 @@ import '../widgets.dart';
 import 'favorites_screen.dart';
 import 'search_screen.dart';
 
-/// Tab Lokasi — layar utama (Revisi 5):
-/// bilah cari mengambang di atas peta, satu FAB aksi, pin target +
-/// titik lokasi asli berhalo, panel bawah berupa bottom sheet yang
-/// bisa dilipat (tertutup: Lokasi Target + Mulai; terbuka: detail
-/// lengkap). Tetap gaya kotak/boxy.
+/// Tab Lokasi — layar utama (Revisi 5 + 8):
+/// bilah cari mengambang di atas peta, satu tombol aksi kecil yang
+/// membuka keenam aksi sebagai tombol-tombol kecil mengambang di
+/// kanan peta (speed-dial, Revisi 8), pin target + titik lokasi asli
+/// berhalo, panel bawah berupa bottom sheet yang bisa dilipat
+/// (tertutup: Lokasi Target + Mulai; terbuka: detail lengkap).
+/// Tetap gaya kotak/boxy.
 class HomeScreen extends StatefulWidget {
   final MovementEngine engine;
   final AppStore store;
@@ -54,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _mockAppEnabled = false;
   bool _busy = false;
   bool _joystickOn = false;
+  bool _actionsOpen = false;
   bool _sheetExpanded = false;
   double _sheetMinSize = 0.25;
 
@@ -158,6 +161,11 @@ class _HomeScreenState extends State<HomeScreen> {
       showDnSnackBar(context, 'Tap peta dulu untuk memilih titik.');
       return;
     }
+    // Revisi 8: segarkan status mock app tepat sebelum mengecek, supaya
+    // pilihan di Developer Options yang dibuat saat aplikasi sudah
+    // terbuka langsung berlaku tanpa restart.
+    await _refreshMockAppStatus();
+    if (!mounted) return;
     if (!_mockAppEnabled) {
       final go = await showDialog<bool>(
         context: context,
@@ -257,101 +265,30 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!ok) showDnSnackBar(context, 'Gagal menampilkan joystick.');
   }
 
-  /// Panel aksi — satu FAB membuka keenam aksi yang dulu berjejer
-  /// di kolom kanan peta (Revisi 5: peta jadi lega).
-  Future<void> _showActionPanel() async {
-    final settings = _engine.settings;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: DnColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(dnCorner),
-          topRight: Radius.circular(dnCorner),
-        ),
+  /// Satu tombol aksi kecil (Revisi 8): ikon + tooltip, menjalankan
+  /// aksi yang sama seperti ListTile di panel bawah sheet dulu.
+  /// Diketuk → kolom aksi langsung menutup, lalu aksinya jalan.
+  Widget _miniActionButton({
+    required String heroTag,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    Color? backgroundColor,
+  }) {
+    return FloatingActionButton.small(
+      heroTag: heroTag,
+      onPressed: () {
+        setState(() => _actionsOpen = false);
+        onPressed();
+      },
+      tooltip: tooltip,
+      backgroundColor: backgroundColor ?? DnColors.accent,
+      foregroundColor: DnColors.onAccent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(dnCorner),
       ),
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox(height: 8),
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: DnColors.textFaint,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ListTile(
-              leading: Icon(Icons.my_location, color: DnColors.accent),
-              title: const Text('Lokasi saya'),
-              subtitle: const Text('Pindah peta ke posisi saat ini'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _goToRealLocation();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.star, color: DnColors.accent),
-              title: const Text('Favorit'),
-              subtitle: const Text('Favorit & Riwayat tersimpan'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _openFavorites();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.gamepad, color: DnColors.accent),
-              title: const Text('Joystick'),
-              subtitle: Text(
-                _joystickOn
-                    ? 'Aktif — tap untuk mematikan'
-                    : 'Tampil di atas aplikasi lain',
-              ),
-              trailing: _joystickOn
-                  ? Icon(Icons.check_circle, color: DnColors.accent)
-                  : null,
-              onTap: () {
-                Navigator.pop(ctx);
-                _toggleJoystick();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.route, color: DnColors.accent),
-              title: const Text('Rute'),
-              subtitle: const Text('Buka Banyak Rute'),
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.onOpenRoutes();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.layers, color: DnColors.accent),
-              title: const Text('Jenis peta'),
-              subtitle: Text(
-                'Saat ini: ${mapTypeLabel(settings.mapType)} '
-                '— tap untuk beralih',
-              ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _toggleMapType();
-              },
-            ),
-            ListTile(
-              leading: Icon(Icons.settings, color: DnColors.accent),
-              title: const Text('Pengaturan'),
-              onTap: () {
-                Navigator.pop(ctx);
-                widget.onOpenSettings();
-              },
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
+      child: Icon(icon, size: 20),
+    );
   }
 
   @override
@@ -556,21 +493,81 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                // Satu FAB aksi (Revisi 5) — di atas panel tertutup.
+                // Tombol aksi kecil (Revisi 8) — di atas panel
+                // tertutup. Diketuk, keenam aksi muncul sebagai kolom
+                // tombol kecil mengambang di kanan peta (speed-dial),
+                // bukan bottom sheet lagi; diketuk lagi (atau sesudah
+                // memilih satu aksi) kolom menghilang.
                 Positioned(
                   right: 16,
                   bottom: _collapsedSheetPx + 16,
-                  child: FloatingActionButton(
-                    heroTag: 'map_actions',
-                    onPressed: _showActionPanel,
-                    tooltip: 'Aksi peta',
-                    backgroundColor: DnColors.accent,
-                    foregroundColor: DnColors.onAccent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(dnCorner),
-                    ),
-                    child: const Icon(Icons.layers, size: 28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (_actionsOpen) ...[
+                        _miniActionButton(
+                          heroTag: 'map_action_my_location',
+                          icon: Icons.my_location,
+                          tooltip: 'Lokasi saya',
+                          onPressed: _goToRealLocation,
+                        ),
+                        const SizedBox(height: 8),
+                        _miniActionButton(
+                          heroTag: 'map_action_favorites',
+                          icon: Icons.star,
+                          tooltip: 'Favorit',
+                          onPressed: _openFavorites,
+                        ),
+                        const SizedBox(height: 8),
+                        _miniActionButton(
+                          heroTag: 'map_action_joystick',
+                          icon: Icons.gamepad,
+                          tooltip: 'Joystick',
+                          backgroundColor:
+                              _joystickOn ? DnColors.green : null,
+                          onPressed: _toggleJoystick,
+                        ),
+                        const SizedBox(height: 8),
+                        _miniActionButton(
+                          heroTag: 'map_action_routes',
+                          icon: Icons.route,
+                          tooltip: 'Rute',
+                          onPressed: widget.onOpenRoutes,
+                        ),
+                        const SizedBox(height: 8),
+                        _miniActionButton(
+                          heroTag: 'map_action_map_type',
+                          icon: Icons.layers,
+                          tooltip: 'Jenis peta',
+                          onPressed: _toggleMapType,
+                        ),
+                        const SizedBox(height: 8),
+                        _miniActionButton(
+                          heroTag: 'map_action_settings',
+                          icon: Icons.settings,
+                          tooltip: 'Pengaturan',
+                          onPressed: widget.onOpenSettings,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      FloatingActionButton.small(
+                        heroTag: 'map_actions',
+                        onPressed: () =>
+                            setState(() => _actionsOpen = !_actionsOpen),
+                        tooltip: 'Aksi peta',
+                        backgroundColor: DnColors.accent,
+                        foregroundColor: DnColors.onAccent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(dnCorner),
+                        ),
+                        child: Icon(
+                          _actionsOpen ? Icons.close : Icons.layers,
+                          size: 22,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 // Panel bawah lipat (Revisi 5).

@@ -100,19 +100,107 @@ void main() {
     expect(find.byIcon(Icons.my_location), findsOneWidget);
   });
 
-  testWidgets('FAB membuka panel aksi berisi keenam aksi',
+  testWidgets('FAB kecil membuka aksi mengambang (Revisi 8)',
       (tester) async {
+    // Viewport setinggi HP (900px): kolom speed-dial (±384px) di atas
+    // panel bawah tidak muat di viewport uji bawaan (600px) sehingga
+    // tombol paling atas jatuh di luar layar. (Terlalu tinggi, mis.
+    // 1400px, justru membuat panel bawah menutupi FAB karena tinggi
+    // minimal panel 18% dari layar.)
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await pumpShell(tester);
 
+    // Awal: FAB kecil ada, keenam aksi tersembunyi.
+    expect(find.byIcon(Icons.layers), findsOneWidget);
+    expect(find.byTooltip('Lokasi saya'), findsNothing);
+    expect(find.byTooltip('Joystick'), findsNothing);
+
+    // Ketuk FAB → keenam aksi mengambang muncul di kanan peta.
     await tester.tap(find.byIcon(Icons.layers));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Lokasi saya'), findsOneWidget);
-    expect(find.text('Favorit'), findsOneWidget);
-    expect(find.text('Joystick'), findsOneWidget);
-    expect(find.text('Rute'), findsOneWidget);
-    expect(find.text('Jenis peta'), findsOneWidget);
+    expect(find.byTooltip('Lokasi saya'), findsOneWidget);
+    expect(find.byTooltip('Favorit'), findsOneWidget);
+    expect(find.byTooltip('Joystick'), findsOneWidget);
+    expect(find.byTooltip('Rute'), findsOneWidget);
+    expect(find.byTooltip('Jenis peta'), findsOneWidget);
+    expect(find.byTooltip('Pengaturan'), findsOneWidget);
+    // Tombol utama berubah jadi ikon tutup saat kolom terbuka.
+    expect(find.byIcon(Icons.close), findsOneWidget);
+
+    // Ketuk lagi → kolom hilang.
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Lokasi saya'), findsNothing);
+    expect(find.byIcon(Icons.layers), findsOneWidget);
+
+    // Memilih satu aksi juga menutup kolom + aksinya jalan.
+    await tester.tap(find.byIcon(Icons.layers));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Jenis peta'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byTooltip('Jenis peta'), findsNothing);
+    expect(find.textContaining('Tampilan peta:'), findsOneWidget);
+  });
+
+  testWidgets('Keenam aksi mengambang tetap jalan (Revisi 8)',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pumpShell(tester);
+
+    Future<void> openActions() async {
+      await tester.tap(find.byIcon(Icons.layers));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    // Lokasi saya: jalan tanpa crash (Geolocator tidak ada di test),
+    // kolom menutup sesudah dipilih.
+    await openActions();
+    await tester.tap(find.byTooltip('Lokasi saya'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byTooltip('Lokasi saya'), findsNothing);
+
+    // Favorit: buka layar lalu kembali.
+    await openActions();
+    await tester.tap(find.byTooltip('Favorit'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Favorit & Riwayat'), findsOneWidget);
+    await tester.pageBack();
+    // Biarkan animasi pop selesai (300ms) sebelum mengetuk FAB lagi.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // Joystick: dialog izin muncul (mock: belum diberikan), pilih Nanti.
+    await openActions();
+    await tester.tap(find.byTooltip('Joystick'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Izin overlay belum ada'), findsOneWidget);
+    await tester.tap(find.text('Nanti'));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Rute: pindah ke tab Banyak Rute, lalu kembali ke Lokasi.
+    await openActions();
+    await tester.tap(find.byTooltip('Rute'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Lokasi'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byIcon(Icons.layers), findsOneWidget);
+
+    // Pengaturan: buka layar lalu kembali.
+    await openActions();
+    await tester.tap(find.byTooltip('Pengaturan'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Pengaturan'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byIcon(Icons.layers), findsOneWidget);
   });
 }
