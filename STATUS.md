@@ -60,6 +60,17 @@ Permintaan user 2026-12-05 13:40: **hilangkan mode Navigasi** — tab Navigasi d
 
 **Aba-aba build (user, 13:40): "oke itu saja dulu build"** — kerjakan Revisi 1 (sudah dikode), 2, 3, 4 sekaligus, lalu push + build ulang oleh Aluna.
 
+## Revisi 5 DN Maps — Perombakan UI: Peta Lega, Tombol Aksi Satu FAB, Gaya Peta Modern (oleh DN, 2026-12-05 sore; IDE diusulkan 15:01 — MENUNGGU pilihan user, BELUM dikode)
+
+Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menampilkan Navigasi + Tambang karena build Revisi 1–4 belum terinstal): tampilan UI harus direvisi — peta terlihat penuh/sesak, dan tampilan kota-kotanya terasa kaku/klasik.
+
+- **Kolom tombol mengambang di kanan peta (yang dicoret hijau di screenshot) diganti satu FAB**: tombol-tombol Lokasi saya / Favorit / Joystick / Rute / Jenis peta / Pengaturan tidak lagi tampil semua sekaligus. Satu tombol mengambang saja di peta; diketuk baru muncul panel aksi (popup/sheet) berisi semua tombol itu. Peta jadi lega.
+- **Gaya peta modern (ganti kesan kaku/klasik ubin OSM bawaan)**: opsi ubin CartoDB Positron (terang, bersih, minimal) dan CartoDB Dark Matter (gelap, menyatu dengan tema gelap) — gratis tanpa API key; peta bisa mengikuti tema aplikasi (tema terang → Positron, tema gelap → Dark Matter). Tetap ada pilihan Satelit (Esri) dari Revisi 1.
+- **Bilah cari mengambang di atas peta** (ala Google Maps) ganti tumpukan marquee + kotak cari + spanduk di atas peta, supaya peta dapat ruang lebih.
+- **Panel bawah bisa dilipat** (bottom sheet): tertutup hanya menampilkan target + tombol Mulai; ditarik ke atas untuk detail Lokasi Saat Ini / Lokasi Target.
+- **Pin modern**: pin target aksen aplikasi + titik lokasi asli dengan halo berdenyut (ala Google Maps).
+- Menunggu pilihan user atas ide-ide di atas sebelum dikode.
+
 - **Dikerjakan (subagen DN, 2026-12-05 siang)**: `lib/screens/navigation_screen.dart` dihapus; `main.dart` tanpa tab Navigasi (IndexedStack + BottomNavigationBar tinggal Lokasi/Banyak Rute/Menu, `onOpenRoutes` kini ke tab 1); fungsi `startRoute`/`_tick` di engine dipertahankan (dipakai Banyak Rute + replay GPX).
 - `flutter analyze` bersih; `flutter test` 43/43 (smoke test shell diperbarui ke 3 tab). Menunggu push + build ulang Aluna.
 

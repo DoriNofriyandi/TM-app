@@ -409,3 +409,15 @@ Banyak Rute + replay GPX tetap dipertahankan.
 **Aba-aba build (user, 13:40): "oke itu saja dulu build"** — Revisi
 1–4 selesai dikode dan terverifikasi; tinggal rebase ke HEAD terbaru,
 push, lalu Aluna build ulang.
+
+## 14. REVISI 5 — Perombakan UI: peta lega, satu FAB, gaya peta modern (IDE diusulkan 2026-12-05 15:01 WIB — MENUNGGU pilihan user)
+
+Permintaan user: peta terlihat penuh/sesak (kolom tombol mengambang di
+kanan) dan tampilan kota-kota ubin OSM bawaan terasa kaku/klasik.
+Ide DN: (1) satu FAB di peta — diketuk baru muncul panel aksi (Lokasi
+saya / Favorit / Joystick / Rute / Jenis peta / Pengaturan); (2) ubin
+modern CartoDB Positron (terang) / Dark Matter (gelap), gratis tanpa API
+key, mengikuti tema aplikasi — Satelit (Esri) tetap ada; (3) bilah cari
+mengambang di atas peta; (4) panel bawah bisa dilipat (bottom sheet);
+(5) pin modern + halo berdenyut untuk lokasi asli. Implementasi setelah
+user memilih ide yang disukai.
