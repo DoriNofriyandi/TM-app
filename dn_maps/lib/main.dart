@@ -9,7 +9,6 @@ import 'mock_location.dart';
 import 'screens/home_screen.dart';
 import 'screens/more_screen.dart';
 import 'screens/routes_screen.dart';
-import 'screens/settings_screen.dart';
 import 'storage.dart';
 import 'theme.dart';
 import 'tile_cache.dart';
@@ -122,26 +121,15 @@ class _DnMapsAppState extends State<DnMapsApp> {
         index: _tab,
         children: [
           // Builder: context di sini berada DI BAWAH MaterialApp
-          // (punya Navigator). Tanpa ini, Navigator.push dari context
-          // State (di atas MaterialApp) gagal — bug laten sejak
-          // Revisi 5, ketahuan saat tes Revisi 8 mengetuk 'Pengaturan'.
+          // (punya Navigator). Dulu dipakai callback Pengaturan dari
+          // panel aksi (bug laten sejak Revisi 5, diperbaiki Revisi 8);
+          // callback itu dihapus di Revisi 11 bersama FAB, tapi
+          // Builder tetap dipertahankan supaya context HomeScreen
+          // selalu berada di bawah MaterialApp.
           Builder(
-            builder: (innerContext) => HomeScreen(
+            builder: (_) => HomeScreen(
               engine: _engine,
               store: widget.store,
-              onOpenRoutes: () => _goTab(1),
-              onOpenSettings: () {
-                Navigator.push(
-                  innerContext,
-                  MaterialPageRoute(
-                    builder: (_) => SettingsScreen(
-                      store: widget.store,
-                      engine: _engine,
-                      onChanged: () => setState(() {}),
-                    ),
-                  ),
-                );
-              },
             ),
           ),
           RoutesScreen(engine: _engine, store: widget.store),

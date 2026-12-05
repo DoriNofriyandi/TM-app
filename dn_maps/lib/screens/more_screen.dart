@@ -12,8 +12,9 @@ import 'schedule_screen.dart';
 import 'settings_screen.dart';
 
 /// Tab Menu — menu tambahan (model referensi DN Maps):
-/// VIP placeholder, Pengaturan, Opsi Pengembang, Tentang
-/// + menu fitur baru DN Maps.
+/// Pengaturan, Opsi Pengembang, Tentang + menu fitur baru DN Maps.
+/// (Revisi 12: badge VIP di header & baris "Beli Sekarang (VIP)"
+/// dihapus — tidak ada lagi jejak VIP/Beli Sekarang di Menu.)
 /// (Revisi 3: entri Pin, Umpan Balik & Kebijakan Privasi dihapus.)
 class MoreScreen extends StatelessWidget {
   final MovementEngine engine;
