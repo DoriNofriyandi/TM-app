@@ -71,6 +71,7 @@ Permintaan user 2026-12-05 15:01 (dengan screenshot build v1 — nav masih menam
 - **Pin modern**: pin target aksen aplikasi + titik lokasi asli dengan halo berdenyut (ala Google Maps).
 - **TANPA pemilih tema (tambahan user 15:08, menggantikan tema bawaan Fintech Terang dari Revisi 3)**: pemilih 6 tema dihapus seluruhnya — marquee tidak lagi membuka pemilih tema (jadi judul statis), entri "Tema" di Pengaturan dihapus. Aplikasi memakai satu tema tetap ala Google Maps: terang, bersih, permukaan putih/abu muda, aksen biru Google (#1a73e8). Ubin peta "Biasa" cukup CartoDB Positron (terang); Dark Matter tidak diperlukan. Pilihan Satelit (Esri) tetap ada.
 - Bos menyetujui mockup 2 (panel bawah expanded) 15:06 — Revisi 5 DIKERJAKAN (satu FAB + panel aksi, peta modern, bilah cari mengambang, panel bawah lipat, pin modern, tanpa pemilih tema).
+- **Model peta ala Google Maps (penegasan user 15:14)**: ubin "Biasa" harus terlihat seperti Google Maps — terang, bersih, jalan putih bertepi abu-abu, taman hijau lembut, air biru — yaitu CartoDB Positron. Bukan krem klasik OSM. Pilihan Satelit (Esri) tetap ada.
 
 ## Revisi 6 DN Maps — Tombol Lokasi Terkini di Tab Banyak Rute (oleh DN, 2026-12-05 sore; DICATAT + diteruskan ke pelaksana Revisi 5)
 

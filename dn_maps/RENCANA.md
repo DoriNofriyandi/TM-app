@@ -424,6 +424,8 @@ user memilih ide yang disukai. Bos menyetujui mockup 2 (15:06) +
 tambahan 15:08: TANPA pemilih tema — satu tema tetap ala Google Maps
 (terang, bersih, aksen biru #1a73e8); pemilih 6 tema + entri Tema di
 Pengaturan + marquee pemilih tema dihapus; ubin "Biasa" cukup Positron.
+Penegasan user 15:14: model peta ALA GOOGLE MAPS — Positron (terang,
+bersih, jalan putih, taman hijau lembut, air biru), bukan krem klasik OSM.
 
 ## 15. REVISI 6 — Tombol Lokasi Terkini di tab Banyak Rute (DICATAT 2026-12-05 15:13 WIB — dikerjakan bareng Revisi 5)
 
