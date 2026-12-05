@@ -266,7 +266,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                           leading: Container(
                             width: 52,
                             height: 40,
-                            color: DnColors.cardSoft,
+                            decoration: BoxDecoration(
+                              color: DnColors.cardSoft,
+                              borderRadius:
+                                  BorderRadius.circular(dnCorner),
+                            ),
                             alignment: Alignment.center,
                             child: Text(
                               s.timeLabel,

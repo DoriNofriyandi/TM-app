@@ -153,7 +153,11 @@ class _RouteHistoryScreenState extends State<RouteHistoryScreen> {
                           leading: Container(
                             width: 40,
                             height: 40,
-                            color: DnColors.cardSoft,
+                            decoration: BoxDecoration(
+                              color: DnColors.cardSoft,
+                              borderRadius:
+                                  BorderRadius.circular(dnCorner),
+                            ),
                             alignment: Alignment.center,
                             child: Icon(
                               Icons.route,

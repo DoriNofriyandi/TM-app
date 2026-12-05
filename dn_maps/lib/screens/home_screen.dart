@@ -417,6 +417,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: DnColors.card,
                               border:
                                   Border.all(color: DnColors.fieldEdge),
+                              borderRadius:
+                                  BorderRadius.circular(dnCorner),
                               boxShadow: const [
                                 BoxShadow(
                                   color: Color(0x26000000),
@@ -476,6 +478,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 color: DnColors.card,
                                 border: Border.all(
                                     color: DnColors.fieldEdge),
+                                borderRadius:
+                                    BorderRadius.circular(dnCorner),
                               ),
                               child: Text(
                                 'Lat:${target.latitude.toStringAsFixed(7)}\n'

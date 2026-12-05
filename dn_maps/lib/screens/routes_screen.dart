@@ -316,7 +316,11 @@ class _RoutesScreenState extends State<RoutesScreen> {
                                         horizontal: 5,
                                         vertical: 1,
                                       ),
-                                      color: Colors.black54,
+                                      decoration: BoxDecoration(
+                                        color: Colors.black54,
+                                        borderRadius:
+                                            BorderRadius.circular(dnCorner),
+                                      ),
                                       child: Text(
                                         _pointDistanceLabel(i),
                                         style: const TextStyle(

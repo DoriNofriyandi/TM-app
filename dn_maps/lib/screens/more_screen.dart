@@ -36,13 +36,19 @@ class MoreScreen extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              color: DnColors.dangerBg,
+              decoration: BoxDecoration(
+                color: DnColors.dangerBg,
+                borderRadius: BorderRadius.circular(dnCorner),
+              ),
               child: Row(
                 children: [
                   Container(
                     width: 52,
                     height: 52,
-                    color: DnColors.accent,
+                    decoration: BoxDecoration(
+                      color: DnColors.accent,
+                      borderRadius: BorderRadius.circular(dnCorner),
+                    ),
                     alignment: Alignment.center,
                     child: Text(
                       'DN',

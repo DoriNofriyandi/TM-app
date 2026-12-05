@@ -10,6 +10,7 @@ import 'package:fakegps/mock_engine.dart';
 import 'package:fakegps/mock_location.dart';
 import 'package:fakegps/models.dart';
 import 'package:fakegps/storage.dart';
+import 'package:fakegps/theme.dart';
 import 'package:fakegps/tile_cache.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,6 +68,30 @@ void main() {
     expect(find.byIcon(Icons.layers), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsNothing);
     expect(find.byIcon(Icons.gamepad), findsNothing);
+  });
+
+  testWidgets('Nav pill mengambang ala iPhone (Revisi 10)',
+      (tester) async {
+    await pumpShell(tester);
+
+    // Bar pill ada (bukan BottomNavigationBar biasa).
+    expect(find.byKey(const Key('pill-nav')), findsOneWidget);
+    expect(find.byType(BottomNavigationBar), findsNothing);
+    // 3 tab dengan ikon + label.
+    expect(find.text('Lokasi'), findsWidgets);
+    expect(find.text('Banyak Rute'), findsOneWidget);
+    expect(find.text('Menu'), findsOneWidget);
+    // Pindah tab lewat pill tetap jalan.
+    await tester.tap(find.text('Banyak Rute'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byIcon(Icons.my_location), findsOneWidget);
+    await tester.tap(find.text('Menu'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Profil Lokasi'), findsOneWidget);
+  });
+
+  test('Semua bentuk bulat ala iPhone (Revisi 10)', () {
+    expect(dnCorner, 20);
   });
 
   testWidgets('Panel bawah ditarik ke atas menampilkan detail',

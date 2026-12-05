@@ -186,7 +186,11 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                           leading: Container(
                             width: 40,
                             height: 40,
-                            color: DnColors.cardSoft,
+                            decoration: BoxDecoration(
+                              color: DnColors.cardSoft,
+                              borderRadius:
+                                  BorderRadius.circular(dnCorner),
+                            ),
                             alignment: Alignment.center,
                             child: p.isRoute
                                 ? Icon(

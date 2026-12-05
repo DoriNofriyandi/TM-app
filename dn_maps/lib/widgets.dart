@@ -106,7 +106,10 @@ class MenuRow extends StatelessWidget {
         leading: Container(
           width: 36,
           height: 36,
-          color: DnColors.cardSoft,
+          decoration: BoxDecoration(
+            color: DnColors.cardSoft,
+            borderRadius: BorderRadius.circular(dnCorner),
+          ),
           child: Icon(icon,
               color: iconColor ?? DnColors.accent, size: 20),
         ),
@@ -157,7 +160,10 @@ class InfoBox extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
-      color: DnColors.infoBg,
+      decoration: BoxDecoration(
+        color: DnColors.infoBg,
+        borderRadius: BorderRadius.circular(dnCorner),
+      ),
       child: Text(text,
           style: TextStyle(color: DnColors.infoText, fontSize: 13)),
     );
@@ -190,6 +196,7 @@ class EmptyState extends StatelessWidget {
               decoration: BoxDecoration(
                 color: DnColors.card,
                 border: Border.all(color: DnColors.edge),
+                borderRadius: BorderRadius.circular(dnCorner),
               ),
               child: Icon(icon, size: 40, color: DnColors.textDim),
             ),

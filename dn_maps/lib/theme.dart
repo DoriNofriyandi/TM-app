@@ -89,9 +89,9 @@ class DnColors {
   static Color get fieldEdge => dnPalette.fieldEdge;
 }
 
-/// Gaya kotak/boxy — sudut siku (radius 4) di semua komponen,
-/// sesuai keputusan bos (seperti TM Admin).
-const double dnCorner = 4;
+/// Gaya bulat ala iPhone (Revisi 10) — sudut membulat (radius 20)
+/// di semua komponen. Gaya kotak/boxy (Revisi 3) DICABUT untuk DN Maps.
+const double dnCorner = 20;
 
 BorderRadius get dnRadius => BorderRadius.circular(dnCorner);
 
@@ -183,16 +183,6 @@ ThemeData buildDnTheme() {
         ),
       ),
     ),
-    bottomNavigationBarTheme: BottomNavigationBarThemeData(
-      backgroundColor: p.card,
-      selectedItemColor: p.accent,
-      unselectedItemColor: p.textDim,
-      type: BottomNavigationBarType.fixed,
-      showUnselectedLabels: true,
-      selectedLabelStyle:
-          const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-      unselectedLabelStyle: const TextStyle(fontSize: 12),
-    ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: p.cardSoft,
       contentTextStyle: TextStyle(color: p.text),
@@ -281,6 +271,7 @@ class _MarqueeStripState extends State<MarqueeStrip>
       decoration: BoxDecoration(
         color: DnColors.card,
         border: Border.all(color: DnColors.accent, width: 1),
+        borderRadius: BorderRadius.circular(dnCorner),
       ),
       child: ClipRect(
         child: LayoutBuilder(

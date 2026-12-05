@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
@@ -151,23 +152,112 @@ class _DnMapsAppState extends State<DnMapsApp> {
           ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _tab,
-        onTap: _goTab,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.location_on),
-            label: 'Lokasi',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.route),
-            label: 'Banyak Rute',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.menu),
-            label: 'Menu',
+      // Revisi 10: nav bawah pill mengambang ala iPhone — kapsul
+      // dengan margin bawah + samping, bayangan lembut, latar
+      // semi-transparan blur. Ditaruh di slot bottomNavigationBar
+      // (bukan menumpuk di atas body) supaya tidak menutupi panel
+      // bawah lipat di tab Lokasi.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: _pillNav(),
+        ),
+      ),
+    );
+  }
+
+  /// Bar pill navigasi ala iPhone: kapsul 3 tab, tab aktif
+  /// ber-highlight pill abu-abu.
+  Widget _pillNav() {
+    return Container(
+      key: const Key('pill-nav'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
           ),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: DnColors.card.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: DnColors.edge),
+            ),
+            child: Row(
+              children: [
+                _pillTab(
+                  icon: Icons.location_on,
+                  label: 'Lokasi',
+                  selected: _tab == 0,
+                  onTap: () => _goTab(0),
+                ),
+                _pillTab(
+                  icon: Icons.route,
+                  label: 'Banyak Rute',
+                  selected: _tab == 1,
+                  onTap: () => _goTab(1),
+                ),
+                _pillTab(
+                  icon: Icons.menu,
+                  label: 'Menu',
+                  selected: _tab == 2,
+                  onTap: () => _goTab(2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pillTab({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: selected ? DnColors.cardSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 24,
+                color: selected ? DnColors.accent : DnColors.textDim,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight:
+                      selected ? FontWeight.w700 : FontWeight.normal,
+                  color: selected ? DnColors.accent : DnColors.textDim,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
