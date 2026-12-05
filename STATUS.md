@@ -4,6 +4,16 @@ Terakhir diperbarui: 2026-12-03 oleh DN; catatan build #10, #11, #12 (final), bu
 Nama asisten/agen: **ALUNA** — setiap perintah pengguna dijalankan dengan nama ini (ALUNA/OpenCode), dicatat 2026-12-03.
 
 
+## DN Maps v2.0.0 — Aplikasi Fake GPS Baru (oleh DN, 2026-12-05; SELESAI dikode, menunggu build)
+
+Proyek baru `dn_maps/` di repo ini (paket `com.dn.fakegps`, label "DN Maps", v2.0.0+1) — new version dari aplikasi referensi "DN maps" v1.7.0 (`com.mobile.fakelocation`) yang dibedah dari APK kiriman user + 5 screenshot halamannya.
+
+- **Fitur inti (meniru referensi)**: tab Lokasi / Navigasi / Banyak Rute / Tambang; peta tap-to-place; cari alamat/koordinat (Nominatim); favorit + riwayat; teleport; joystick mengambang; rute mengikuti jalan (OSRM demo server, fallback garis lurus); multi-rute + slider kecepatan; pengaturan (ketinggian, akurasi, koordinat potong, satuan jarak, acak posisi, dll); PIN lock; foreground service keep-running.
+- **Ide baru DN (semua masuk v1)**: impor/ekspor GPX + rekam rute asli, peta OpenStreetMap (tanpa API key), widget home screen (native), jadwal otomatis lokasi, gerakan natural (kecepatan acak + jeda), jeda otomatis di tiap titik rute, profil lokasi (Kerja/Rumah/Liburan), notifikasi sampai tujuan, peta offline (cache tile).
+- **Tema**: model tema TM — 6 gaya (Emerald Glass, Fintech Terang, Midnight Neon bawaan, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal), pemilih manual di Pengaturan. **UI kotak/boxy** (radius 4) seperti TM Admin.
+- `flutter analyze` bersih; `flutter test` 36/36. Monetisasi terbuka (belum ada premium/VIP).
+- **Menunggu build release arm64 oleh OpenCode** dari folder `dn_maps/` (resep build sama seperti TM: git pull → verifikasi HEAD → `flutter build apk --release --split-per-abi` dengan shim/init script yang sama → salin arm64 ke `/sdcard/Download/DN-Maps-release-arm64.apk` + laporkan ukuran + SHA-256 ketiga varian).
+
 ## Revisi Admin-AD — Navigasi Bawah + Kolom Kotak + Tema Fintech & Pemilih 6 Tema + Marquee (oleh DN, 2026-12-03 malam; SELESAI dikerjakan atas aba-aba user 18:49)
 
 Dicatat dulu 18:08–18:10, lalu user berkata "siap kerjakan" (18:49) dan DN mengerjakannya. flutter analyze bersih; flutter test 23/23 (17 lama + audit kontras + shell + pemilih tema + render 6 tema).

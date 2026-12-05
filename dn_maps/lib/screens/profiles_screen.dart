@@ -1,0 +1,228 @@
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../geocoding.dart';
+import '../mock_engine.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'search_screen.dart';
+
+/// Profil lokasi — sekali tap langsung teleport.
+/// Saran bawaan: Rumah, Kerja, Liburan (dibuat sekali tap bila belum ada).
+class ProfilesScreen extends StatefulWidget {
+  final AppStore store;
+  final MovementEngine engine;
+  const ProfilesScreen({
+    super.key,
+    required this.store,
+    required this.engine,
+  });
+
+  @override
+  State<ProfilesScreen> createState() => _ProfilesScreenState();
+}
+
+class _ProfilesScreenState extends State<ProfilesScreen> {
+  List<LocationProfile> _profiles = [];
+
+  static const _suggestions = ['Rumah', 'Kerja', 'Liburan'];
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final list = await widget.store.loadProfiles();
+    if (mounted) setState(() => _profiles = list);
+  }
+
+  Future<void> _addProfile([String? presetName]) async {
+    final res = await Navigator.push<PlaceResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SearchScreen(hint: 'Cari lokasi profil'),
+      ),
+    );
+    if (res == null) return;
+    if (!mounted) return;
+    final name = presetName ?? await _askName(context);
+    if (name == null || name.isEmpty) return;
+    await widget.store.addProfile(
+      LocationProfile(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        name: name,
+        lat: res.point.latitude,
+        lng: res.point.longitude,
+      ),
+    );
+    await _reload();
+    if (mounted) {
+      showDnSnackBar(context, 'Profil "$name" disimpan.');
+    }
+  }
+
+  Future<String?> _askName(BuildContext context) async {
+    final c = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nama profil'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: c,
+              autofocus: true,
+              decoration: const InputDecoration(
+                hintText: 'cth: Rumah, Kerja, Liburan',
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final s in _suggestions)
+                  ActionChip(
+                    label: Text(s),
+                    onPressed: () => Navigator.pop(ctx, s),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    return res;
+  }
+
+  Future<void> _use(LocationProfile p) async {
+    final ok = await widget.engine.teleport(LatLng(p.lat, p.lng));
+    if (!mounted) return;
+    showDnSnackBar(
+      context,
+      ok
+          ? 'Teleport ke profil "${p.name}".'
+          : 'Gagal — periksa mock location app.',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = _profiles.map((p) => p.name).toSet();
+    final missing =
+        _suggestions.where((s) => !existing.contains(s)).toList();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profil Lokasi')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: InfoBox(
+              'Profil = lokasi yang sering dipakai. Sekali tap, '
+              'lokasi palsu langsung pindah ke sana.',
+            ),
+          ),
+          if (missing.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final s in missing)
+                    ActionChip(
+                      avatar: const Icon(Icons.add, size: 16),
+                      label: Text('Buat profil $s'),
+                      onPressed: () => _addProfile(s),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: _profiles.isEmpty
+                ? const EmptyState(
+                    icon: Icons.person_pin_circle,
+                    title: 'Belum ada profil',
+                    message: 'Buat profil Rumah, Kerja, atau Liburan '
+                        'supaya bisa pindah lokasi sekali tap.',
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _profiles.length,
+                    itemBuilder: (context, i) {
+                      final p = _profiles[i];
+                      return Card(
+                        child: ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            color: DnColors.cardSoft,
+                            alignment: Alignment.center,
+                            child: Text(
+                              p.name.isEmpty
+                                  ? '?'
+                                  : p.name[0].toUpperCase(),
+                              style: TextStyle(
+                                color: DnColors.accent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 18,
+                              ),
+                            ),
+                          ),
+                          title: Text(p.name),
+                          subtitle: Text(
+                            '${p.lat.toStringAsFixed(5)}, '
+                            '${p.lng.toStringAsFixed(5)}',
+                          ),
+                          trailing: IconButton(
+                            icon: Icon(
+                              Icons.delete,
+                              color: DnColors.dangerText,
+                            ),
+                            onPressed: () async {
+                              final ok = await confirmDialog(
+                                context,
+                                'Hapus profil?',
+                                'Hapus profil "${p.name}".',
+                              );
+                              if (!ok) return;
+                              await widget.store.removeProfile(p.id);
+                              await _reload();
+                            },
+                          ),
+                          onTap: () => _use(p),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: BoxButton(
+                label: 'Tambah Profil',
+                icon: Icons.add,
+                onPressed: () => _addProfile(),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

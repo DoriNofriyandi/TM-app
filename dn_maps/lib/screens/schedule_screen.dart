@@ -1,0 +1,320 @@
+import 'package:latlong2/latlong.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../geocoding.dart';
+import '../mock_engine.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../theme.dart';
+import '../widgets.dart';
+import 'search_screen.dart';
+
+const _dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+/// Jadwal otomatis — lokasi berubah sendiri sesuai jam & hari.
+/// Berjalan selama aplikasi terbuka (timer 30 detik di main).
+/// Batas v1: tidak jalan bila aplikasi dimatikan total.
+class ScheduleScreen extends StatefulWidget {
+  final AppStore store;
+  final MovementEngine engine;
+  const ScheduleScreen({
+    super.key,
+    required this.store,
+    required this.engine,
+  });
+
+  @override
+  State<ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends State<ScheduleScreen> {
+  List<ScheduleEntry> _schedules = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final list = await widget.store.loadSchedules();
+    if (mounted) setState(() => _schedules = list);
+  }
+
+  Future<void> _save(List<ScheduleEntry> list) async {
+    await widget.store.saveSchedules(list);
+    await _reload();
+  }
+
+  Future<void> _add() async {
+    final res = await Navigator.push<PlaceResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            const SearchScreen(hint: 'Cari lokasi jadwal'),
+      ),
+    );
+    if (res == null || !mounted) return;
+    final entry = await _editDialog(
+      context,
+      label: res.displayName.split(',').first,
+      point: res.point,
+    );
+    if (entry == null) return;
+    final list = [..._schedules, entry];
+    await _save(list);
+    if (mounted) {
+      showDnSnackBar(
+        context,
+        'Jadwal "${entry.label}" disimpan (${entry.timeLabel}).',
+      );
+    }
+  }
+
+  Future<ScheduleEntry?> _editDialog(
+    BuildContext context, {
+    required String label,
+    required LatLng point,
+    ScheduleEntry? existing,
+  }) async {
+    final labelC = TextEditingController(text: existing?.label ?? label);
+    var hour = existing?.hour ?? 8;
+    var minute = existing?.minute ?? 0;
+    var days = <int>{...(existing?.days ?? {1, 2, 3, 4, 5})};
+    final result = await showDialog<ScheduleEntry>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(existing == null ? 'Jadwal Baru' : 'Ubah Jadwal'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: labelC,
+                  decoration: const InputDecoration(labelText: 'Nama'),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Lokasi: ${point.latitude.toStringAsFixed(5)}, '
+                  '${point.longitude.toStringAsFixed(5)}',
+                  style: TextStyle(color: DnColors.textDim, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('Jam: '),
+                    FilledButton(
+                      onPressed: () async {
+                        final picked = await showTimePicker(
+                          context: ctx,
+                          initialTime:
+                              TimeOfDay(hour: hour, minute: minute),
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            hour = picked.hour;
+                            minute = picked.minute;
+                          });
+                        }
+                      },
+                      child: Text(
+                        '${hour.toString().padLeft(2, '0')}:'
+                        '${minute.toString().padLeft(2, '0')}',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text('Hari:'),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var d = 1; d <= 7; d++)
+                      FilterChip(
+                        label: Text(_dayLabels[d - 1]),
+                        selected: days.contains(d),
+                        onSelected: (sel) {
+                          setState(() {
+                            if (sel) {
+                              days.add(d);
+                            } else {
+                              days.remove(d);
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: days.isEmpty
+                  ? null
+                  : () => Navigator.pop(
+                        ctx,
+                        ScheduleEntry(
+                          id: existing?.id ??
+                              DateTime.now()
+                                  .millisecondsSinceEpoch
+                                  .toString(),
+                          label: labelC.text.trim().isEmpty
+                              ? 'Jadwal'
+                              : labelC.text.trim(),
+                          lat: point.latitude,
+                          lng: point.longitude,
+                          hour: hour,
+                          minute: minute,
+                          days: days,
+                          enabled: existing?.enabled ?? true,
+                        ),
+                      ),
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return result;
+  }
+
+  String _daysLabel(Set<int> days) {
+    if (days.length == 7) return 'Setiap hari';
+    if (days.length == 5 &&
+        days.containsAll({1, 2, 3, 4, 5})) {
+      return 'Senin–Jumat';
+    }
+    final sorted = [...days]..sort();
+    return sorted.map((d) => _dayLabels[d - 1]).join(', ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jadwal Otomatis')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: InfoBox(
+              'Di jam yang dijadwalkan, lokasi palsu pindah sendiri.\n'
+              'Berjalan selama aplikasi terbuka. Bila aplikasi '
+              'dimatikan total, jadwal tidak jalan (perlu WorkManager — v2).',
+            ),
+          ),
+          Expanded(
+            child: _schedules.isEmpty
+                ? const EmptyState(
+                    icon: Icons.schedule,
+                    title: 'Belum ada jadwal',
+                    message: 'Contoh: jam 08:00 pindah ke Kantor '
+                        'Senin–Jumat, jam 17:00 kembali ke Rumah.',
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _schedules.length,
+                    itemBuilder: (context, i) {
+                      final s = _schedules[i];
+                      return Card(
+                        child: ListTile(
+                          leading: Container(
+                            width: 52,
+                            height: 40,
+                            color: DnColors.cardSoft,
+                            alignment: Alignment.center,
+                            child: Text(
+                              s.timeLabel,
+                              style: TextStyle(
+                                color: DnColors.accent,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          title: Text(s.label),
+                          subtitle: Text(
+                            '${_daysLabel(s.days)}\n'
+                            '${s.lat.toStringAsFixed(5)}, '
+                            '${s.lng.toStringAsFixed(5)}',
+                          ),
+                          isThreeLine: true,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Switch(
+                                value: s.enabled,
+                                onChanged: (v) async {
+                                  final list = [..._schedules];
+                                  list[i] = ScheduleEntry(
+                                    id: s.id,
+                                    label: s.label,
+                                    lat: s.lat,
+                                    lng: s.lng,
+                                    hour: s.hour,
+                                    minute: s.minute,
+                                    days: s.days,
+                                    enabled: v,
+                                  );
+                                  await _save(list);
+                                },
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.delete,
+                                  color: DnColors.dangerText,
+                                ),
+                                onPressed: () async {
+                                  final ok = await confirmDialog(
+                                    context,
+                                    'Hapus jadwal?',
+                                    'Hapus jadwal "${s.label}" '
+                                    '(${s.timeLabel}).',
+                                  );
+                                  if (!ok) return;
+                                  final list = [..._schedules]
+                                    ..removeAt(i);
+                                  await _save(list);
+                                },
+                              ),
+                            ],
+                          ),
+                          onTap: () async {
+                            final edited = await _editDialog(
+                              context,
+                              label: s.label,
+                              point: LatLng(s.lat, s.lng),
+                              existing: s,
+                            );
+                            if (edited == null) return;
+                            final list = [..._schedules];
+                            list[i] = edited;
+                            await _save(list);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: BoxButton(
+                label: 'Tambah Jadwal',
+                icon: Icons.add,
+                onPressed: _add,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,348 @@
+# RENCANA — Aplikasi Fake GPS (Flutter)
+
+> **Status:** BUILD PENUH v1 — keputusan final bos 2026-12-05 (lihat bagian 9).
+> Dibuat: 2026-12-05. Contoh referensi: `~/workspace/user/files/DN_Maps.apk`.
+
+## 1. Ringkasan
+
+Aplikasi Fake GPS Android untuk bos, meniru contoh **"DN maps"**
+(`com.mobile.fakelocation` v1.7.0) yang sudah dibedah. Pengguna memilih titik
+di peta, lalu aplikasi "memalsukan" lokasi HP ke titik itu sehingga aplikasi
+lain (peta, game, absensi, dll) membaca lokasi palsu tersebut.
+
+- **Platform:** Android saja (mock location adalah API Android; iOS tidak bisa).
+- **Framework:** Flutter + Kotlin (platform channel) — satu codebase, UI cepat.
+- **Peta:** `flutter_map` + OpenStreetMap — **tanpa API key Google** (contoh
+  memakai Google Maps + API key; OSM gratis dan cukup untuk kebutuhan ini).
+- **Package (usulan):** `com.dn.fakegps` — label: **"DN Fake GPS"**.
+- **Scaffold saat ini:** Flutter 3.50.1, `flutter_map` 8.4.0, `latlong2` 0.10.1.
+
+## 2. Hasil bedah contoh "DN maps" (v1.7.0)
+
+| Aspek | Temuan |
+|---|---|
+| Bahasa | Native Kotlin, AndroidX, coroutines, RxJava |
+| minSdk / targetSdk | 22 / 35 (compileSdk 36) |
+| Peta | Google Play Services Maps + API key |
+| Analitik | Firebase Analytics |
+| Monetisasi | Play Billing (premium) |
+| Mekanisme mock | `LocationManager.addTestProvider` + `setTestProviderLocation` (GPS_PROVIDER & NETWORK_PROVIDER) **dan** `FusedLocationProviderClient.setMockMode` / `setMockLocation` |
+| Overlay | EasyFloat (floating joystick) + `SYSTEM_ALERT_WINDOW` |
+| Tetap jalan | Foreground service (`KeepRunningService`, `FOREGROUND_SERVICE_LOCATION`) + notifikasi + bebas battery optimization |
+| Izin | `ACCESS_MOCK_LOCATION`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_LOCATION_EXTRA_COMMANDS`, `FOREGROUND_SERVICE`, `SYSTEM_ALERT_WINDOW`, `POST_NOTIFICATIONS`, `WAKE_LOCK`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `BILLING`, `INTERNET` |
+
+Fitur contoh (dari manifest + dex):
+
+- Home/peta — pilih titik, TabLocationFragment
+- Teleport / Jump + riwayat (`JumpActivity`, `JumpHistoryActivity`)
+- Joystick mengambang (`JoystickActivity`, EasyFloat)
+- Rute jalan (`MoveNavActivity`, `RouteHistoryActivity`)
+- Rute multi-titik (`MultipleLocationActivity`, `MulRouteHistoryActivity`)
+- Favorit (`LocationStarActivity`)
+- Cari alamat (`AddressSearchActivity`)
+- PIN lock (`PinCodeActivity`, `BlockPinActivity`)
+- Riwayat lokasi (`HistoryLocationCache`)
+- Premium (Play Billing)
+
+## 2b. Tampilan referensi (dari 5 screenshot bos, 2026-12-05)
+
+Bos mengirim 5 screenshot halaman DN Maps. Struktur UI referensi:
+
+**Bottom nav — 4 tab:** Lokasi | Navigasi | Banyak Rute | Tambang.
+**Tema:** merah gelap (dark red) + hitam; teks merah di panel bawah.
+
+### Tab Lokasi (Home)
+
+- Kolom cari di atas: "Alamat atau GPS koordinat".
+- Peta: pin merah (target) + titik biru (lokasi asli HP).
+- Teks Lat/Lng + Jarak (mis. "Jarak: 12,3km").
+- Tombol di kanan peta: lokasi saya, favorit (bintang), joystick, rute,
+  pengaturan, keranjang.
+- Panel bawah dua kartu:
+  - **Lokasi Saat Ini** — alamat + Plus Code (mis. `HFV3+F6F`) + tombol Ubah.
+  - **Lokasi Target** — Plus Code + alamat.
+
+### Tab Navigasi
+
+- Dua kolom alamat: awal + tujuan.
+- Pilihan mode: Berjalan kaki / Bersepeda / Mengemudi.
+- Tombol "Sebagai titik awal", ikon riwayat (jam), teks Lat/Lng.
+
+### Tab Banyak Rute
+
+- Kolom cari di atas; penanda titik bernomor di peta.
+- Panel bawah: slider kecepatan (mis. "5 km/h") + ikon mode
+  jalan/sepeda/mobil; tombol Hapus dan Pindah.
+
+### Tab Tambang (menu)
+
+- Header merah: "DN Maps - VIP" + logo.
+- Menu: Beli Sekarang, Pin, Pengaturan, Opsi Pengembang, Umpan Balik,
+  Tentang, Kebijakan Privasi.
+
+### Halaman Pengaturan
+
+- Ketinggian (slider, nilai 100), Akurasi (slider, nilai 7).
+- Koordinat potong (7 desimal), Satuan jarak (Kilometer).
+- Acak posisi di sekitar lokasi (toggle + slider 20).
+- Berhenti tanpa buka Emulator GPS (toggle).
+- Hapus semua data.
+
+## 3. Daftar fitur
+
+> Tag: **[REF]** = meniru referensi DN Maps; **[BARU]** = ide baru DN,
+> belum ada di referensi.
+
+### Wajib (v1)
+
+1. **[REF] Peta + pilih titik** — tap peta untuk menaruh marker; tampilkan
+   koordinat; pin merah target + titik biru lokasi asli.
+2. **[REF] Kolom cari "Alamat atau GPS koordinat"** — di atas peta.
+3. **[REF] Panel Lokasi Saat Ini & Lokasi Target** — alamat + Plus Code,
+   tombol Ubah; teks Lat/Lng + Jarak.
+4. **[REF] Mulai / berhenti mock location** — tombol utama; status terlihat
+   jelas (lokasi palsu aktif / tidak).
+5. **[REF] Cek & pandu Developer Options** — aplikasi harus dipilih sebagai
+   "mock location app" di Developer Options; aplikasi mendeteksi statusnya
+   dan membuka pengaturannya bila belum aktif.
+6. **[REF] Teleport (jump)** — pindah instan ke titik yang dipilih.
+7. **[REF] Cari alamat** — ketik nama tempat → pindah peta ke sana.
+   (Referensi pakai geocoding Google; kita pakai Nominatim OSM — gratis,
+   tanpa API key.)
+8. **[REF] Favorit** — simpan titik favorit (bintang), satu tap untuk teleport.
+9. **[REF] Riwayat** — daftar lokasi yang pernah dipakai (ikon jam).
+10. **[REF] Foreground service keep-running** — lokasi palsu tetap terkirim
+    berkala (1 detik) walau aplikasi di background; notifikasi persisten.
+11. **[REF] Izin runtime** — lokasi presisi + notifikasi (Android 13+).
+12. **[REF] Halaman Pengaturan** — Ketinggian (slider), Akurasi (slider),
+    Koordinat potong (desimal), Satuan jarak, Acak posisi di sekitar lokasi
+    (toggle + slider), Berhenti tanpa buka Emulator GPS (toggle),
+    Hapus semua data.
+13. **[REF] Bottom nav 4 tab** — Lokasi, Navigasi, Banyak Rute, Tambang;
+    tema merah gelap + hitam.
+
+### Opsional (v2, bila bos setuju)
+
+14. **[REF] Joystick mengambang** — overlay joystick untuk "berjalan" virtual
+    ke segala arah (butuh `SYSTEM_ALERT_WINDOW`).
+15. **[REF] Navigasi (awal → tujuan)** — dua kolom alamat + pilihan mode
+    Berjalan kaki / Bersepeda / Mengemudi + tombol "Sebagai titik awal".
+16. **[REF] Banyak Rute (multi-titik)** — titik bernomor di peta, slider
+    kecepatan + ikon mode jalan/sepeda/mobil, tombol Hapus dan Pindah.
+17. **[REF] PIN lock** — kunci aplikasi dengan PIN.
+18. **[REF] Premium / VIP (Play Billing)** — seperti header "DN Maps - VIP",
+    menu Beli Sekarang.
+19. **[REF] Menu Tambang** — Opsi Pengembang, Umpan Balik, Tentang,
+    Kebijakan Privasi.
+20. **[BARU] Import GPX** — rekam rute asli sekali, putar ulang kapan saja.
+21. **[BARU] Peta OpenStreetMap** — tanpa API key Google (nol biaya).
+22. **[BARU] Widget home screen** — satu tap teleport ke favorit.
+23. **[BARU] Jadwal otomatis lokasi** — mis. jam 8 pagi otomatis di kantor,
+    jam 5 sore di rumah.
+24. **[BARU] Profil lokasi** — Kerja / Rumah / Liburan, sekali tap ganti
+    profil.
+25. **[BARU] Gerakan natural** — kecepatan acak + jeda acak di tengah rute,
+    meniru manusia (lokasi loncat-loncat mudah ketahuan aplikasi lain).
+26. **[BARU] Jeda otomatis di tiap titik rute** — berhenti sejenak di setiap
+    titik sebelum lanjut.
+27. **[BARU] Rekam rute asli (GPX)** — jalan beneran sekali, simpan sebagai
+    rute yang bisa diputar ulang.
+28. **[BARU] Notifikasi saat sampai tujuan** — beritahu bos begitu titik
+    tujuan tercapai.
+29. **[BARU] Peta offline** — unduh peta wilayah, tetap bisa dipakai tanpa
+    internet.
+30. **[BARU] Statistik perjalanan** — jarak & kecepatan selama mock aktif.
+
+### Catatan perbandingan (penting — jangan salah klaim)
+
+- **Kecepatan + mode jalan SUDAH ADA di referensi** (slider kecepatan di
+  Banyak Rute + pilihan Berjalan kaki / Bersepeda / Mengemudi di Navigasi) —
+  itu fitur [REF], **bukan** ide baru DN.
+- **Yang BELUM ada di referensi (ide baru DN):** import GPX, peta
+  OpenStreetMap, widget home screen, jadwal otomatis, profil lokasi,
+  gerakan natural, jeda otomatis per titik, rekam rute asli, notifikasi
+  sampai tujuan, peta offline, statistik perjalanan.
+- **Yang meniru referensi tapi diganti implementasinya:** geocoding
+  (Nominatim OSM, bukan Google), peta (OSM, bukan Google Maps) — alasannya
+  nol API key / nol biaya.
+
+## 4. Struktur layar (meniru referensi)
+
+Bottom nav 4 tab (seperti referensi): **Lokasi | Navigasi | Banyak Rute |
+Tambang**. Tema: **merah gelap + hitam**, teks merah di panel bawah.
+
+```
+Lokasi (Home)
+├── Kolom cari: "Alamat atau GPS koordinat"
+├── Peta OSM + pin merah target + titik biru lokasi asli
+├── Teks Lat/Lng + Jarak
+├── Tombol kanan peta: lokasi saya, favorit (bintang), joystick,
+│   rute, pengaturan, keranjang
+├── Panel bawah:
+│   ├── Lokasi Saat Ini (alamat + Plus Code + tombol Ubah)
+│   └── Lokasi Target (Plus Code + alamat)
+└── Tombol: ▶ Mulai  /  ■ Berhenti mock location + status
+
+Navigasi
+├── Kolom alamat awal + kolom alamat tujuan
+├── Mode: Berjalan kaki / Bersepeda / Mengemudi
+├── Tombol "Sebagai titik awal", ikon riwayat (jam), teks Lat/Lng
+└── Tombol mulai navigasi
+
+Banyak Rute
+├── Kolom cari
+├── Peta + penanda titik bernomor
+└── Panel bawah: slider kecepatan + ikon mode jalan/sepeda/mobil,
+    tombol Hapus dan Pindah
+
+Tambang (menu)
+├── Header merah: "DN Fake GPS - VIP" + logo
+└── Menu: Beli Sekarang, Pin, Pengaturan, Opsi Pengembang,
+    Umpan Balik, Tentang, Kebijakan Privasi
+
+Pengaturan
+├── Status mock location app (Developer Options)
+├── Ketinggian (slider), Akurasi (slider)
+├── Koordinat potong (desimal), Satuan jarak
+├── Acak posisi di sekitar lokasi (toggle + slider)
+├── Berhenti tanpa buka Emulator GPS (toggle)
+└── Hapus semua data
+
+Scaffold saat ini: baru layar Lokasi (peta + marker + mulai/berhenti).
+Tab Navigasi, Banyak Rute, Tambang, dan Pengaturan dibangun di tahap
+berikutnya setelah persetujuan bos.
+```
+
+## 5. Arsitektur
+
+```
+lib/
+├── main.dart            — entry, MaterialApp → HomeScreen
+├── home_screen.dart     — peta OSM, marker, tombol mulai/berhenti
+├── mock_location.dart   — wrapper Dart untuk MethodChannel
+└── (rencana) services/, screens/, models/, widgets/
+
+android/app/src/main/kotlin/com/dn/fakegps/
+├── MainActivity.kt      — MethodChannel 'dn_fake_gps/mock_location'
+└── (rencana) MockLocationService.kt — foreground service (v1)
+```
+
+**Platform channel** — `MethodChannel('dn_fake_gps/mock_location')`:
+
+| Method Dart → Kotlin | Fungsi |
+|---|---|
+| `setMockLocation({lat, lng})` | Pasang test provider GPS+Network, kirim lokasi palsu berkala (1 dtk), aktifkan Fused mock mode |
+| `stopMockLocation()` | Hentikan pengiriman berkala, hapus test provider, matikan Fused mock mode |
+| `isMockLocationEnabled()` | Cek apakah aplikasi sudah dipilih sebagai mock location app (AppOpsManager) |
+| `openDeveloperSettings()` | Buka halaman Developer Options |
+
+**Alur mock location (Android):**
+
+1. Pengguna aktifkan Developer Options di HP.
+2. Pilih aplikasi ini di "Select mock location app".
+3. Aplikasi cek status via `AppOpsManager.OPSTR_MOCK_LOCATION`.
+4. `setMockLocation`: `LocationManager.addTestProvider(GPS_PROVIDER)` +
+   `addTestProvider(NETWORK_PROVIDER)` → `setTestProviderEnabled(true)` →
+   `setTestProviderLocation(...)` setiap 1 detik (Handler) → plus
+   `FusedLocationProviderClient.setMockMode(true)` + `setMockLocation(...)`
+   agar aplikasi yang pakai Fused Location ikut tertipu.
+5. `stopMockLocation`: hapus provider, `setMockMode(false)`.
+
+**State management (scaffold):** `StatefulWidget` + service class sederhana.
+Bila fitur bertambah (rute, joystick), pindah ke `provider`/`riverpod` —
+keputusan saat build penuh.
+
+## 6. Izin (AndroidManifest)
+
+`ACCESS_MOCK_LOCATION`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`,
+`ACCESS_LOCATION_EXTRA_COMMANDS`, `INTERNET`, `ACCESS_NETWORK_STATE`,
+`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`, `SYSTEM_ALERT_WINDOW`
+(v2 joystick), `POST_NOTIFICATIONS`, `WAKE_LOCK`,
+`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
+
+## 7. Tahapan build (setelah persetujuan bos)
+
+1. **Scaffold** ✅ (proyek Flutter, channel Kotlin, home screen peta) — selesai.
+2. **Inti v1** — cari alamat (Nominatim), favorit + riwayat (local storage),
+   foreground service keep-running, halaman pengaturan + deteksi mock app.
+3. **Uji di HP** — install debug APK, uji teleport di Google Maps & aplikasi lain.
+4. **v2** — joystick, rute, GPX, PIN, widget (pilih sesuai persetujuan bos).
+5. **Polish** — ikon, nama final, tema, release APK.
+
+## 8. Yang masih butuh keputusan / bahan dari bos
+
+- [x] **Screenshot halaman contoh DN Maps** — ✅ diterima 2026-12-05
+      (5 halaman: Lokasi, Navigasi, Banyak Rute, Tambang, Pengaturan).
+      Detailnya sudah masuk ke bagian 2b di atas.
+- [x] **Nama aplikasi final** — ✅ "DN Maps" (new version, v2.0.0+1).
+- [x] **Package id final** — ✅ `com.dn.fakegps`.
+- [x] **Fitur v1 vs v2** — ✅ SEMUA ide baru masuk v1 (lihat bagian 9).
+- [x] **Warna / tema** — ✅ model tema TM: 6 tema (Emerald Glass, Fintech
+      Terang, Midnight Neon, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal)
+      + pemilih tema manual; gaya UI kotak/boxy (sudut siku).
+- [ ] **Ikon aplikasi** — pakai ikon contoh atau buat baru (tertunda, v1
+      memakai ikon bawaan Flutter dulu).
+- [ ] **Monetisasi** — TERBUKA (belum diputuskan): JANGAN implementasikan
+      pembayaran/premium dulu; beri placeholder "VIP (segera hadir)" saja.
+- [ ] **Jadwal check-in** — sudah dijadwalkan: Minggu 6 Des 2026 07:00 WIB
+      (cron `follow-up-fake-gps-6des`).
+
+## 9. KEPUTUSAN FINAL BOS (2026-12-05 10:56 WIB)
+
+Bos menyetujui semua ide baru DN ("idenya bagus ini harus dimasukan ke apk
+project saya") dan memberi keputusan berikut — **build penuh v1 jalan**:
+
+| Keputusan | Isi |
+|---|---|
+| Nama aplikasi | **DN Maps** — jelas ini new version, v2.0.0+1 |
+| Package id | `com.dn.fakegps` (dipertahankan) |
+| Tema warna | **Model tema TM**: 6 tema persis aplikasi TM bos (Emerald Glass, Fintech Terang, Midnight Neon, Pastel Estetik, Royal Hitam-Emas, Cyber Terminal), pemilih tema manual di Pengaturan. Palet disalin dari `~/workspace/tm-rebuild/tm_app/lib/theme.dart` (hex sama). Tema default: Midnight Neon (sama seperti TM). |
+| Gaya UI | **Kotak/boxy**: sudut siku (radius 4) di semua kartu, tombol, tab, dialog — seperti TM Admin. Bukan rounded besar. |
+| Ide baru (SEMUA masuk v1) | Import/ekspor GPX, peta OpenStreetMap, widget home screen, jadwal otomatis lokasi, gerakan natural (kecepatan acak + jeda), jeda otomatis di tiap titik rute, rekam rute asli (GPX), profil lokasi (Kerja/Rumah/Liburan), notifikasi saat sampai tujuan, peta offline. |
+| Fitur inti v1 (meniru referensi) | Tab Lokasi, Navigasi, Banyak Rute, Tambang; cari alamat (Nominatim); favorit + riwayat; teleport; joystick mengambang (overlay); Pengaturan lengkap; PIN lock; foreground service keep-running. |
+| Monetisasi | TERBUKA — jangan implementasikan pembayaran/premium; placeholder saja. |
+| Tetap ringan | Aplikasi harus ringan seperti TM; tanpa Firebase/analitik. |
+
+### Catatan implementasi v1
+
+- Notifikasi (sampai tujuan) memakai NotificationManager native via platform
+  channel (tanpa plugin `flutter_local_notifications`) — lebih ringan.
+- Widget home screen dibuat native (AppWidgetProvider Kotlin + layout XML,
+  tanpa package `home_widget`) — tombol widget membuka aplikasi dengan intent
+  action (teleport ke favorit / berhenti); Dart membaca aksi via channel
+  `getLaunchAction()`.
+- Jadwal otomatis: timer Dart 30 detik + foreground service menjaga proses
+  tetap hidup saat mock aktif. Batas v1: jadwal tidak jalan bila aplikasi
+  sudah dimatikan total (perlu WorkManager — v2).
+- Rute mengikuti jalan memakai OSRM demo server
+  (`router.project-osrm.org`, tanpa API key); bila gagal, fallback garis
+  lurus (interpolasi great-circle).
+- Geocoding memakai Nominatim OSM (tanpa API key), User-Agent `DN Maps`.
+
+> **Aturan bos (tetap berlaku):** build APK di HP bos via Aluna; JANGAN push
+> ke GitHub sebelum repo dibuat (repo belum ada).
+
+## 10. STATUS BUILD v1 (2026-12-05 ~11:20 WIB)
+
+**SELESAI — kode v1 lengkap, terverifikasi di VM:**
+
+- `flutter analyze`: **No issues found.**
+- `flutter test`: **36 tes lolos** (geo, GPX, storage, + smoke test shell 4 tab).
+- Semua layar + mesin gerak + native Kotlin selesai (lihat §5 & daftar file di
+  bawah). Channel mock location tidak diubah — hanya dipakai.
+- File lama `lib/home_screen.dart` (scaffold awal) dihapus; digantikan
+  `lib/screens/home_screen.dart`.
+
+**Yang BELUM / butuh HP bos:**
+
+- Build APK belum dijalankan (VM tidak bisa build) — build di HP via Aluna.
+- Kompilasi Kotlin belum terverifikasi (Gradle tidak dijalankan di VM);
+  yang paling rawan: `Notification.Action.Builder(null, …)` di
+  `KeepRunningService` dan `stopForeground(STOP_FOREGROUND_REMOVE)`.
+- Perilaku runtime belum teruji di HP: teleport widget, tombol Berhenti di
+  notifikasi, overlay joystick, unduh tile offline.
+- Repo GitHub belum dibuat — JANGAN push sebelum repo ada.
+
+**Langkah berikut:** (1) buat repo GitHub `DN Maps` + push; (2) build di HP
+via Aluna (`flutter build apk --split-per-abi` / release arm64); (3) uji di HP:
+pilih mock location app, teleport, navigasi, joystick, jadwal, widget.

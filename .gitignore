@@ -13,6 +13,16 @@ tm_app/android/local.properties
 tm_app/android/.gradle/
 tm_app/android/app/build/
 
+# DN Maps (dn_maps/)
+dn_maps/.dart_tool/
+dn_maps/build/
+dn_maps/.flutter-plugins
+dn_maps/.flutter-plugins-dependencies
+dn_maps/.packages
+dn_maps/android/local.properties
+dn_maps/android/.gradle/
+dn_maps/android/app/build/
+
 # OS / editor
 .DS_Store
 .idea/
