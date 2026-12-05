@@ -118,6 +118,15 @@ Permintaan user 2026-12-05 16:05 (dengan screenshot tab Banyak Rute): (a) ikon L
 - **Riwayat Rute (fitur baru)**: model baru untuk satu rute tersimpan (daftar titik + mode + kecepatan + nama + tanggal + jarak) — model yang ada belum bisa: HistoryEntry hanya satu titik teleport, LocationProfile satu titik, ScheduleEntry satu titik + waktu. Rute yang selesai dijalankan (tiba di titik terakhir) otomatis tersimpan ke Riwayat; daftar riwayat bisa dimuat kembali ke peta, dihapus, dan dari tiap entri bisa "Simpan ke Profil" (rute bernama di Profil) dan "Jadikan Jadwal" (jadwal otomatis yang menjalankan rute itu — penjadwal saat ini hanya teleport ke satu titik, jadi perlu diperluas ke rute multi-titik).
 - **Urutan kerja**: dikerjakan SETELAH Revisi 8 selesai (agen Revisi 8 sedang berjalan saat Revisi 9 dicatat) supaya tidak bentrok di file yang sama.
 
+## Revisi 11 DN Maps — Hapus FAB, Tampilkan Langsung 4 Ikon Kecil Tanpa Background di Bawah Peta (oleh DN, 2026-12-05 sore; DICATAT, implementasi DITAHAN — menunggu aba-aba user)
+
+Permintaan user 2026-12-05 16:14 (dengan screenshot tab Lokasi): hilangkan fungsi FAB yang kalau diklik baru muncul; ganti dengan langsung menampilkan di paling bawah ikon Lokasi Terkini, Joystick, Favorit, dan Jenis Peta. Ikon jangan terlalu besar seperti itu — hanya ikon saja, jangan diberi background.
+
+- **FAB dihapus**: speed-dial Revisi 8 (FAB kecil 40px + kolom aksi mengambang saat diklik) DIBATALKAN — tidak jadi dipakai (kode Revisi 8 sudah di-push tapi belum pernah di-build). Tidak ada lagi tombol FAB di peta.
+- **Baris 4 ikon langsung tampil**: di paling bawah peta (di atas panel bawah lipat, posisi FAB lama) tampil permanen 4 ikon kecil: Lokasi Terkini (my_location), Joystick (gamepad), Favorit (star), Jenis Peta (layers) — selalu terlihat, tanpa perlu diklik. Aksi Rute dan Pengaturan tidak masuk baris ini (Rute sudah ada di tab bawah "Banyak Rute", Pengaturan di tab "Menu").
+- **Gaya ikon**: kecil (kisaran 24px), hanya ikon saja tanpa background/kotak/tombol — langsung di atas peta, bukan tombol berlatar biru seperti FAB lama.
+- **Urutan kerja**: DICATAT dulu saja (instruksi user 16:09); implementasi menunggu aba-aba user bersama Revisi 9+10.
+
 ## Revisi 10 DN Maps — Navigasi Ala iPhone (Pill Mengambang) + Semua Bentuk Jadi Bulat (oleh DN, 2026-12-05 sore; DICATAT, implementasi DITAHAN atas permintaan user 16:09 — "catet dulu aja sebelum saya mulai", menunggu revisi lanjutan dari user)
 
 Permintaan user 2026-12-05 16:06 (dengan screenshot contoh nav iPhone ala WhatsApp): UI navigasi dibuat seperti contoh — bar pill mengambang ala iPhone — dan semua bentuk tab juga diubah, jangan kotak lagi, serasi dengan gaya ini.

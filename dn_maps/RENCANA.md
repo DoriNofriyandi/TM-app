@@ -533,3 +533,19 @@ yang di-hardcode ikut diseragamkan. Tombol lingkaran terpisah di
 contoh TIDAK ditambahkan (peta sudah punya search bar). Dikerjakan
 bareng Revisi 9 oleh satu agen berurutan (Revisi 9 dulu, lalu
 Revisi 10); verifikasi gabungan, lalu push.
+
+## 20. REVISI 11 — Hapus FAB, tampilkan langsung 4 ikon kecil
+tanpa background di bawah peta (DICATAT 2026-12-05 16:14 WIB —
+implementasi DITAHAN, menunggu aba-aba user)
+
+Permintaan user (screenshot tab Lokasi): hilangkan fungsi FAB yang
+kalau diklik baru muncul; langsung tampilkan di paling bawah ikon
+Lokasi Terkini, Joystick, Favorit, dan Jenis Peta. Ikon jangan
+terlalu besar — hanya ikon saja, tanpa background. FAB/speed-dial
+Revisi 8 DIBATALKAN (kode sudah di-push tapi belum pernah di-build).
+Baris 4 ikon kecil (kisaran 24px) tampil permanen di paling bawah
+peta (di atas panel bawah lipat, posisi FAB lama): Lokasi Terkini
+(my_location), Joystick (gamepad), Favorit (star), Jenis Peta
+(layers). Rute dan Pengaturan tidak masuk baris ini (sudah ada di
+tab bawah). DICATAT dulu saja; implementasi menunggu aba-aba user
+bersama Revisi 9+10.
