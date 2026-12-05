@@ -180,6 +180,23 @@ Permintaan user 2026-12-05 18:20: (a) kembalikan tombol bintang di baris Lokasi 
 - **(b) Notifikasi sudah ada, tapi Berhenti-nya bocor**: notifikasi persisten "DN Maps — Lokasi palsu aktif" dengan aksi "Berhenti" sudah ada sejak v1 (KeepRunningService → MainActivity ACTION_STOP → `MockEngine.stop()` + `stopKeepRunning()`). Namun ditemukan celah nyata: bila aplikasi sudah berjalan, stop dari notifikasi hanya terjadi di sisi native — timer Dart (kirim ulang lokasi tiap 1 detik) akan menyalakan lagi mock dalam 1 detik dan UI tetap menampilkan status aktif. Perbaikan: `_DnMapsAppState` kini `WidgetsBindingObserver` — setiap aplikasi kembali ke depan (`resumed`), aksi peluncur dibaca ulang (`_handleLaunchAction` → `_engine.stop()`), sehingga stop dari notifikasi benar-benar menghentikan mock + timer + UI.
 - **Verifikasi**: analyze bersih, test 60/60. WAJIB uji di HP asli: (1) ketuk bintang di Lokasi Target → beri nama → muncul di Favorit; (2) Mulai → notifikasi persisten muncul → ketuk "Berhenti" di notifikasi → mock berhenti, notifikasi hilang, aplikasi menampilkan status tidak aktif.
 
+## DN Galery v1 — Aplikasi Galeri Foto Terpisah (oleh DN, 2026-12-05 malam; SELESAI dikode, analyze bersih, test 17/17, menunggu build Aluna)
+
+Permintaan user 2026-12-05 21:25–21:33: aplikasi untuk menampung foto
+dari galeri HP supaya tidak bercampur dengan foto lain. Keputusan:
+nama **DN Galery**, gaya UI **iOS tema fintech** (terang, bersih,
+aksen biru), mode **PINDAH** (foto keluar dari galeri utama), dan
+**backup/restore wajib** (foto harus selamat kalau aplikasi terhapus).
+Spesifikasi lengkap: `dn_galery/RENCANA.md`.
+Prinsip penyimpanan: foto di folder publik `Pictures/DN Galery/<Album>/`
++ `.nomedia` (tersembunyi dari galeri sistem, selamat dari uninstall),
+backup ZIP ke Download + restore, tong sampah 30 hari, info ukuran
+per album. PIN lock belum diputuskan (tidak ada di v1).
+Paket `com.dn.galery`, v1.0.0+1. WAJIB uji di HP asli: pick foto →
+pindah ke album (original terhapus dari galeri + masuk trash HP 30
+hari), backup ZIP → hapus aplikasi → install ulang → foto kembali,
+restore dari ZIP.
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.
