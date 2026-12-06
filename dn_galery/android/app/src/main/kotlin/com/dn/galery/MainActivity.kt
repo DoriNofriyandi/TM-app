@@ -13,7 +13,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import org.json.JSONObject
@@ -59,7 +59,14 @@ import org.json.JSONObject
  * Operasi berat (salin foto, ZIP) jalan di thread latar supaya UI
  * tidak macet; hasilnya dikembalikan lewat runOnUiThread.
  */
-class MainActivity : FlutterActivity() {
+/**
+ * FlutterFragmentActivity (bukan FlutterActivity) karena di fork Flutter
+ * ini FlutterActivity extends android.app.Activity — tidak punya
+ * ActivityResultCaller, sehingga registerForActivityResult (Photo Picker
+ * multi-select + izin galeri) tidak bisa dipakai. FlutterFragmentActivity
+ * extends FragmentActivity → ComponentActivity → ActivityResultCaller.
+ */
+class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         const val CHANNEL = "dn_galery/media"

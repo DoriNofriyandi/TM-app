@@ -829,7 +829,7 @@ class GalleryBridge(private val context: Context) {
                 failed++
             }
         }
-        if (scanPaths.isNotEmpty) {
+        if (scanPaths.isNotEmpty()) {
             try {
                 MediaScannerConnection.scanFile(
                     context,
