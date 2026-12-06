@@ -23,6 +23,8 @@ void main() {
   late Directory docsDir;
   final mediaCalls = <MethodCall>[];
   var initShouldThrow = false;
+  var createAlbumShouldThrow = false;
+  late String listVaultResponse;
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('dn_galery_ms_test');
@@ -30,6 +32,22 @@ void main() {
     await docsDir.create(recursive: true);
     mediaCalls.clear();
     initShouldThrow = false;
+    createAlbumShouldThrow = false;
+    listVaultResponse = jsonEncode({
+      'albums': [
+        {
+          'name': 'Liburan',
+          'photos': [
+            {
+              'name': 'a.jpg',
+              'path': '/Pictures/DN Galery/Liburan/a.jpg',
+              'sizeBytes': 10,
+              'modified': 1700000000000,
+            },
+          ],
+        },
+      ],
+    });
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -46,25 +64,19 @@ void main() {
             }
             return null;
           case 'listVault':
-            return jsonEncode({
-              'albums': [
-                {
-                  'name': 'Liburan',
-                  'photos': [
-                    {
-                      'name': 'a.jpg',
-                      'path': '/Pictures/DN Galery/Liburan/a.jpg',
-                      'sizeBytes': 10,
-                      'modified': 1700000000000,
-                    },
-                  ],
-                },
-              ],
-            });
+            return listVaultResponse;
           case 'listTrash':
             return '[]';
           case 'purgeExpiredTrash':
             return 0;
+          case 'createAlbum':
+            if (createAlbumShouldThrow) {
+              throw PlatformException(
+                code: 'GALERY_ERROR',
+                message: 'Album tidak bisa dibuat di perangkat ini',
+              );
+            }
+            return null;
           default:
             return null;
         }
@@ -101,6 +113,69 @@ void main() {
     expect(store.albums.first.name, 'Liburan');
     expect(store.albums.first.count, 1);
     expect(store.lastError, isNull);
+  });
+
+  test('album kosong tetap muncul di daftar dengan 0 foto', () async {
+    listVaultResponse = jsonEncode({
+      'albums': [
+        {'name': 'Kosong', 'photos': []},
+        {
+          'name': 'Liburan',
+          'photos': [
+            {
+              'name': 'a.jpg',
+              'path': '/Pictures/DN Galery/Liburan/a.jpg',
+              'sizeBytes': 10,
+              'modified': 1700000000000,
+            },
+          ],
+        },
+      ],
+    });
+    final store = GalleryStore(makeBackend());
+    await store.init();
+    expect(store.albums.length, 2);
+    expect(store.albumByName('Kosong'), isNotNull);
+    expect(store.albumByName('Kosong')!.count, 0);
+    expect(store.albumByName('Liburan')!.count, 1);
+  });
+
+  test('.nomedia tidak pernah muncul sebagai foto', () async {
+    listVaultResponse = jsonEncode({
+      'albums': [
+        {
+          'name': 'Liburan',
+          'photos': [
+            {
+              'name': '.nomedia',
+              'path': '/Pictures/DN Galery/Liburan/.nomedia',
+              'sizeBytes': 0,
+              'modified': 1700000000000,
+            },
+            {
+              'name': 'a.jpg',
+              'path': '/Pictures/DN Galery/Liburan/a.jpg',
+              'sizeBytes': 10,
+              'modified': 1700000000000,
+            },
+          ],
+        },
+      ],
+    });
+    final store = GalleryStore(makeBackend());
+    await store.init();
+    final album = store.albumByName('Liburan')!;
+    expect(album.count, 1);
+    expect(album.photos.first.name, 'a.jpg');
+  });
+
+  test('gagal buat album dilaporkan, bukan diam-diam sukses', () async {
+    createAlbumShouldThrow = true;
+    final store = GalleryStore(makeBackend());
+    await store.init();
+    expect(await store.createAlbum('Baru'), isFalse);
+    expect(store.lastError, contains('Album tidak bisa dibuat'));
+    expect(store.albumByName('Baru'), isNull);
   });
 
   test('skema JSON manifest tong sampah round-trip di lokasi privat',

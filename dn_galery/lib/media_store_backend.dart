@@ -76,8 +76,11 @@ class MediaStoreVaultBackend implements VaultBackend {
   }
 
   Album _albumFromJson(Map<String, dynamic> json) {
+    // Sabuk pengaman: .nomedia tidak pernah dihitung sebagai foto,
+    // walau bridge lama/kotor sempat mengirimkannya di daftar foto.
     final photos = (json['photos'] as List<dynamic>? ?? [])
         .map((p) => PhotoItem.fromJson(p as Map<String, dynamic>))
+        .where((p) => p.name != '.nomedia')
         .toList();
     photos.sort((a, b) => b.modified.compareTo(a.modified));
     return Album(name: json['name'] as String, photos: photos);

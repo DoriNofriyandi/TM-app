@@ -27,6 +27,14 @@ albumnya sendiri, terpisah dari galeri utama.
   lewat `MediaStore.Images` (bukan `MediaStore.Files` — Files hanya
   mengizinkan Download/Documents dan melempar error untuk Pictures,
   yang dulu membuat aplikasi crash saat startup 2026-12-06).
+- **Album kosong tetap muncul di daftar**: folder album ditemukan
+  dari SEMUA baris vault (termasuk jangkar .nomedia), lalu .nomedia
+  disaring keluar dari daftar foto — dulu daftar dibangun dari query
+  foto yang menyaring .nomedia, sehingga album baru tidak terlihat
+  sampai ada foto di dalamnya (bug 2026-12-06). `createAlbum`
+  memverifikasi jangkar .nomedia benar ada dan melempar error yang
+  jelas kalau tidak bisa dibuat (init tetap tahan gagal seperti
+  sebelumnya — hanya aksi buat album yang ketat).
 - Manifest tong sampah (`trash.json`) tinggal di **penyimpanan privat
   aplikasi** (path_provider), BUKAN di vault publik — alasannya sama
   (Files menolak Pictures). Kalau aplikasi di-uninstall, manifest

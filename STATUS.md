@@ -235,6 +235,54 @@ lewat Images BELUM terbukti di HP asli.
 
 **Catatan build GALERY_ERROR (OpenCode, HEAD `0aa0487`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 564,4 s (log `~/tm-build-release-dngalery-fix.log`). Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk`: 17.898.846 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `d1d1dcd44cdccbdbd39b98e4180739f318aae489632c3ff98f8ef8a40113db00`. Varian lain: `app-armeabi-v7a-release.apk` 15.551.576 byte, SHA-256 `ec2e6f2106d8fd199c3f70d92aa5f3fa5b0b217073bfad7aa3e696211a5ec6b0`; `app-x86_64-release.apk` 19.199.797 byte, SHA-256 `65c3ddc9ccf9ec86e822048082a43e40743450f7553d6b3d552428ef7d82a1a3`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb; `install-write` ditolak `Reverse mode only supported from shell or system`) — APK perlu dipasang manual lalu 4 uji di atas dijalankan.
 
+**BUG 2 album kosong tidak muncul (dilaporkan user 2026-12-06 08:58)**:
+setelah install build perbaikan di atas, user membuat album tapi
+album tidak ada di daftar. Akar masalah (dari kode): `createAlbum`
+hanya memanggil `ensureNomedia` (insert baris `.nomedia` 0-byte via
+MediaStore.Images), sedangkan `listVaultJson` membangun album HANYA
+dari `queryImages` yang menyaring `.nomedia` keluar — album yang
+isinya baru jangkar `.nomedia` menghasilkan nol baris sehingga tidak
+terlihat; album baru muncul setelah ada foto sungguhan dipindahkan
+ke dalamnya. **Perbaikan (2026-12-06, belum di-build ulang)**:
+(1) `listVaultJson` memakai discovery query baru `queryAllVaultRows`
+(tanpa filter `.nomedia`) — folder album dibuat entrinya walau hanya
+berisi `.nomedia`, tapi `.nomedia` tetap disaring dari array `photos`;
+album yang sudah dibuat sebelum perbaikan muncul retroaktif dengan
+0 foto; `queryImages` sendiri TIDAK diubah (tetap terfilter untuk
+semua keperluan daftar foto); (2) `createAlbum` kini memverifikasi
+baris `.nomedia` benar ada setelah `ensureNomedia` — kalau tidak ada,
+lempar `IllegalStateException("Album tidak bisa dibuat di perangkat
+ini")` yang diteruskan MainActivity sebagai GALERY_ERROR dan
+ditampilkan UI lewat `GalleryStore.lastError` (init tetap tahan
+gagal seperti sebelumnya — hanya aksi buat album yang ketat);
+(3) dicek: rename album kosong (jangkar ikut pindah via
+`queryNomedia`), hapus album kosong (jangkar dihapus, album hilang),
+pindah foto KE album kosong yang baru dibuat, tambah foto ke album
+kosong, dan restore sampah ke album yang sudah dihapus — semuanya
+tidak bergantung pada adanya baris foto, jadi jalan; (4) bonus:
+`exportBackup` semua album juga memakai discovery yang sama supaya
+album kosong ikut masuk manifest backup dan kembali saat restore;
+(5) sabuk pengaman sisi Dart: `_albumFromJson` menyaring foto
+bernama `.nomedia`. Verifikasi: analyze bersih, test 25/25 (baru:
+album kosong muncul dengan 0 foto; `.nomedia` tidak pernah jadi
+foto; gagal buat album dilaporkan bukan diam-diam sukses — ketiganya
+di media_store_backend_test, plus album kosong di gallery_store_test).
+**WAJIB uji di HP asli setelah Aluna build**: buat album → album
+langsung muncul (0 foto); buat album kedua → keduanya muncul;
+pindah foto ke album kosong → foto masuk; ganti nama album kosong;
+hapus album kosong; tutup-buka lagi → album kosong tetap ada.
+**Pemeriksaan penuh DN (2026-12-06, sebelum kirim build)**: seluruh
+GalleryBridge.kt (849 baris) dibaca baris demi baris + sisi Dart
+(media_store_backend, gallery_store, albums_screen, MainActivity):
+tidak ada pemakaian MediaStore.Files di kode (hanya 2 komentar);
+init tahan gagal; createAlbum ketat + error tampil di UI (snackbar
+lastError); rename/hapus/pindah/tambah-foto/sampah/restore/purge/
+backup/restore semua dicek melawan aturan MediaStore dan jalan
+untuk album kosong. Dua catatan kecil (sudah ada sejak v1, bukan
+dari perbaikan ini): foto 0-byte kalau URI sumber dari picker tidak
+terbaca; file sampah bisa yatim kalau moveToTrash gagal baca ulang
+— keduanya langka, tidak menghalangi build ini.
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.

@@ -180,6 +180,19 @@ class GalleryBridge(private val context: Context) {
         )
     }
 
+    /**
+     * Semua baris vault (termasuk .nomedia) — untuk MENEMUKAN album.
+     * Album kosong hanya berisi baris .nomedia, jadi discovery TIDAK
+     * boleh menyaringnya seperti [queryImages]; .nomedia disaring
+     * dari daftar foto oleh pemanggil.
+     */
+    private fun queryAllVaultRows(): List<MediaItem> {
+        return queryImagesWhere(
+            MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?",
+            arrayOf("$VAULT_PATH/%"),
+        )
+    }
+
     private fun itemToJson(item: MediaItem): JSONObject = JSONObject().apply {
         put("name", item.displayName)
         put("path", item.dataPath ?: item.uri.toString())
@@ -251,8 +264,16 @@ class GalleryBridge(private val context: Context) {
     // Daftar album + tong sampah
     // ------------------------------------------------------------------
 
+    /**
+     * Daftar album + foto. Album kosong tetap muncul: folder album
+     * ditemukan dari SEMUA baris vault (termasuk jangkar .nomedia),
+     * lalu .nomedia disaring keluar dari daftar foto. Dulu daftar ini
+     * dibangun dari [queryImages] yang menyaring .nomedia, sehingga
+     * album baru (yang isinya baru .nomedia) tidak pernah terlihat
+     * sampai ada foto sungguhan dipindahkan ke dalamnya.
+     */
     fun listVaultJson(): String {
-        val items = queryImages(null)
+        val items = queryAllVaultRows()
         val byAlbum = linkedMapOf<String, MutableList<MediaItem>>()
         for (item in items) {
             val rel = item.relativePath.trimEnd('/')
@@ -260,7 +281,8 @@ class GalleryBridge(private val context: Context) {
             if (rest.isEmpty()) continue
             val first = rest.substringBefore('/')
             if (first == TRASH_DIR) continue
-            byAlbum.getOrPut(first) { mutableListOf() }.add(item)
+            val photos = byAlbum.getOrPut(first) { mutableListOf() }
+            if (item.displayName != ".nomedia") photos.add(item)
         }
         val albums = JSONArray()
         for ((name, photos) in byAlbum) {
@@ -348,8 +370,24 @@ class GalleryBridge(private val context: Context) {
     // Album
     // ------------------------------------------------------------------
 
+    /**
+     * Buat album baru: jangkarnya baris .nomedia di folder album.
+     *
+     * Berbeda dengan init (yang menelan kegagalan .nomedia supaya
+     * aplikasi tetap jalan), ini aksi user — kalau .nomedia tidak
+     * ada setelah dicoba dibuat, lempar error yang jelas supaya UI
+     * melaporkannya, bukan diam-diam berpura-pura album sudah dibuat.
+     * (MainActivity meneruskan lemparan ini sebagai GALERY_ERROR ke
+     * Dart; GalleryStore.createAlbum menampilkannya di lastError.)
+     */
     fun createAlbum(name: String) {
-        ensureNomedia(albumRelativePath(name))
+        val path = albumRelativePath(name)
+        ensureNomedia(path)
+        if (queryNomedia(path).isEmpty()) {
+            throw IllegalStateException(
+                "Album tidak bisa dibuat di perangkat ini",
+            )
+        }
     }
 
     fun renameAlbum(oldName: String, newName: String) {
@@ -653,7 +691,9 @@ class GalleryBridge(private val context: Context) {
             albums.add(clean)
             photos.addAll(queryImages(albumRelativePath(clean)))
         } else {
-            val all = queryImages(null)
+            // Discovery tanpa filter .nomedia supaya album kosong ikut
+            // masuk manifest backup (dan kembali saat restore).
+            val all = queryAllVaultRows()
             for (item in all) {
                 val rel = item.relativePath.trimEnd('/')
                 val rest = rel.removePrefix(VAULT_PATH).trim('/')
@@ -661,7 +701,7 @@ class GalleryBridge(private val context: Context) {
                 val first = rest.substringBefore('/')
                 if (first == TRASH_DIR) continue
                 if (!albums.contains(first)) albums.add(first)
-                photos.add(item)
+                if (item.displayName != ".nomedia") photos.add(item)
             }
         }
         val tmpZip = File(context.cacheDir, "dn-galery-backup.zip")

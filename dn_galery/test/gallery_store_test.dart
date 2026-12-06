@@ -70,6 +70,15 @@ void main() {
       expect(await store.createAlbum('Liburan'), isFalse);
     });
 
+    test('album kosong tetap muncul di daftar dengan 0 foto', () async {
+      expect(await store.createAlbum('Liburan'), isTrue);
+      await store.refresh();
+      final album = store.albumByName('Liburan');
+      expect(album, isNotNull);
+      expect(album!.count, 0);
+      expect(album.totalBytes, 0);
+    });
+
     test('ganti nama album: folder ikut pindah', () async {
       await store.createAlbum('Lama');
       await backend.addPhotos('Lama', [
