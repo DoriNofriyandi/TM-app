@@ -36,6 +36,38 @@ class _ViewerScreenState extends State<ViewerScreen> {
   /// dimatikan supaya geser jari menggerakkan foto, bukan pindah
   /// foto — tanpa ini PageView bisa merebut gestur cubit.
   bool _zoomed = false;
+
+  /// Jumlah jari yang sedang menyentuh layar. Selama >= 2 jari
+  /// (cubit), halaman juga dikunci — ini yang menutup celah
+  /// balapan lama: di awal cubit skala masih ~1.0 sehingga
+  /// PageView sempat merebut gerakan horizontal jari dan pindah
+  /// foto padahal pengguna sedang mencubit. Galeri bawaan
+  /// berperilaku sama: dua jari di layar = tidak ada pindah foto.
+  int _pointersDown = 0;
+
+  /// Status kunci terakhir yang dipakai build. Disinkronkan dari
+  /// [_zoomed] dan [_pointersDown] lewat [_syncLock].
+  bool _locked = false;
+
+  /// Halaman terkunci bila sedang zoom ATAU sedang dicubit.
+  bool get _pageLocked => _zoomed || _pointersDown >= 2;
+
+  void _onPointerDown(PointerDownEvent _) {
+    _pointersDown++;
+    _syncLock();
+  }
+
+  void _onPointerUpOrCancel(PointerEvent _) {
+    if (_pointersDown > 0) _pointersDown--;
+    _syncLock();
+  }
+
+  /// Rebuild hanya bila status kunci berubah, supaya tidak ada
+  /// rebuild di setiap sentuhan jari.
+  void _syncLock() {
+    final locked = _pageLocked;
+    if (locked != _locked) setState(() => _locked = locked);
+  }
   TapDownDetails? _lastDoubleTapDown;
 
   GalleryStore get _store => widget.store;
@@ -62,7 +94,9 @@ class _ViewerScreenState extends State<ViewerScreen> {
   void _onTransform() {
     final zoomed =
         _transformationController.value.getMaxScaleOnAxis() > 1.01;
-    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+    if (zoomed == _zoomed) return;
+    _zoomed = zoomed;
+    _syncLock();
   }
 
   /// Ketuk 2x: toggle zoom 2.5x di titik ketukan, atau kembali ke 1x.
@@ -148,11 +182,15 @@ class _ViewerScreenState extends State<ViewerScreen> {
       body: Column(
         children: [
           Expanded(
-            child: PageView.builder(
-              controller: _controller,
-              physics: _zoomed
-                  ? const NeverScrollableScrollPhysics()
-                  : const PageScrollPhysics(),
+            child: Listener(
+              onPointerDown: _onPointerDown,
+              onPointerUp: _onPointerUpOrCancel,
+              onPointerCancel: _onPointerUpOrCancel,
+              child: PageView.builder(
+                controller: _controller,
+                physics: _locked
+                    ? const NeverScrollableScrollPhysics()
+                    : const PageScrollPhysics(),
               itemCount: photos.length,
               onPageChanged: (i) => setState(() {
                 _index = i;
@@ -180,6 +218,7 @@ class _ViewerScreenState extends State<ViewerScreen> {
                   ),
                 );
               },
+              ),
             ),
           ),
           if (current != null)

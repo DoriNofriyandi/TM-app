@@ -331,4 +331,93 @@ void main() {
     await tester.pumpAndSettle();
     expect(scale(), closeTo(2.5, 0.01));
   });
+
+  testWidgets('viewer: dua jari di layar mengunci pindah foto '
+      '(seperti galeri bawaan)', (tester) async {
+    // Viewport potret seperti HP (400x800).
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Dua foto asli (file nyata yang sama, nama beda).
+    late List<int> bytes;
+    await tester.runAsync(() async {
+      bytes =
+          await File('/tmp/exif-test/landscape-noexif.jpg').readAsBytes();
+      await store.createAlbum('RPP A');
+      await store.movePickedPhotos('RPP A', [
+        PickedPhoto(displayName: 'foto1.jpg', bytes: bytes),
+        PickedPhoto(displayName: 'foto2.jpg', bytes: bytes),
+      ]);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ViewerScreen(
+          store: store,
+          albumName: 'RPP A',
+          initialIndex: 0,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.textContaining('1 dari 2'), findsOneWidget);
+
+    ScrollPhysics? pagePhysics() =>
+        tester.widget<PageView>(find.byType(PageView)).physics;
+    final viewer = find.byType(InteractiveViewer).first;
+    double scale() => tester
+        .widget<InteractiveViewer>(viewer)
+        .transformationController
+        ?.value
+        .getMaxScaleOnAxis() ??
+        1.0;
+
+    // Awal: satu foto, skala 1x — halaman bisa digeser.
+    expect(pagePhysics(), isA<PageScrollPhysics>());
+
+    // Satu jari: masih bisa digeser.
+    final center = tester.getCenter(viewer);
+    final g1 = await tester.startGesture(center + const Offset(-20, 0));
+    await tester.pump();
+    expect(pagePhysics(), isA<PageScrollPhysics>());
+
+    // Jari kedua menyentuh layar (cubit dimulai, skala MASIH ~1.0):
+    // halaman harus LANGSUNG terkunci — inilah perbaikan atas
+    // celah balapan lama, di mana kunci baru aktif setelah skala
+    // melewati 1.01 sehingga PageView sempat merebut gerakan
+    // horizontal jari dan pindah foto. Di kode lama, assert ini
+    // gagal (fisika tetap PageScrollPhysics).
+    final g2 = await tester.startGesture(center + const Offset(20, 0));
+    await tester.pump();
+    expect(pagePhysics(), isA<NeverScrollableScrollPhysics>());
+
+    // Cubit melebar (jari bergerak berlawanan arah, komponen
+    // horizontal besar): zoom naik, foto TIDAK pindah.
+    await g1.moveBy(const Offset(-60, 0));
+    await g2.moveBy(const Offset(60, 0));
+    await tester.pump();
+    expect(scale(), greaterThan(1.5));
+    expect(find.textContaining('1 dari 2'), findsOneWidget);
+    await g1.up();
+    await g2.up();
+    await tester.pump();
+
+    // Setelah cubit selesai dan zoom kembali ke 1x (ketuk 2x),
+    // kunci lepas lagi.
+    await tester.tap(viewer);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(viewer);
+    await tester.pumpAndSettle();
+    expect(scale(), closeTo(1.0, 0.01));
+    expect(pagePhysics(), isA<PageScrollPhysics>());
+
+    // Kontrol: geser SATU jari ke kiri harus tetap pindah foto —
+    // bukti harness bisa pindah halaman dan perbaikan tidak
+    // mematikan swipe normal. (tester.fling = cara kanonik
+    // menggeser PageView di tes.)
+    await tester.fling(find.byType(PageView), const Offset(-400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2 dari 2'), findsOneWidget);
+  });
 }
