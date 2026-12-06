@@ -1,10 +1,12 @@
 // DN Galery v1.0.0 — galeri foto terpisah per album (vault).
 //
-// Foto disimpan di folder publik Pictures/DN Galery/<Album>/ + .nomedia,
-// jadi selamat walau aplikasi di-uninstall dan tersembunyi dari galeri
-// sistem. Di perangkat Android semua operasi file vault berjalan lewat
-// MediaStore (MediaStoreVaultBackend); di platform lain / test dipakai
-// FileVaultBackend (dart:io biasa).
+// Foto disimpan di folder publik Pictures/DN Galery/<Album>/, jadi
+// selamat walau aplikasi di-uninstall. Album kosong dicatat di registry
+// `albums.json` (penyimpanan privat aplikasi); .nomedia supaya foto
+// tersembunyi dari galeri sistem hanya dibuat lewat SAF (izin sekali
+// saja ke folder Pictures/DN Galery). Di perangkat Android semua
+// operasi file vault berjalan lewat MediaStore (MediaStoreVaultBackend);
+// di platform lain / test dipakai FileVaultBackend (dart:io biasa).
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';

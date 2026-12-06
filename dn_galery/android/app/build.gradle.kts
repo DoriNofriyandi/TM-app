@@ -36,6 +36,14 @@ kotlin {
     }
 }
 
+dependencies {
+    // DocumentFile untuk Storage Access Framework (SAF): satu-satunya
+    // cara membuat file .nomedia di folder Pictures — trik insert
+    // MediaStore.Images untuk .nomedia terbukti gagal di HP user
+    // (2026-12-06) dan sudah dihapus.
+    implementation("androidx.documentfile:documentfile:1.0.1")
+}
+
 flutter {
     source = "../.."
 }

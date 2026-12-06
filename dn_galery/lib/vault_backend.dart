@@ -19,6 +19,7 @@ import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
 import 'models.dart';
+import 'saf_setup.dart';
 
 /// Ekstensi file yang dianggap foto.
 const _imageExtensions = <String>{
@@ -51,6 +52,10 @@ String sanitizeFileName(String raw) {
 }
 
 abstract class VaultBackend {
+  /// Setup SAF (sembunyikan foto dari galeri sistem). Null di backend
+  /// yang tidak mendukung SAF (mis. FileVaultBackend di test/desktop).
+  SafSetup? get safSetup => null;
+
   Future<void> init();
 
   Future<List<Album>> loadAlbums();
@@ -112,6 +117,9 @@ class FileVaultBackend implements VaultBackend {
 
   FileVaultBackend(this.root, {Directory? backupDir})
       : backupDir = backupDir ?? root.parent;
+
+  @override
+  SafSetup? get safSetup => null; // Desktop/test: tanpa SAF.
 
   Directory get trashDir => Directory(p.join(root.path, '.trash'));
 

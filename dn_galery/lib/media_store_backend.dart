@@ -5,8 +5,18 @@
 // 'dn_galery/media' (MainActivity + GalleryBridge di Kotlin):
 //  - folder vault = Pictures/DN Galery/ (folder publik, bukan
 //    penyimpanan privat aplikasi — foto selamat dari uninstall)
-//  - .nomedia di root vault & tiap album supaya galeri sistem tidak
-//    menampilkan foto-foto ini (dibuat bridge lewat MediaStore.Images)
+//  - album kosong dicatat di registry `albums.json` (penyimpanan
+//    privat, ditulis sisi Dart) — MediaStore tidak mengenal folder
+//    sebelum ada foto di dalamnya. Daftar album = gabungan registry +
+//    discovery MediaStore + daftar folder SAF.
+//  - .nomedia supaya galeri sistem tidak menampilkan foto-foto ini
+//    HANYA dibuat lewat SAF (Storage Access Framework): user memilih
+//    folder Pictures/DN Galery sekali saja, lalu file .nomedia dibuat
+//    sebagai file sungguhan lewat DocumentFile. Trik lama (insert
+//    MediaStore.Images untuk .nomedia) TERBUKTI GAGAL di HP user
+//    (2026-12-06, build 002330a) dan sudah dihapus total — jangan
+//    pernah mengembalikannya. Tanpa izin SAF, aplikasi tetap jalan
+//    penuh; foto hanya mungkin terlihat di galeri sistem.
 //  - manifest trash.json tinggal di penyimpanan privat aplikasi
 //    (path_provider getApplicationDocumentsDirectory, dikirim ke
 //    bridge saat init) — BUKAN di vault, karena MediaStore.Files
@@ -14,9 +24,7 @@
 //  - hapus foto asli dari galeri lewat MediaStore.createDeleteRequest
 //    (dialog persetujuan sistem Android)
 //
-// Init vault tidak boleh menggagalkan layar album: kalau .nomedia
-// gagal dibuat di suatu perangkat, aplikasi tetap jalan (foto hanya
-// mungkin terlihat di galeri sistem).
+// Init vault tidak boleh menggagalkan layar album.
 //
 // Operasi ini HANYA bisa diverifikasi di HP asli, bukan di test.
 // Test memakai [FileVaultBackend].
@@ -27,8 +35,10 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import 'album_registry.dart';
 import 'gallery_store.dart' show PlatformDeleteDeclined;
 import 'models.dart';
+import 'saf_setup.dart';
 import 'vault_backend.dart';
 
 class MediaStoreVaultBackend implements VaultBackend {
@@ -41,23 +51,50 @@ class MediaStoreVaultBackend implements VaultBackend {
   MediaStoreVaultBackend({Future<Directory> Function()? documentsDir})
       : _documentsDir = documentsDir ?? getApplicationDocumentsDirectory;
 
+  AlbumRegistry? _registry;
+  SafSetup? _saf;
+
+  @override
+  SafSetup? get safSetup => _saf;
+
+  Future<AlbumRegistry> _albumRegistry() async {
+    if (_registry == null) {
+      final docs = await _documentsDir();
+      _registry = AlbumRegistry(File(p.join(docs.path, kAlbumRegistryFile)));
+    }
+    return _registry!;
+  }
+
   @override
   Future<void> init() async {
     // Path manifest tong sampah (penyimpanan privat). Kalau gagal
     // dihitung, bridge jatuh ke context.filesDir sendiri.
     String? manifestPath;
+    Directory? docs;
     try {
-      final docs = await _documentsDir();
+      docs = await _documentsDir();
       manifestPath = p.join(docs.path, kTrashManifestFile);
     } catch (_) {}
+    if (docs != null) {
+      _registry = AlbumRegistry(File(p.join(docs.path, kAlbumRegistryFile)));
+      _saf = SafSetup(documentsDir: _documentsDir);
+      await _saf!.load();
+    }
     final args = <String, Object>{};
     if (manifestPath != null) args['trashManifestPath'] = manifestPath;
+    if (_saf != null && _saf!.isGranted) {
+      args['safGrantUri'] = _saf!.grantedUri!;
+    }
     try {
       await _channel.invokeMethod<void>('init', args);
     } catch (_) {
-      // Init vault tidak boleh menggagalkan layar album: .nomedia
-      // yang gagal dibuat pun aplikasi tetap jalan.
+      // Init vault tidak boleh menggagalkan layar album.
     }
+    // Bila izin SAF tersimpan sudah dicabut di pengaturan sistem,
+    // hapus simpanannya supaya kartu setup muncul lagi.
+    try {
+      await _saf?.syncWithBridge();
+    } catch (_) {}
     try {
       await purgeExpiredTrash();
     } catch (_) {}
@@ -66,11 +103,52 @@ class MediaStoreVaultBackend implements VaultBackend {
   @override
   Future<List<Album>> loadAlbums() async {
     final raw = await _channel.invokeMethod<String>('listVault');
-    if (raw == null || raw.isEmpty) return [];
-    final decoded = jsonDecode(raw) as Map<String, dynamic>;
-    final albums = (decoded['albums'] as List<dynamic>? ?? [])
-        .map((a) => _albumFromJson(a as Map<String, dynamic>))
-        .toList();
+    final mediaAlbums = <Album>[];
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      mediaAlbums.addAll(
+        (decoded['albums'] as List<dynamic>? ?? [])
+            .map((a) => _albumFromJson(a as Map<String, dynamic>)),
+      );
+    }
+    // (c) daftar folder SAF — folder yang ada fisiknya tapi belum
+    // tercatat di registry maupun MediaStore.
+    final safNames = <String>[];
+    try {
+      final rawSaf = await _channel.invokeMethod<List<dynamic>>(
+        'listSafAlbums',
+      );
+      if (rawSaf != null) {
+        safNames.addAll(rawSaf.map((e) => e.toString()));
+      }
+    } catch (_) {}
+    // (a) registry album kosong.
+    List<String> registryNames = [];
+    AlbumRegistry? registry;
+    try {
+      registry = await _albumRegistry();
+      registryNames = await registry.load();
+    } catch (_) {}
+    // Gabung (dedup per nama yang sudah dibersihkan), foto dari
+    // MediaStore diutamakan; nama yang hanya ada di registry/SAF
+    // muncul sebagai album kosong. Nama yang ditemukan MediaStore/SAF
+    // dicatat ke registry supaya folder berisi foto selalu tercatat.
+    final byName = <String, Album>{};
+    for (final album in mediaAlbums) {
+      byName[sanitizeAlbumName(album.name)] = album;
+    }
+    for (final name in [...registryNames, ...safNames]) {
+      final clean = sanitizeAlbumName(name);
+      byName.putIfAbsent(clean, () => Album(name: clean, photos: []));
+    }
+    final discovered = [
+      ...mediaAlbums.map((a) => a.name),
+      ...safNames,
+    ];
+    try {
+      await registry?.merge(discovered);
+    } catch (_) {}
+    final albums = byName.values.toList();
     albums.sort((a, b) => a.name.compareTo(b.name));
     return albums;
   }
@@ -100,7 +178,19 @@ class MediaStoreVaultBackend implements VaultBackend {
 
   @override
   Future<void> createAlbum(String name) async {
-    await _channel.invokeMethod<void>('createAlbum', {'name': name});
+    // Sumber kebenaran album kosong adalah registry (file lokal) —
+    // TIDAK PERNAH gagal karena .nomedia. Folder fisik + .nomedia
+    // dibuat bridge via SAF bila ada izin; tanpa izin, folder
+    // terbentuk saat foto pertama ditambahkan.
+    final clean = sanitizeAlbumName(name);
+    try {
+      await (await _albumRegistry()).add(clean);
+    } catch (_) {}
+    try {
+      await _channel.invokeMethod<bool>('createAlbumFolder', {
+        'name': clean,
+      });
+    } catch (_) {}
   }
 
   @override
@@ -109,11 +199,17 @@ class MediaStoreVaultBackend implements VaultBackend {
       'oldName': oldName,
       'newName': newName,
     });
+    try {
+      await (await _albumRegistry()).rename(oldName, newName);
+    } catch (_) {}
   }
 
   @override
   Future<void> deleteAlbum(String name) async {
     await _channel.invokeMethod<void>('deleteAlbum', {'name': name});
+    try {
+      await (await _albumRegistry()).remove(name);
+    } catch (_) {}
   }
 
   @override
@@ -210,9 +306,15 @@ class MediaStoreVaultBackend implements VaultBackend {
 
   @override
   Future<String> exportBackup({String? album}) async {
-    final path = await _channel.invokeMethod<String>('exportBackup', {
-      'album': album,
-    });
+    // Ekspor semua album: kirim daftar gabungan nama album supaya
+    // album kosong (registry saja) ikut tercatat di manifest ZIP.
+    final args = <String, Object>{};
+    if (album != null) args['album'] = album;
+    if (album == null) {
+      final albums = await loadAlbums();
+      args['albums'] = albums.map((a) => a.name).toList();
+    }
+    final path = await _channel.invokeMethod<String>('exportBackup', args);
     if (path == null || path.isEmpty) {
       throw StateError('Backup gagal dibuat');
     }
@@ -228,6 +330,16 @@ class MediaStoreVaultBackend implements VaultBackend {
       return const BackupRestoreResult(albums: 0, photos: 0);
     }
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    // Album yang kembali dicatat ke registry supaya album kosong pun
+    // tetap muncul setelah restore.
+    final names = decoded['names'] as List<dynamic>?;
+    if (names != null && names.isNotEmpty) {
+      try {
+        await (await _albumRegistry()).addAll(
+          names.map((e) => e.toString()),
+        );
+      } catch (_) {}
+    }
     return BackupRestoreResult(
       albums: (decoded['albums'] as num?)?.toInt() ?? 0,
       photos: (decoded['photos'] as num?)?.toInt() ?? 0,

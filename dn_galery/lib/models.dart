@@ -118,6 +118,16 @@ class BackupRestoreResult {
 /// Nama file manifest tong sampah di root vault.
 const String kTrashManifestFile = 'trash.json';
 
+/// Nama file registry album di penyimpanan privat aplikasi.
+/// Sumber kebenaran album kosong: folder album tidak ada di MediaStore
+/// sebelum ada foto di dalamnya, jadi nama album dicatat di sini.
+/// Format: {"albums": ["Liburan", "Keluarga"]}.
+const String kAlbumRegistryFile = 'albums.json';
+
+/// Nama file status setup SAF di penyimpanan privat aplikasi.
+/// Format: {"grantedUri": "content://...", "dismissed": false}.
+const String kSafStateFile = 'saf_state.json';
+
 /// Nama file manifest album di dalam ZIP backup.
 const String kBackupManifestFile = 'albums.json';
 

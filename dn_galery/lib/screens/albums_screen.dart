@@ -56,6 +56,15 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               DnLargeTitle(title: 'Album', subtitle: subtitle),
+              if (_store.safCardVisible) ...[
+                _SafSetupCard(
+                  onPickFolder: _requestSafGrant,
+                  onLater: () async {
+                    await _store.dismissSafSetup();
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
               Expanded(
                 child: albums.isEmpty
                     ? DnEmptyState(
@@ -97,6 +106,20 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       ),
     );
     await _store.refresh();
+  }
+
+  Future<void> _requestSafGrant() async {
+    final granted = await _store.requestSafGrant();
+    if (!mounted) return;
+    final setup = _store.safSetup;
+    showDnSnackBar(
+      context,
+      granted
+          ? 'Foto di DN Galery disembunyikan dari galeri sistem'
+          : (setup?.lastError ??
+              'Akses folder dibatalkan — foto tetap terlihat di '
+                  'galeri sistem'),
+    );
   }
 
   Future<void> _createAlbum() async {
@@ -210,10 +233,19 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
               : 'Tong Sampah (${_store.trash.length})',
           value: 'trash',
         ),
+        // Kartu setup SAF bisa dibuka lagi dari sini bila user
+        // sebelumnya menekan "Nanti saja" atau menolak.
+        if (!(_store.safSetup?.isGranted ?? true))
+          const DnActionSheetItem(
+            label: 'Sembunyikan dari galeri sistem',
+            value: 'hide_photos',
+          ),
       ],
     );
     if (choice == null || !mounted) return;
     switch (choice) {
+      case 'hide_photos':
+        await _store.reopenSafSetup();
       case 'backup_all':
         try {
           final path = await _store.exportBackup();
@@ -254,6 +286,87 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       if (!mounted) return;
       showDnSnackBar(context, 'Restore gagal: $e');
     }
+  }
+}
+
+/// Kartu setup SAF sekali saja: minta izin akses ke folder
+/// Pictures/DN Galery supaya foto di DN Galery tidak muncul di galeri
+/// sistem. Kartu tidak memblokir apa pun — "Nanti saja" menyembunyikan
+/// kartu sampai dibuka lagi dari menu •••.
+class _SafSetupCard extends StatelessWidget {
+  final Future<void> Function() onPickFolder;
+  final Future<void> Function() onLater;
+
+  const _SafSetupCard({
+    required this.onPickFolder,
+    required this.onLater,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          color: DnColors.groupedBackground,
+          borderRadius: BorderRadius.circular(dnCorner),
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.visibility_off_outlined,
+                  color: DnColors.accent,
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Sembunyikan foto dari galeri sistem',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Supaya foto di DN Galery tidak muncul di galeri sistem, '
+              'izinkan akses ke folder Pictures/DN Galery — sekali saja.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: DnPrimaryButton(
+                    label: 'Pilih folder',
+                    onPressed: () {
+                      onPickFolder();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: () {
+                    onLater();
+                  },
+                  child: const Text(
+                    'Nanti saja',
+                    style: TextStyle(
+                      color: DnColors.accent,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

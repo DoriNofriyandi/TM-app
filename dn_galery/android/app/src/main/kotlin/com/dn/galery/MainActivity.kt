@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,12 +16,13 @@ import org.json.JSONObject
  * Platform channel DN Galery.
  *
  * Channel: 'dn_galery/media'
- *  - init() -> void
+ *  - init({trashManifestPath?, safGrantUri?}) -> void
  *  - listVault() -> JSON {albums: [{name, photos: [{name, path,
  *    sizeBytes, modified}]}]}
  *  - listTrash() -> JSON [TrashItem...]
- *  - createAlbum({name}) / renameAlbum({oldName, newName}) /
- *    deleteAlbum({name}) -> void
+ *  - createAlbumFolder({name}) -> bool (SAF saja; tanpa izin = false,
+ *    bukan error — registry Dart adalah sumber kebenaran album)
+ *  - renameAlbum({oldName, newName}) / deleteAlbum({name}) -> void
  *  - pickImages() -> [{uri, displayName}] (photo picker sistem)
  *  - addPhotos({album, uris}) -> JSON [PhotoItem...]
  *  - deleteOriginals({uris}) -> void (Android 11+: dialog persetujuan
@@ -30,8 +32,14 @@ import org.json.JSONObject
  *    photoName}) / restoreTrash({id}) / deleteTrashForever({id}) /
  *    emptyTrash() -> void
  *  - purgeExpiredTrash() -> int (jumlah item dibersihkan)
- *  - exportBackup({album?}) -> path file ZIP di folder Download
- *  - importBackup({zipPath}) -> JSON {albums, photos}
+ *  - exportBackup({album?, albums?}) -> path file ZIP di folder Download
+ *  - importBackup({zipPath}) -> JSON {albums, photos, names}
+ *  - openSafTree() -> uri string izin SAF, atau null bila dibatalkan
+ *    (error SAF_WRONG_FOLDER bila folder yang dipilih bukan di
+ *    Pictures internal)
+ *  - hasSafGrant() -> bool
+ *  - applySafNomedia() -> int (jumlah file .nomedia yang dibuat)
+ *  - listSafAlbums() -> [nama folder album di bawah vault SAF]
  *
  * Operasi berat (salin foto, ZIP) jalan di thread latar supaya UI
  * tidak macet; hasilnya dikembalikan lewat runOnUiThread.
@@ -42,11 +50,13 @@ class MainActivity : FlutterActivity() {
         const val CHANNEL = "dn_galery/media"
         private const val REQUEST_PICK_IMAGES = 101
         private const val REQUEST_DELETE_ORIGINALS = 102
+        private const val REQUEST_OPEN_TREE = 103
     }
 
     private lateinit var bridge: GalleryBridge
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingDeleteResult: MethodChannel.Result? = null
+    private var pendingSafResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,16 +77,32 @@ class MainActivity : FlutterActivity() {
                     call.argument<String>("trashManifestPath")?.let {
                         bridge.setTrashManifestPath(it)
                     }
+                    // Izin SAF yang tersimpan (dikirim dari Dart).
+                    // Bila izin sudah dicabut di pengaturan sistem,
+                    // bridge menolaknya (false) dan sisi Dart akan
+                    // menghapus simpanan URI-nya.
+                    call.argument<String>("safGrantUri")?.let {
+                        bridge.setSafGrant(it)
+                    }
                     bridge.init()
                     bridge.purgeExpiredTrash()
                     null
                 }
                 "listVault" -> runOnWorker(result) { bridge.listVaultJson() }
                 "listTrash" -> runOnWorker(result) { bridge.listTrashJson() }
-                "createAlbum" -> runOnWorker(result) {
-                    bridge.createAlbum(call.argument<String>("name") ?: "Album")
-                    null
+                "createAlbumFolder" -> runOnWorker(result) {
+                    bridge.createAlbumFolder(
+                        call.argument<String>("name") ?: "Album",
+                    )
                 }
+                "hasSafGrant" -> runOnWorker(result) { bridge.hasSafGrant() }
+                "applySafNomedia" -> runOnWorker(result) {
+                    bridge.applySafNomedia()
+                }
+                "listSafAlbums" -> runOnWorker(result) {
+                    bridge.listSafAlbums()
+                }
+                "openSafTree" -> openSafTree(result)
                 "renameAlbum" -> runOnWorker(result) {
                     bridge.renameAlbum(
                         call.argument<String>("oldName") ?: "",
@@ -127,7 +153,10 @@ class MainActivity : FlutterActivity() {
                     bridge.purgeExpiredTrash()
                 }
                 "exportBackup" -> runOnWorker(result) {
-                    bridge.exportBackup(call.argument<String>("album"))
+                    bridge.exportBackup(
+                        call.argument<String>("album"),
+                        call.argument<List<String>>("albums"),
+                    )
                 }
                 "importBackup" -> runOnWorker(result) {
                     bridge.importBackup(call.argument<String>("zipPath") ?: "")
@@ -157,6 +186,49 @@ class MainActivity : FlutterActivity() {
     // ------------------------------------------------------------------
     // Pilih foto dari galeri (photo picker sistem, banyak foto)
     // ------------------------------------------------------------------
+
+    /**
+     * Minta user memilih folder vault lewat Storage Access Framework
+     * (sekali saja). Picker dibuka di Pictures/DN Galery bila folder
+     * itu sudah ada — kalau belum ada, picker jatuh ke lokasi terdekat
+     * dan user bisa memilih folder "DN Galery" (atau membuatnya) di
+     * dalam Pictures.
+     *
+     * Hasil: string URI tree yang diberi izin persistable, atau null
+     * bila user membatalkan. Error SAF_WRONG_FOLDER bila folder yang
+     * dipilih bukan di Pictures internal (vault selalu di sana).
+     */
+    private fun openSafTree(result: MethodChannel.Result) {
+        if (pendingSafResult != null) {
+            result.error("BUSY", "Pemilihan folder sedang berjalan", null)
+            return
+        }
+        pendingSafResult = result
+        val initialUri = try {
+            DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents",
+                "primary:Pictures/DN Galery",
+            )
+        } catch (_: Exception) {
+            null
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            if (initialUri != null) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, initialUri)
+            }
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+            )
+        }
+        try {
+            startActivityForResult(intent, REQUEST_OPEN_TREE)
+        } catch (e: Exception) {
+            pendingSafResult = null
+            result.error("GALERY_ERROR", e.message, null)
+        }
+    }
 
     private fun pickImages(result: MethodChannel.Result) {
         if (pendingPickResult != null) {
@@ -282,6 +354,36 @@ class MainActivity : FlutterActivity() {
                         null,
                     )
                 }
+            }
+            REQUEST_OPEN_TREE -> {
+                val pending = pendingSafResult
+                pendingSafResult = null
+                if (pending == null) return
+                if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                    // User membatalkan — bukan error.
+                    pending.success(null)
+                    return
+                }
+                val uri = data.data!!
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                } catch (e: Exception) {
+                    pending.error("GALERY_ERROR", e.message, null)
+                    return
+                }
+                if (!bridge.setSafGrant(uri.toString())) {
+                    pending.error(
+                        "SAF_WRONG_FOLDER",
+                        "Pilih folder Pictures/DN Galery",
+                        null,
+                    )
+                    return
+                }
+                pending.success(uri.toString())
             }
         }
     }

@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'models.dart';
+import 'saf_setup.dart';
 import 'vault_backend.dart';
 
 /// Format ukuran file gaya iOS ("1,2 MB", "850 KB").
@@ -47,6 +48,37 @@ class GalleryStore extends ChangeNotifier {
   int get totalPhotos => albums.fold(0, (sum, a) => sum + a.count);
 
   int get totalBytes => albums.fold(0, (sum, a) => sum + a.totalBytes);
+
+  /// Setup SAF (sembunyikan foto dari galeri sistem). Null di backend
+  /// yang tidak mendukung SAF (mis. FileVaultBackend di test/desktop).
+  SafSetup? get safSetup => backend.safSetup;
+
+  /// Kartu setup SAF tampil bila belum ada izin dan user belum menekan
+  /// "Nanti saja". Kartu tidak pernah memblokir aplikasi.
+  bool get safCardVisible =>
+      safSetup != null && !safSetup!.isGranted && !safSetup!.isDismissed;
+
+  /// Buka picker folder SAF. True bila user memberi izin.
+  Future<bool> requestSafGrant() async {
+    final setup = safSetup;
+    if (setup == null) return false;
+    final granted = await setup.requestGrant();
+    if (granted) await refresh();
+    notifyListeners();
+    return granted;
+  }
+
+  /// Sembunyikan kartu setup ("Nanti saja").
+  Future<void> dismissSafSetup() async {
+    await safSetup?.dismiss();
+    notifyListeners();
+  }
+
+  /// Tampilkan lagi kartu setup (dari menu •••).
+  Future<void> reopenSafSetup() async {
+    await safSetup?.reopen();
+    notifyListeners();
+  }
 
   Album? albumByName(String name) {
     for (final a in albums) {

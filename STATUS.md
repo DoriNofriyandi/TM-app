@@ -285,6 +285,61 @@ terbaca; file sampah bisa yatim kalau moveToTrash gagal baca ulang
 
 **Catatan build ALBUM KOSONG (OpenCode, HEAD `002330a`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 541,2 s (log `~/tm-build-release-dngalery-albumfix2.log`; percobaan pertama mati diam-diam saat sesi tool diinterupsi, lalu diulang). Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk`: 17.898.846 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `9437172a8ca423c3bc5cca0b2673d040e3784b9fe6204d3013d37e595d21fd68`. Varian lain: `app-armeabi-v7a-release.apk` 15.551.576 byte, SHA-256 `80e77edac33f9a8deaa028cee5fda01f940d885a577d89719712234be94ebc41`; `app-x86_64-release.apk` 19.199.797 byte, SHA-256 `dfbb6b4f422ee9e74fb667f822702fb8486cd987ea4b49420b92c3fa5fa4c20b`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb) — APK perlu dipasang manual lalu uji: buat album → album langsung muncul (0 foto), buat album kedua, pindah foto ke album kosong, ganti nama & hapus album kosong, tutup-buka lagi.
 
+**Catatan merge (2026-12-06)**: OpenCode juga memperbaiki bug album kosong secara mandiri (commit `7927f3b`: registry album privat sisi Kotlin + verifikasi jangkar memakai URI hasil insert, bukan query ulang — hipotesisnya MediaStore menyembunyikan baris berawalan titik dari query). Perbaikan itu digantikan desain SAF di bawah: registry sisi Dart sudah mencakup hal yang sama (buat/ganti-nama/hapus/ekspor/restore), dan hanya SAF yang bisa membuat file .nomedia sungguhan di HP user. Wawasan Aluna (jangan verifikasi .nomedia lewat query ulang) dicatat — desain SAF memang tidak lagi memakai query .nomedia sama sekali.
+
+**BUG 3 trik .nomedia lewat Images GAGAL di HP user (dilaporkan
+2026-12-06 09:28, screenshot)**: setelah install build 002330a,
+membuat album menampilkan `PlatformException(GALERY_ERROR, Album
+tidak bisa dibuat di perangkat ini)`. Pesan itu adalah verifikasi
+baru di `createAlbum` — dan verifikasi itu BEKERJA sebagaimana
+dirancang: insert `.nomedia` lewat MediaStore.Images memang gagal
+di HP user (tidak menghasilkan baris), jadi triknya yang mati, bukan
+verifikasinya. Kesimpulan: STOP memakai MediaStore.Images untuk
+.nomedia, selamanya.
+**Desain baru (2026-12-06, belum di-build ulang)**:
+(1) `ensureNomedia`/`queryNomedia` DIHAPUS total dari
+GalleryBridge.kt — tidak ada lagi insert .nomedia lewat Images di
+kode mana pun; (2) **registry album `albums.json`** (penyimpanan
+privat aplikasi, ditulis sisi Dart, `lib/album_registry.dart`):
+`createAlbum` menulis nama ke registry dan selalu sukses — tidak
+pernah gagal karena .nomedia/folder; daftar album = gabungan
+registry + discovery MediaStore + daftar folder SAF (dedup per
+nama); registry digabung dengan discovery tiap refresh; hapus
+album menghapus dari registry, ganti nama memperbaruinya;
+uninstall menghilangkan registry (album kosong ikut hilang —
+diterima, karena tidak berisi foto); (3) **SAF sekali saja**
+untuk menyembunyikan foto: kartu setup di layar album ("Supaya foto
+di DN Galery tidak muncul di galeri sistem, izinkan akses ke folder
+Pictures/DN Galery — sekali saja") + tombol "Pilih folder" (buka
+ACTION_OPEN_DOCUMENT_TREE di Pictures/DN Galery) + "Nanti saja"
+(kartu bisa dibuka lagi dari menu ••• "Sembunyikan dari galeri
+sistem"); izin persistable disimpan di `saf_state.json`
+(`lib/saf_setup.dart`), dikirim ke bridge saat init; bridge membuat
+file .nomedia SUNGGUHAN lewat DocumentFile (root vault + tiap folder
+album + .trash) dan membuat folder album + .nomedia saat
+`createAlbumFolder` bila ada izin; folder di luar Pictures internal
+ditolak (SAF_WRONG_FOLDER); tanpa izin, aplikasi jalan penuh —
+foto hanya mungkin terlihat di galeri sistem; (4) foto tetap via
+MediaStore.Images (tidak diubah), trash.json tetap privat (tidak
+diubah), backup/restore tidak diubah kecuali manifest ekspor memakai
+daftar gabungan nama album (album kosong ikut tercatat) dan restore
+mengembalikan nama album ke registry; (5) dependensi baru
+`androidx.documentfile:documentfile:1.0.1` di build.gradle.kts.
+Verifikasi: analyze bersih, test 44/44 (baru: registry round-trip
+8 tes; SAF setup 7 tes — izin tersimpan, batal, folder salah,
+"Nanti saja", izin dicabut; gabung registry+MediaStore+SAF dedup;
+buat album tanpa SAF tanpa .nomedia; rename/hapus registry; ekspor
+kirim daftar gabungan; restore catat nama ke registry).
+**WAJIB uji di HP asli setelah Aluna build**: (1) kartu setup muncul
+sekali saat pertama buka; (2) "Pilih folder" → pilih Pictures/DN
+Galery → .nomedia dibuat → foto di album TIDAK muncul di galeri
+sistem; (3) "Nanti saja" → aplikasi jalan normal, kartu bisa dibuka
+lagi dari menu •••; (4) buat album → langsung muncul (0 foto), tanpa
+izin SAF pun; (5) uninstall → install ulang → kartu setup muncul
+lagi, album berisi foto kembali. Catatan: kode Kotlin/SAF tidak bisa
+dites di VM (tanpa perangkat Android) — daftar uji di atas wajib
+dijalankan di HP asli.
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.

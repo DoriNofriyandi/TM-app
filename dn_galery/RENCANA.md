@@ -22,19 +22,34 @@ albumnya sendiri, terpisah dari galeri utama.
 - Foto disimpan di **folder publik di HP** (mis. `Pictures/DN Galery/<Nama Album>/`),
   BUKAN di penyimpanan privat aplikasi — karena penyimpanan privat ikut
   terhapus saat aplikasi di-uninstall.
-- Folder diberi file **.nomedia** supaya galeri sistem tidak menampilkan
-  foto-foto ini (tetap tersembunyi dari galeri utama). .nomedia dibuat
-  lewat `MediaStore.Images` (bukan `MediaStore.Files` — Files hanya
-  mengizinkan Download/Documents dan melempar error untuk Pictures,
-  yang dulu membuat aplikasi crash saat startup 2026-12-06).
-- **Album kosong tetap muncul di daftar**: folder album ditemukan
-  dari SEMUA baris vault (termasuk jangkar .nomedia), lalu .nomedia
-  disaring keluar dari daftar foto — dulu daftar dibangun dari query
-  foto yang menyaring .nomedia, sehingga album baru tidak terlihat
-  sampai ada foto di dalamnya (bug 2026-12-06). `createAlbum`
-  memverifikasi jangkar .nomedia benar ada dan melempar error yang
-  jelas kalau tidak bisa dibuat (init tetap tahan gagal seperti
-  sebelumnya — hanya aksi buat album yang ketat).
+- **Album kosong dicatat di registry `albums.json`** (penyimpanan
+  privat aplikasi, ditulis sisi Dart) — MediaStore tidak mengenal
+  folder sebelum ada foto di dalamnya. Daftar album = gabungan
+  registry + discovery MediaStore + daftar folder SAF (didup per
+  nama yang sudah dibersihkan). Registry digabung dengan hasil
+  discovery tiap refresh, jadi folder berisi foto selalu tercatat
+  walau registry sempat hilang. Kalau aplikasi di-uninstall, registry
+  ikut hilang — album kosong (tanpa foto) ikut hilang; album berisi
+  foto selalu kembali lewat discovery.
+- **.nomedia HANYA dibuat lewat SAF** (Storage Access Framework):
+  user memilih folder Pictures/DN Galery sekali saja, izin
+  persistable disimpan di `saf_state.json`, lalu file .nomedia dibuat
+  sebagai file sungguhan lewat DocumentFile (di root vault + tiap
+  folder album + folder .trash). **JANGAN PERNAH lagi membuat
+  .nomedia lewat MediaStore.Images** — trik itu TERBUKTI GAGAL di HP
+  user (2026-12-06, build 002330a: insert tidak menghasilkan baris,
+  createAlbum melempar "Album tidak bisa dibuat di perangkat ini") dan
+  sudah dihapus total dari kode. Tanpa izin SAF, aplikasi tetap jalan
+  penuh — foto hanya mungkin terlihat di galeri sistem. Kartu setup
+  SAF muncul sekali di layar album ("Nanti saja" menyembunyikannya;
+  bisa dibuka lagi dari menu ••• "Sembunyikan dari galeri sistem").
+  Uninstall mencabut izin SAF dari sistem — setelah install ulang,
+  kartu setup muncul lagi.
+- **Buat album tidak pernah gagal karena .nomedia/folder**: nama
+  ditulis ke registry dan sukses; folder fisik + .nomedia dibuat
+  bridge via SAF bila ada izin, kalau tidak, folder terbentuk saat
+  foto pertama ditambahkan (insert foto via MediaStore.Images membuat
+  foldernya sendiri).
 - Manifest tong sampah (`trash.json`) tinggal di **penyimpanan privat
   aplikasi** (path_provider), BUKAN di vault publik — alasannya sama
   (Files menolak Pictures). Kalau aplikasi di-uninstall, manifest
@@ -65,7 +80,11 @@ albumnya sendiri, terpisah dari galeri utama.
    album dan foto kembali seperti semula.
 7. **Info penyimpanan**: tiap album menampilkan jumlah foto + total
    ukuran (MB).
-8. **Tanpa iklan, tanpa monetisasi** (v1).
+8. **Sembunyikan dari galeri sistem (SAF)**: kartu setup sekali saja
+   di layar album — user memilih folder Pictures/DN Galery, aplikasi
+   membuat file .nomedia sungguhan di root vault + tiap folder album.
+   Bisa dilewati ("Nanti saja") dan dibuka lagi dari menu •••.
+9. **Tanpa iklan, tanpa monetisasi** (v1).
 
 ## Bukan di v1
 - PIN lock, backup otomatis ke Google Drive, pencarian foto, favorit,
@@ -79,7 +98,10 @@ albumnya sendiri, terpisah dari galeri utama.
   iOS lewat widget Material yang di-style iOS. Verifikasi dengan
   `flutter analyze`.
 - AndroidManifest harus mencantumkan permission yang dipakai
-  (baca media, tulis via MediaStore/SAF).
+  (baca media, tulis via MediaStore/SAF). SAF sendiri tidak butuh
+  permission tambahan — izin diberikan user lewat picker folder.
+  Dependensi `androidx.documentfile:documentfile:1.0.1` ditambahkan
+  ke `android/app/build.gradle.kts` untuk DocumentFile (SAF).
 - Unit/widget test: album store (buat/ganti nama/hapus), backup ZIP
   round-trip (ekspor lalu restore kembali utuh), path folder album.
 - `flutter analyze` bersih + semua test lolos sebelum diserahkan.
