@@ -360,6 +360,23 @@ class MediaStoreVaultBackend implements VaultBackend {
   }
 
   @override
+  Future<PhotoItem> writePhoto(
+    String album,
+    String name,
+    List<int> bytes,
+  ) async {
+    final raw = await _channel.invokeMethod<String>('writeEditedPhoto', {
+      'album': album,
+      'name': name,
+      'bytes': Uint8List.fromList(bytes),
+    });
+    if (raw == null || raw.isEmpty) {
+      throw StateError('Gagal menyimpan foto hasil edit');
+    }
+    return PhotoItem.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  @override
   Future<void> restoreTrash(String trashId) async {
     await _channel.invokeMethod<void>('restoreTrash', {'id': trashId});
   }

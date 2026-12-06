@@ -9,6 +9,7 @@ import '../gallery_store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'erase_screen.dart';
 
 class ViewerScreen extends StatefulWidget {
   final GalleryStore store;
@@ -82,6 +83,11 @@ class _ViewerScreenState extends State<ViewerScreen> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.auto_fix_high_outlined),
+            tooltip: 'Hapus Tulisan',
+            onPressed: current == null ? null : () => _erase(current),
+          ),
+          IconButton(
             icon: const Icon(Icons.share_outlined),
             tooltip: 'Bagikan',
             onPressed: current == null ? null : () => _share(current),
@@ -146,6 +152,25 @@ class _ViewerScreenState extends State<ViewerScreen> {
         ],
       ),
     );
+  }
+
+  /// Buka layar "Hapus Tulisan" untuk foto ini. Bila disimpan,
+  /// kembali ke grid album (foto sudah berubah; cache gambar
+  /// diusir supaya grid menampilkan hasil edit, bukan foto lama).
+  Future<void> _erase(PhotoItem photo) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => EraseScreen(
+          store: _store,
+          albumName: widget.albumName,
+          photo: photo,
+        ),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    await FileImage(File(photo.path)).evict();
+    if (!mounted) return;
+    Navigator.of(context).pop();
   }
 
   Future<void> _share(PhotoItem photo) async {

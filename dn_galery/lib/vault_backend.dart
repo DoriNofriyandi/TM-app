@@ -110,6 +110,16 @@ abstract class VaultBackend {
   /// Hapus foto ke tong sampah aplikasi (bisa dikembalikan 30 hari).
   Future<void> deletePhoto(String album, String photoName);
 
+  /// Tulis foto hasil edit ("Hapus Tulisan") ke album dengan nama
+  /// yang diminta. Dipakai SETELAH foto asli masuk tong sampah
+  /// ([deletePhoto]) — nama jadi kosong, jadi tidak ada tabrakan.
+  /// Mengembalikan foto yang berhasil ditulis.
+  Future<PhotoItem> writePhoto(
+    String album,
+    String name,
+    List<int> bytes,
+  );
+
   Future<void> restoreTrash(String trashId);
 
   Future<void> deleteTrashForever(String trashId);
@@ -512,6 +522,27 @@ class FileVaultBackend implements VaultBackend {
       name: photoName,
       originalAlbum: album,
       file: file,
+      sizeBytes: stat.size,
+      modified: stat.modified,
+    );
+  }
+
+  @override
+  Future<PhotoItem> writePhoto(
+    String album,
+    String name,
+    List<int> bytes,
+  ) async {
+    final dir = albumDir(album);
+    await dir.create(recursive: true);
+    await _ensureNomedia(dir);
+    final clean = sanitizeFileName(name);
+    final file = File(p.join(dir.path, clean));
+    await file.writeAsBytes(bytes);
+    final stat = await file.stat();
+    return PhotoItem(
+      name: clean,
+      path: file.path,
       sizeBytes: stat.size,
       modified: stat.modified,
     );

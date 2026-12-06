@@ -167,6 +167,15 @@ class GalleryRestoreResult {
   const GalleryRestoreResult({required this.moved, required this.failed});
 }
 
+/// Hasil "Hapus Watermark Album": foto yang berhasil dihapus
+/// watermark-nya dan yang gagal (foto asli tetap di album).
+class EraseBatchResult {
+  final int succeeded;
+  final int failed;
+
+  const EraseBatchResult({required this.succeeded, required this.failed});
+}
+
 /// Nama file manifest tong sampah di root vault.
 const String kTrashManifestFile = 'trash.json';
 

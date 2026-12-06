@@ -2,12 +2,16 @@
 // antar album, tong sampah (pulih + purge 30 hari), dan path folder.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dn_galery/erase_engine.dart';
+import 'package:dn_galery/erase_mask.dart';
 import 'package:dn_galery/gallery_store.dart';
 import 'package:dn_galery/models.dart';
 import 'package:dn_galery/photo_order.dart';
 import 'package:dn_galery/vault_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 /// PNG 1x1 transparan (bytes foto palsu untuk test).
@@ -505,6 +509,146 @@ void main() {
       expect(store.albumByName('RPP A'), isNull);
       expect(names.length, 400);
       expect(sw.elapsedMilliseconds, lessThan(10000));
+    });
+  });
+
+  group('hapus tulisan (magic eraser)', () {
+    late Directory tmp;
+    late FileVaultBackend backend;
+    late GalleryStore store;
+
+    setUp(() async {
+      (tmp, backend, store, _) = await _makeStore();
+    });
+
+    tearDown(() async {
+      try {
+        await tmp.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    /// JPEG asli kecil: latar hijau + blok teks putih di bawah.
+    Uint8List jpegWithStamp(int seed) {
+      final photo = img.Image(width: 200, height: 150);
+      for (var y = 0; y < 150; y++) {
+        for (var x = 0; x < 200; x++) {
+          photo.setPixelRgb(x, y, 40, 120 + seed, 40);
+        }
+      }
+      for (var y = 120; y < 140; y++) {
+        for (var x = 100; x < 195; x++) {
+          photo.setPixelRgb(x, y, 245, 245, 245);
+        }
+      }
+      return Uint8List.fromList(img.encodeJpg(photo, quality: 92));
+    }
+
+    const stampMask = EraseMask([
+      EraseStroke([0.5, 0.80, 0.975, 0.80], 0.03),
+      EraseStroke([0.5, 0.87, 0.975, 0.87], 0.03),
+      EraseStroke([0.5, 0.93, 0.975, 0.93], 0.03),
+    ]);
+
+    Future<List<String>> addJpegs(String album, int n) async {
+      final names = <String>[];
+      for (var i = 0; i < n; i++) {
+        final added = await backend.addPhotos(album, [
+          PickedPhoto(
+            displayName: 'foto$i.jpg',
+            bytes: jpegWithStamp(i),
+          ),
+        ]);
+        names.addAll(added.map((e) => e.name));
+      }
+      await store.refresh();
+      return names;
+    }
+
+    test('simpan hasil edit: asli ke tong sampah, hasil ganti nama sama',
+        () async {
+      await store.createAlbum('RPP A');
+      final names = await addJpegs('RPP A', 1);
+      final photo = store.albumByName('RPP A')!.photos.first;
+      final result = await EraseEngine.eraseInIsolate(
+        jpegWithStamp(0),
+        photo.name,
+        stampMask,
+      );
+      expect(await store.saveErasedPhoto('RPP A', photo, result), isTrue);
+      final album = store.albumByName('RPP A')!;
+      expect(album.count, 1);
+      expect(album.photos.first.name, names.first);
+      // Foto asli ada di tong sampah (bisa dikembalikan 30 hari).
+      expect(store.trash.length, 1);
+      expect(store.trash.first.originalAlbum, 'RPP A');
+      // Hasil edit bukan lagi foto ber-stempel: tidak ada piksel
+      // putih di area teks.
+      final edited =
+          img.decodeImage(await File(album.photos.first.path).readAsBytes())!;
+      var whitest = 0;
+      for (var y = 120; y < 140; y++) {
+        for (var x = 110; x < 190; x++) {
+          final px = edited.getPixel(x, y);
+          final lum = (px.r.toInt() + px.g.toInt() + px.b.toInt()) ~/ 3;
+          if (lum > whitest) whitest = lum;
+        }
+      }
+      expect(whitest, lessThan(200));
+    });
+
+    test('batch: semua foto berhasil, asli masuk tong sampah', () async {
+      await store.createAlbum('RPP A');
+      await addJpegs('RPP A', 3);
+      final seen = <String>[];
+      final result = await store.eraseAlbumWatermarks(
+        'RPP A',
+        stampMask,
+        onProgress: (done, total, name) {
+          seen.add('$done/$total');
+        },
+      );
+      expect(result.succeeded, 3);
+      expect(result.failed, 0);
+      expect(seen, ['1/3', '2/3', '3/3']);
+      expect(store.albumByName('RPP A')!.count, 3);
+      expect(store.trash.length, 3);
+    });
+
+    test('batch: foto rusak dihitung gagal, aslinya tetap di album',
+        () async {
+      await store.createAlbum('RPP A');
+      await addJpegs('RPP A', 2);
+      // Foto "rusak": byte bukan gambar.
+      await backend.addPhotos('RPP A', [
+        const PickedPhoto(displayName: 'rusak.jpg', bytes: [1, 2, 3]),
+      ]);
+      await store.refresh();
+      expect(store.albumByName('RPP A')!.count, 3);
+      final result = await store.eraseAlbumWatermarks('RPP A', stampMask);
+      expect(result.succeeded, 2);
+      expect(result.failed, 1);
+      expect(
+        store.albumByName('RPP A')!.photos.map((e) => e.name),
+        contains('rusak.jpg'),
+      );
+      expect(store.trash.length, 2);
+    });
+
+    test('batch dibatalkan: berhenti di antara foto', () async {
+      await store.createAlbum('RPP A');
+      await addJpegs('RPP A', 5);
+      var calls = 0;
+      final result = await store.eraseAlbumWatermarks(
+        'RPP A',
+        stampMask,
+        isCancelled: () => calls >= 2,
+        onProgress: (done, total, name) {
+          calls = done;
+        },
+      );
+      expect(result.succeeded, 2);
+      expect(result.failed, 0);
+      expect(store.albumByName('RPP A')!.count, 5);
     });
   });
 }

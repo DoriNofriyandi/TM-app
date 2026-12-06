@@ -538,6 +538,60 @@ class GalleryBridge(private val context: Context) {
         }
     }
 
+    /**
+     * Tulis SATU foto hasil edit ("Hapus Tulisan") ke folder album
+     * dari byte mentah (insert IS_PENDING + tulis byte + verifikasi
+     * baris). Mengembalikan JSON foto bila berhasil, null bila gagal
+     * (baris tujuan ikut dibersihkan). Dipakai SETELAH foto asli
+     * masuk tong sampah, jadi nama yang diminta sudah kosong.
+     */
+    fun writePhotoBytes(
+        album: String,
+        name: String,
+        bytes: ByteArray,
+    ): String? {
+        val clean = sanitizeAlbum(album)
+        val relPath = albumRelativePath(clean)
+        ensureSafNomediaInAlbumFolder(clean)
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeFor(name))
+            put(MediaStore.Images.Media.RELATIVE_PATH, relPath)
+            put(
+                MediaStore.Images.Media.DATE_ADDED,
+                System.currentTimeMillis() / 1000,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val destUri = resolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values,
+        ) ?: return null
+        try {
+            val stream = resolver.openOutputStream(destUri)
+                ?: throw IllegalStateException("Tidak bisa menulis foto")
+            stream.use { it.write(bytes) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val done = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                resolver.update(destUri, done, null, null)
+            }
+            val created = queryImages(relPath)
+                .firstOrNull { it.displayName == name }
+            return if (created != null) {
+                itemToJson(created).toString()
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            resolver.delete(destUri, null, null)
+            return null
+        }
+    }
+
     // ------------------------------------------------------------------
     // Album galeri HP (MediaStore bucket)
     // ------------------------------------------------------------------

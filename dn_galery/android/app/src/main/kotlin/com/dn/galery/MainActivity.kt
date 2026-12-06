@@ -40,6 +40,9 @@ import org.json.JSONObject
  *    [PhotoItem...], failed, sources} (salin SEMUA foto satu album
  *    galeri ke album tujuan)
  *  - addPhotos({album, uris}) -> JSON [PhotoItem...]
+ *  - writeEditedPhoto({album, name, bytes}) -> JSON PhotoItem
+ *    (tulis foto hasil "Hapus Tulisan" dari byte mentah — dipakai
+ *    SETELAH foto asli masuk tong sampah)
  *  - deleteOriginals({uris}) -> void (Android 11+: dialog persetujuan
  *    sistem via MediaStore.createDeleteRequest; bila user menolak,
  *    error code DELETE_DECLINED)
@@ -197,6 +200,18 @@ class MainActivity : FlutterFragmentActivity() {
                     val uris = (call.argument<List<String>>("uris") ?: emptyList())
                         .map { Uri.parse(it) }
                     bridge.addPhotos(album, uris)
+                }
+                "writeEditedPhoto" -> runOnWorker(result) {
+                    val album = call.argument<String>("album") ?: "Album"
+                    val name = call.argument<String>("name") ?: "foto.jpg"
+                    val bytes = call.argument<ByteArray>("bytes")
+                        ?: throw IllegalArgumentException(
+                            "Tidak ada data foto",
+                        )
+                    bridge.writePhotoBytes(album, name, bytes)
+                        ?: throw IllegalStateException(
+                            "Gagal menyimpan foto hasil edit",
+                        )
                 }
                 "deleteOriginals" -> deleteOriginals(call, result)
                 "movePhoto" -> runOnWorker(result) {

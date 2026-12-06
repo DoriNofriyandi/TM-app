@@ -1,0 +1,172 @@
+// Test mesin inpaint "Hapus Tulisan": JPEG asli (dibangun sintetis)
+// decode -> inpaint -> encode, lalu verifikasi piksel hasilnya.
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:dn_galery/erase_engine.dart';
+import 'package:dn_galery/erase_mask.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+
+/// Foto sintetis: latar hijau ber-noise + blok teks putih di bawah
+/// (meniru stempel GPS) + kotak logo putih di kiri bawah.
+Uint8List makeStampedPhoto({int width = 400, int height = 300}) {
+  final photo = img.Image(width: width, height: height);
+  final rng = Random(7);
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      photo.setPixelRgb(x, y, 30 + rng.nextInt(40), 90 + rng.nextInt(70),
+          20 + rng.nextInt(30));
+    }
+  }
+  // Blok teks putih kanan bawah.
+  for (var y = 250; y < 275; y++) {
+    for (var x = 200; x < 390; x++) {
+      photo.setPixelRgb(x, y, 245, 245, 245);
+    }
+  }
+  // Kotak logo putih kiri bawah.
+  for (var y = 260; y < 290; y++) {
+    for (var x = 10; x < 90; x++) {
+      photo.setPixelRgb(x, y, 250, 250, 250);
+    }
+  }
+  return Uint8List.fromList(img.encodeJpg(photo, quality: 92));
+}
+
+/// Luminansi maksimum di satu rect (0..255).
+int maxLuminance(img.Image image, int x0, int y0, int x1, int y1) {
+  var max = 0;
+  for (var y = y0; y <= y1; y++) {
+    for (var x = x0; x <= x1; x++) {
+      final px = image.getPixel(x, y);
+      final lum = (px.r.toInt() + px.g.toInt() + px.b.toInt()) ~/ 3;
+      if (lum > max) max = lum;
+    }
+  }
+  return max;
+}
+
+void main() {
+  group('EraseEngine.erase', () {
+    test('teks putih hilang, latar hijau kembali', () {
+      final bytes = makeStampedPhoto();
+      // Masker menutupi blok teks (relatif terhadap foto).
+      const mask = EraseMask([
+        EraseStroke([0.5, 0.83, 0.975, 0.83], 0.03),
+        EraseStroke([0.5, 0.88, 0.975, 0.88], 0.03),
+        EraseStroke([0.5, 0.92, 0.975, 0.92], 0.03),
+      ]);
+      final result = EraseEngine.erase(bytes, 'foto.jpg', mask);
+      expect(result.fileName, 'foto.jpg');
+      final out = img.decodeImage(result.bytes)!;
+      expect(out.width, 400);
+      expect(out.height, 300);
+      // Blok teks (250-275) tidak lagi putih.
+      expect(maxLuminance(out, 210, 252, 380, 272), lessThan(200));
+      // Latar hijau di atas blok teks tidak berubah drastis.
+      expect(maxLuminance(out, 50, 50, 150, 150), lessThan(200));
+      // Kotak logo (tidak dimasker) tetap putih.
+      expect(maxLuminance(out, 15, 265, 85, 285), greaterThan(230));
+    });
+
+    test('kotak logo besar ikut terhapus bila dimasker (hasil halus)',
+        () {
+      final bytes = makeStampedPhoto();
+      const mask = EraseMask([
+        EraseStroke([0.025, 0.87, 0.225, 0.87], 0.05),
+        EraseStroke([0.025, 0.92, 0.225, 0.92], 0.05),
+        EraseStroke([0.025, 0.96, 0.225, 0.96], 0.05),
+      ]);
+      final result = EraseEngine.erase(bytes, 'foto.jpg', mask);
+      final out = img.decodeImage(result.bytes)!;
+      expect(maxLuminance(out, 15, 265, 85, 285), lessThan(200));
+    });
+
+    test('eraseInIsolate memberi hasil yang sama', () async {
+      final bytes = makeStampedPhoto();
+      const mask = EraseMask([
+        EraseStroke([0.5, 0.83, 0.975, 0.83], 0.03),
+        EraseStroke([0.5, 0.88, 0.975, 0.88], 0.03),
+      ]);
+      final result =
+          await EraseEngine.eraseInIsolate(bytes, 'foto.jpg', mask);
+      final out = img.decodeImage(result.bytes)!;
+      expect(maxLuminance(out, 210, 252, 380, 272), lessThan(200));
+    });
+
+    test('masker kosong melempar StateError', () {
+      expect(
+        () => EraseEngine.erase(
+          makeStampedPhoto(),
+          'foto.jpg',
+          const EraseMask.empty(),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('byte bukan gambar melempar StateError', () {
+      expect(
+        () => EraseEngine.erase(
+          Uint8List.fromList([1, 2, 3, 4, 5]),
+          'foto.jpg',
+          const EraseMask([
+            EraseStroke([0.1, 0.1, 0.9, 0.1], 0.02),
+          ]),
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('input PNG tetap PNG dengan nama sama', () {
+      final photo = img.Image(width: 100, height: 80);
+      for (var y = 0; y < 80; y++) {
+        for (var x = 0; x < 100; x++) {
+          photo.setPixelRgb(x, y, 40, 120, 40);
+        }
+      }
+      for (var y = 60; y < 75; y++) {
+        for (var x = 50; x < 95; x++) {
+          photo.setPixelRgb(x, y, 250, 250, 250);
+        }
+      }
+      final png = Uint8List.fromList(img.encodePng(photo));
+      const mask = EraseMask([
+        EraseStroke([0.5, 0.75, 0.95, 0.75], 0.03),
+        EraseStroke([0.5, 0.83, 0.95, 0.83], 0.03),
+        EraseStroke([0.5, 0.91, 0.95, 0.91], 0.03),
+      ]);
+      final result = EraseEngine.erase(png, 'foto.png', mask);
+      expect(result.fileName, 'foto.png');
+      // Magic byte PNG.
+      expect(result.bytes.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]);
+      final out = img.decodeImage(result.bytes)!;
+      expect(maxLuminance(out, 55, 62, 90, 73), lessThan(200));
+    });
+
+    test('input WebP jadi JPEG dengan nama .jpg', () {
+      final photo = img.Image(width: 100, height: 80);
+      for (var y = 0; y < 80; y++) {
+        for (var x = 0; x < 100; x++) {
+          photo.setPixelRgb(x, y, 40, 120, 40);
+        }
+      }
+      for (var y = 60; y < 75; y++) {
+        for (var x = 50; x < 95; x++) {
+          photo.setPixelRgb(x, y, 250, 250, 250);
+        }
+      }
+      final webp = Uint8List.fromList(img.WebPEncoder().encode(photo));
+      const mask = EraseMask([
+        EraseStroke([0.5, 0.75, 0.95, 0.75], 0.03),
+        EraseStroke([0.5, 0.83, 0.95, 0.83], 0.03),
+        EraseStroke([0.5, 0.91, 0.95, 0.91], 0.03),
+      ]);
+      final result = EraseEngine.erase(webp, 'foto.webp', mask);
+      expect(result.fileName, 'foto.jpg');
+      // Magic byte JPEG.
+      expect(result.bytes.sublist(0, 2), [0xFF, 0xD8]);
+    });
+  });
+}

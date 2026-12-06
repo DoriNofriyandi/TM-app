@@ -5,8 +5,12 @@
 // Semua operasi file didelegasikan ke [VaultBackend] sehingga logika
 // yang sama jalan di test (FileVaultBackend) dan di perangkat
 // (MediaStoreVaultBackend).
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 
+import 'erase_engine.dart';
+import 'erase_mask.dart';
 import 'models.dart';
 import 'photo_order.dart';
 import 'saf_setup.dart';
@@ -335,6 +339,100 @@ class GalleryStore extends ChangeNotifier {
     await photoOrder?.removePhotos(album, names);
     await refresh();
     return result;
+  }
+
+  // ------------------------------------------------------------------
+  // Hapus Tulisan (magic eraser, gratis, offline)
+  // ------------------------------------------------------------------
+
+  /// Ganti foto asli dengan hasil edit: foto asli masuk tong sampah
+  /// dulu (bisa dikembalikan 30 hari), lalu hasil edit ditulis.
+  /// Urutan foto dipertahankan bila namanya tidak berubah; bila
+  /// berubah (konversi format, mis. WebP -> JPG), foto lama
+  /// dikeluarkan dari urutan.
+  Future<void> _replaceWithErased(
+    String album,
+    PhotoItem photo,
+    EraseResult result,
+  ) async {
+    await backend.deletePhoto(album, photo.name);
+    await backend.writePhoto(album, result.fileName, result.bytes);
+    if (result.fileName != photo.name) {
+      await photoOrder?.removePhoto(album, photo.name);
+    }
+  }
+
+  /// Simpan byte foto hasil "Hapus Tulisan" (sudah di-inpaint di
+  /// layar coret). Dipakai mode satu foto — refresh sekali.
+  Future<bool> saveErasedPhoto(
+    String album,
+    PhotoItem photo,
+    EraseResult result,
+  ) async {
+    try {
+      await _replaceWithErased(album, photo, result);
+      await refresh();
+      return true;
+    } catch (e) {
+      lastError = e.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Hapus watermark satu foto (baca -> inpaint di isolate -> simpan).
+  /// TANPA refresh — dipakai mode batch; pemanggil refresh sekali di
+  /// akhir. Gagal (mis. HEIC) tidak melempar: foto asli dibiarkan
+  /// utuh dan dihitung gagal.
+  Future<bool> _eraseOnePhoto(
+    String album,
+    PhotoItem photo,
+    EraseMask mask,
+  ) async {
+    try {
+      final bytes = await File(photo.path).readAsBytes();
+      final result = await EraseEngine.eraseInIsolate(
+        bytes,
+        photo.name,
+        mask,
+      );
+      await _replaceWithErased(album, photo, result);
+      return true;
+    } catch (e) {
+      lastError = e.toString();
+      return false;
+    }
+  }
+
+  /// Hapus watermark SELURUH foto satu album dengan masker yang sama
+  /// (stempel kamera selalu di tempat yang sama). Satu foto diproses
+  /// dalam satu waktu; [onProgress] dipanggil tiap foto selesai;
+  /// [isCancelled] dicek di antara foto. Refresh sekali di akhir.
+  Future<EraseBatchResult> eraseAlbumWatermarks(
+    String album,
+    EraseMask mask, {
+    void Function(int done, int total, String name)? onProgress,
+    bool Function()? isCancelled,
+  }) async {
+    final current = albumByName(album);
+    if (current == null) {
+      return const EraseBatchResult(succeeded: 0, failed: 0);
+    }
+    final photos = List<PhotoItem>.from(current.photos);
+    var succeeded = 0;
+    var failed = 0;
+    for (var i = 0; i < photos.length; i++) {
+      if (isCancelled?.call() == true) break;
+      final photo = photos[i];
+      if (await _eraseOnePhoto(album, photo, mask)) {
+        succeeded++;
+      } else {
+        failed++;
+      }
+      onProgress?.call(i + 1, photos.length, photo.name);
+    }
+    await refresh();
+    return EraseBatchResult(succeeded: succeeded, failed: failed);
   }
 
   Future<void> restoreTrash(String trashId) async {

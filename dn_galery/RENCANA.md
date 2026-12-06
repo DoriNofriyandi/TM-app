@@ -116,6 +116,29 @@ albumnya sendiri, terpisah dari galeri utama.
 12. **Nav bawah mengambang di layar album**: bar pill (Album /
     Backup / Restore / Tong Sampah) gaya DN Maps Revisi 10; menu •••
     hanya tersisa "Sembunyikan dari galeri sistem".
+13. **Hapus Tulisan (magic eraser, GRATIS, offline, tanpa API
+    key)**: hapus stempel GPS / watermark yang menempel di foto.
+    Dua tempat: (1) di dalam foto yang dibuka (viewer) — kuas
+    coret tulisan (ukuran kuas bisa diubah, undo + hapus coretan),
+    pratinjau, terapkan; (2) di level album — "Hapus Watermark
+    Album": pilih satu foto contoh, coret masker SEKALI, masker
+    yang sama dipakai ke semua foto di album (stempel selalu di
+    tempat yang sama), satu foto dalam satu waktu dengan dialog
+    progres ("Foto ke-n/total — nama", bisa dibatalkan) dan laporan
+    "N berhasil, M gagal" di akhir; foto yang gagal dibiarkan utuh.
+    Foto hasil edit MENGGANTIKAN yang asli; yang asli masuk tong
+    sampah aplikasi (pulih 30 hari). Inpainting Dart murni (paket
+    `image`, isi diffusion BFS) di isolate, resolusi penuh —
+    opencv_dart DITOLAK (compile OpenCV dari source saat build,
+    build HP hampir pasti gagal) dan TFLite LaMa DITOLAK (jalan di
+    256/512 px lalu di-upscale + aset model 15-40 MB); NOL tambahan
+    ukuran APK. Masker dirasterisasi sebagai kapsul EKSAK (jarak
+    titik-ke-segmen, +3 px margin) — raster lingkaran bergerigi
+    DILARANG (pernah membiarkan piksel putih tak bermasker dan BFS
+    menyebarkan putih). Diukur ~4-6 dtk/foto (4000x3000); batch 400
+    foto ≈ 25-40 menit. Batas: tulisan tipis bersih; kotak logo
+    besar jadi bercak halus (jarang, diterima); HEIC gagal dengan
+    asli utuh.
 
 ## Bukan di v1
 - PIN lock, backup otomatis ke Google Drive, pencarian foto, favorit,

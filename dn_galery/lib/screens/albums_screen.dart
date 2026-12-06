@@ -5,11 +5,13 @@ import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../erase_mask.dart';
 import '../gallery_store.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'album_screen.dart';
+import 'erase_screen.dart';
 import 'trash_screen.dart';
 
 class AlbumsScreen extends StatefulWidget {
@@ -322,6 +324,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         DnActionSheetItem(label: 'Ganti Nama', value: 'rename'),
         DnActionSheetItem(label: 'Backup Album Ini', value: 'backup'),
         DnActionSheetItem(
+          label: 'Hapus Watermark Album',
+          value: 'erase_watermarks',
+        ),
+        DnActionSheetItem(
           label: 'Tampilkan ke Galeri Sistem',
           value: 'restore_gallery',
         ),
@@ -352,6 +358,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         );
       case 'backup':
         await _backupAlbum(album);
+      case 'erase_watermarks':
+        await _eraseAlbumWatermarks(album);
       case 'restore_gallery':
         await _restoreAlbumToGallery(album);
       case 'delete':
@@ -464,6 +472,135 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       case 'hide_photos':
         await _store.reopenSafSetup();
     }
+  }
+
+  /// Hapus watermark SELURUH foto satu album: pilih foto contoh ->
+  /// coret masker sekali di foto itu -> terapkan masker yang sama ke
+  /// semua foto album (stempel kamera selalu di tempat yang sama).
+  /// Foto asli masuk tong sampah (bisa dikembalikan 30 hari).
+  Future<void> _eraseAlbumWatermarks(Album album) async {
+    if (album.photos.isEmpty) {
+      showDnSnackBar(context, 'Album "${album.name}" masih kosong');
+      return;
+    }
+    final sample = await _pickSamplePhoto(album);
+    if (sample == null || !mounted) return;
+    final mask = await Navigator.of(context).push<EraseMask>(
+      MaterialPageRoute<EraseMask>(
+        builder: (_) => EraseScreen(
+          store: _store,
+          albumName: album.name,
+          photo: sample,
+          templateMode: true,
+        ),
+      ),
+    );
+    if (mask == null || mask.isEmpty || !mounted) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Hapus watermark ${album.count} foto?'),
+        content: const Text(
+          'Masker yang sama diterapkan ke semua foto album ini. '
+          'Foto asli masuk tong sampah aplikasi dan bisa dikembalikan '
+          'dalam 30 hari.\n\nProses ini makan waktu (beberapa detik '
+          'per foto) — biarkan berjalan sampai selesai.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Hapus Watermark',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    // Album besar (ratusan foto) butuh waktu — dialog progres dengan
+    // label foto ke-berapa + tombol Batalkan (berhenti di antara foto).
+    final label = ValueNotifier<String>('Memulai…');
+    var cancelled = false;
+    var processed = 0;
+    try {
+      final result = await runCancellableBatch(
+        context,
+        label,
+        () => cancelled = true,
+        () => _store.eraseAlbumWatermarks(
+          album.name,
+          mask,
+          onProgress: (done, total, name) {
+            processed = done;
+            label.value = 'Foto $done/$total — $name';
+          },
+          isCancelled: () => cancelled,
+        ),
+      );
+      if (!mounted) return;
+      var text =
+          '${result.succeeded} foto berhasil dihapus watermark-nya';
+      if (result.failed > 0) {
+        text += ', ${result.failed} foto gagal (aslinya tetap di album)';
+      }
+      if (processed < album.count) {
+        text += ' — dibatalkan di foto ke-$processed';
+      }
+      showDnSnackBar(context, text);
+    } catch (e) {
+      if (!mounted) return;
+      showDnSnackBar(context, 'Gagal menghapus watermark: $e');
+    } finally {
+      label.dispose();
+    }
+  }
+
+  /// Pilih satu foto contoh dari album untuk mengecat masker.
+  Future<PhotoItem?> _pickSamplePhoto(Album album) {
+    return showDialog<PhotoItem>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pilih foto contoh'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 320,
+          child: GridView.builder(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 3,
+              mainAxisSpacing: 3,
+            ),
+            itemCount: album.photos.length,
+            itemBuilder: (context, i) {
+              final photo = album.photos[i];
+              return InkWell(
+                onTap: () => Navigator.of(context).pop(photo),
+                child: Image.file(
+                  File(photo.path),
+                  fit: BoxFit.cover,
+                  cacheWidth: 300,
+                  cacheHeight: 300,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.broken_image_outlined,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Batal'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _restoreFromZip() async {

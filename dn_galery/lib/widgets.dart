@@ -434,6 +434,77 @@ Future<T> runWithProgress<T>(
   }
 }
 
+/// Seperti [runWithProgress], tapi label progres bisa berubah selama
+/// tugas berjalan (mis. "Foto 37/400") dan user bisa membatalkan.
+/// [label] adalah notifier yang ditulis tugas; [onCancel] dipanggil
+/// saat tombol "Batalkan" diketuk — tugas sendiri yang berhenti
+/// (dicek di antara foto), dialog tetap menutup saat tugas selesai.
+Future<T> runCancellableBatch<T>(
+  BuildContext context,
+  ValueNotifier<String> label,
+  VoidCallback onCancel,
+  Future<T> Function() task,
+) async {
+  var cancelled = false;
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+            backgroundColor: DnColors.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            content: Row(
+              children: [
+                const CircularProgressIndicator(),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: label,
+                    builder: (context, text, _) => Text(
+                      text,
+                      style: const TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: cancelled
+                    ? null
+                    : () {
+                        setState(() => cancelled = true);
+                        onCancel();
+                      },
+                child: Text(
+                  cancelled ? 'Membatalkan…' : 'Batalkan',
+                  style: const TextStyle(color: DnColors.destructive),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+  // Satu frame supaya rute dialog terpasang sebelum tugas berjalan.
+  await Future<void>.delayed(Duration.zero);
+  try {
+    return await task();
+  } finally {
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+}
+
 /// Widget kosong (state kosong) gaya iOS.
 class DnEmptyState extends StatelessWidget {
   final IconData icon;

@@ -2269,3 +2269,83 @@ berikutnya di HP user memakai konfigurasi compileSdk 37 yang sudah terbukti.
    lewat tap pin, tab Menu + tema bawaan Fintech Terang tanpa PIN, dan tanpa
    mode Navigasi (bottom nav 3 tab). Cadangan debug lama tetap ada di
    `/sdcard/Download/DN-Maps-debug.apk` jika diperlukan.
+
+**Hapus Tulisan — magic eraser (2026-12-06, SELESAI dikode, BELUM
+di-build ulang — analyze bersih, test 119/119)**: user (10:29,
+dengan screenshot foto kerja) bertanya apakah watermark/stempel
+yang menempel di foto bisa dihapus — fotonya membawa stempel
+kamera GPS (koordinat + alamat, mis. "Waringinkarya, Kecamatan
+Lemahabang, Karawang, Jawa Barat") dan JARANG kotak logo solid
+"PLN Haleyora Power" di bawah. Jawaban jujur: bisa, dua cara —
+crop (cepat, bersih, foto jadi lebih pendek) atau hapus+inpaint
+(foto utuh). User memilih yang BERSIH (10:31), lalu memutuskan
+GRATIS tanpa API key (10:34) — jadi inpainting on-device, bukan
+Gemini API. Penempatan (10:35, user: "nah sip"): DUA tempat —
+(1) di DALAM foto yang dibuka (viewer): kuas coret tulisan →
+pratinjau → terapkan; (2) di LUAR, level album: "Hapus Watermark
+Album" → pilih satu foto contoh → coret masker SEKALI → masker
+yang sama dipakai ke semua foto di album (stempel selalu di
+tempat yang sama). Foto hasil edit MENGGANTIKAN yang asli di
+album, dan yang asli masuk tong sampah aplikasi (bisa dipulihkan
+30 hari) — tidak pernah dihancurkan diam-diam. **Rute inpainting
+yang DIPILIH: Dart murni + paket `image` 4.13.1, isi diffusion
+BFS (wavefront dari tepi masker, rata-rata tetangga-4)** —
+opencv_dart/dartcv4 DITOLAK (hook build-nya compile OpenCV dari
+source saat build: download ~100 MB + CMake, build HP via Aluna
+hampir pasti gagal/kelewat lama); model TFLite LaMa DITOLAK (jalan
+di 256/512 px lalu di-upscale — melanggar syarat resolusi penuh —
++ aset model 15-40 MB). Dampak APK: NOL dependensi native, NOL
+tambahan ukuran APK (hanya paket Dart `image`). Inpaint resolusi
+penuh, di isolate baru per foto (UI tidak beku; isolate dibuang
+sesudahnya). **Bug gerigi kapsul — ditemukan & diperbaiki lewat
+visual QA (2026-12-06)**: rasterisasi lama menggambar coretan
+sebagai lingkaran-lingkaran berjarak r/2 sehingga tepi kapsul
+bergerigi 1-2 px; satu piksel putih tulisan di celah gerigi
+((801,839) pada foto 1200x900) tak bermasker, BFS menganggapnya
+"diketahui" dan menyebarkan putih ke seluruh isian (13.469 piksel
+terisi putih, pita putih baris 748-839). Perbaikan:
+`EraseMask.rasterize` kini menggambar kapsul EKSAK (jarak
+titik-ke-segmen <= radius + 3 px margin, pengganti dilasi — sama
+hasilnya untuk kapsul, tanpa pass dilasi O(w*h*r²)).
+**Diukur di VM (foto sintetis 4000x3000, masker 5,6%)**: decode
+~1,8 dtk, rasterize ~0,25 dtk, erase total ~4,2 dtk/foto (JIT; HP
+AOT biasanya lebih cepat) — **batch 400 foto ≈ 25-40 menit**,
+dialog progres menampilkan "Foto ke-n/total — nama" dan bisa
+dibatalkan antar foto. **Batas jujur**: tulisan tipis di atas
+rumput/langit/dinding keluar bersih; kotak logo besar yang solid
+akan jadi bercak halus (kasus jarang — diterima user); foto HEIC
+gagal (paket `image` tidak bisa decode HEIC) dan dihitung gagal
+dengan aslinya utuh; area isian di atas rumput sangat ber-noise
+terlihat sedikit lebih halus dari sekitarnya. **File**: baru
+`lib/erase_mask.dart` (model coretan + rasterisasi kapsul +
+pemetaan layar->foto BoxFit.contain), `lib/erase_engine.dart`
+(BFS + isolate + JPEG 92/PNG), `lib/screens/erase_screen.dart`
+(UI coret: kuas 8-64 px, undo/hapus, pratinjau, mode template
+untuk batch); diubah `lib/gallery_store.dart`
+(`saveErasedPhoto`, `eraseAlbumWatermarks` + `_replaceWithErased`
+— asli ke tong sampah dulu baru tulis hasil, urutan foto
+dipertahankan bila nama sama), `lib/media_store_backend.dart` +
+`lib/vault_backend.dart` (`writePhoto`), `lib/widgets.dart`
+(`runCancellableBatch`), `lib/screens/viewer_screen.dart` (aksi
+"Hapus Tulisan"), `lib/screens/albums_screen.dart` (sheet "Hapus
+Watermark Album" + pemilih foto contoh), `android/.../GalleryBridge.kt`
+(`writePhotoBytes`, cerminan copyOnePhoto: IS_PENDING + tulis +
+verifikasi baris) + `MainActivity.kt` (channel
+`writeEditedPhoto`). `pubspec.yaml`: `image: ^4.13.1` (WebP
+encode lewat `WebPEncoder().encode`, bukan `encodeWebp`).
+Verifikasi: analyze bersih, test 119/119 (baru: mask 10 —
+termasuk regresi kapsul eksak; engine 7 — JPEG asli, isolate,
+PNG, WebP->jpg, masker kosong, byte rusak; store 4 — simpan +
+tong sampah, batch 3 foto, batch foto rusak, batch dibatalkan;
+visual 3 — foto sintetis 1200x900: stempel+logo hilang, putih
+tersisa 0, piksel terputih di area stempel 98 dari ~245).
+**WAJIB uji di HP asli setelah Aluna build**: (1) buka foto
+kerja → Hapus Tulisan → coret stempel koordinat/tanggal →
+pratinjau → Simpan → tulisan hilang bersih, foto asli ada di Tong
+Sampah; (2) kotak logo besar (kasus jarang) → hasil bercak halus
+yang masih bisa diterima; (3) batch di album kecil dulu → "N
+berhasil, M gagal", batal di tengah jalan → foto yang sudah
+diproses tersimpan, sisanya utuh; (4) album 400 foto: batch
+berjalan tanpa FC/OOM (satu foto dalam satu waktu); (5) Kotlin
+`writeEditedPhoto` — kompilasi pertama di build Aluna (analyze
+tidak mengetik Kotlin).
