@@ -100,8 +100,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       final res = await Navigator.push<PlaceResult>(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              const SearchScreen(hint: 'Cari lokasi jadwal'),
+          builder: (_) => SearchScreen(
+            hint: 'Cari lokasi jadwal',
+            near: widget.engine.realPoint,
+          ),
         ),
       );
       if (res == null || !mounted) return;

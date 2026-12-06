@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import 'geo.dart';
+
 /// Geocoding gratis via Nominatim (OpenStreetMap) — tanpa API key.
 /// Kebijakan Nominatim: wajib mengirim User-Agent yang jelas.
 class GeocodingService {
@@ -13,8 +15,18 @@ class GeocodingService {
 
   GeocodingService({http.Client? client}) : _client = client ?? http.Client();
 
-  /// Cari alamat / nama tempat. Mengembalikan daftar hasil (maks 5).
-  Future<List<PlaceResult>> search(String query) async {
+  /// Cari alamat / nama tempat.
+  ///
+  /// Bila [near] diisi (biasanya lokasi asli HP saat ini), hasil diberi
+  /// bias wilayah di sekitar titik itu lalu diurutkan dari yang TERDEKAT
+  /// ke yang jauh — mirip aplikasi peta. [near] tidak membatasi hasil,
+  /// jadi tempat yang jauh tetap muncul di bawah sebagai cakupan luas.
+  /// [limit] jumlah maksimum hasil yang dikembalikan.
+  Future<List<PlaceResult>> search(
+    String query, {
+    LatLng? near,
+    int limit = 8,
+  }) async {
     final q = query.trim();
     if (q.isEmpty) return [];
     // Bila pengguna mengetik koordinat langsung ("-6.17, 106.82"),
@@ -27,31 +39,51 @@ class GeocodingService {
               'Koordinat ${asCoord.latitude.toStringAsFixed(6)}, '
               '${asCoord.longitude.toStringAsFixed(6)}',
           point: asCoord,
+          distanceMeters: near == null ? null : haversineMeters(near, asCoord),
         ),
       ];
     }
-    final uri = Uri.https(_host, '/search', {
+    final params = <String, String>{
       'format': 'jsonv2',
       'q': q,
       'addressdetails': '1',
-      'limit': '5',
+      'limit': '$limit',
       'accept-language': 'id',
-    });
+    };
+    if (near != null) {
+      // Bias ke sekitar lokasi saat ini (±0,75° ≈ 80 km) tetapi
+      // bounded=0 supaya hasil di luar area itu tetap ikut.
+      const d = 0.75;
+      params['viewbox'] =
+          '${near.longitude - d},${near.latitude + d},'
+          '${near.longitude + d},${near.latitude - d}';
+      params['bounded'] = '0';
+    }
+    final uri = Uri.https(_host, '/search', params);
     final res = await _client
         .get(uri, headers: _headers)
         .timeout(const Duration(seconds: 15));
     if (res.statusCode != 200) return [];
     final list = jsonDecode(res.body) as List;
-    return list.map((e) {
+    final results = list.map((e) {
       final m = e as Map<String, dynamic>;
+      final point = LatLng(
+        double.parse(m['lat'] as String),
+        double.parse(m['lon'] as String),
+      );
       return PlaceResult(
         displayName: (m['display_name'] as String?) ?? q,
-        point: LatLng(
-          double.parse(m['lat'] as String),
-          double.parse(m['lon'] as String),
-        ),
+        point: point,
+        distanceMeters: near == null ? null : haversineMeters(near, point),
       );
     }).toList();
+    if (near != null) {
+      // Terdekat dulu, lalu makin jauh.
+      results.sort(
+        (a, b) => (a.distanceMeters ?? 0).compareTo(b.distanceMeters ?? 0),
+      );
+    }
+    return results;
   }
 
   /// Alamat untuk satu koordinat (reverse geocoding).
@@ -92,5 +124,13 @@ class GeocodingService {
 class PlaceResult {
   final String displayName;
   final LatLng point;
-  const PlaceResult({required this.displayName, required this.point});
+
+  /// Jarak (meter) dari lokasi pengguna saat pencarian, bila diketahui.
+  final double? distanceMeters;
+
+  const PlaceResult({
+    required this.displayName,
+    required this.point,
+    this.distanceMeters,
+  });
 }

@@ -21,6 +21,9 @@ import 'search_screen.dart';
 /// titik lokasi asli berhalo, panel bawah berupa bottom sheet yang
 /// bisa dilipat (tertutup: Lokasi Target + Mulai; terbuka: detail
 /// lengkap). Semua bentuk membulat (Revisi 10).
+///
+/// Revisi 20: peta default langsung berpusat ke lokasi asli HP saat ini,
+/// dan pencarian lokasi mengurutkan hasil dari yang terdekat.
 class HomeScreen extends StatefulWidget {
   final MovementEngine engine;
   final AppStore store;
@@ -54,6 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _busy = false;
   bool _joystickOn = false;
   bool _sheetExpanded = false;
+  bool _mapReady = false;
+  LatLng? _pendingCenter;
   double _sheetMinSize = 0.25;
 
   MovementEngine get _engine => widget.engine;
@@ -62,7 +67,19 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _refreshMockAppStatus();
-    _engine.refreshRealPosition().then((_) => _loadCurrentAddress());
+    // Revisi 20: peta default mengikuti lokasi asli HP. Bila posisi
+    // sudah didapat sebelum peta siap, simpan dulu lalu pusatkan saat
+    // peta selesai dibuat (onMapReady).
+    _engine.refreshRealPosition().then((p) {
+      if (!mounted) return;
+      _loadCurrentAddress();
+      if (p == null) return;
+      if (_mapReady) {
+        _mapController.move(p, 16);
+      } else {
+        _pendingCenter = p;
+      }
+    });
     _engine.addListener(_onEngineChanged);
     _engine.setJoystickHandlerSafe();
     _sheetController.addListener(_onSheetSizeChanged);
@@ -367,8 +384,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 FlutterMap(
                   mapController: _mapController,
                   options: MapOptions(
-                    initialCenter: _initialCenter,
-                    initialZoom: 15,
+                    // Revisi 20: mulai di lokasi asli bila sudah ada,
+                    // kalau belum pakai titik cadangan Jakarta.
+                    initialCenter: _engine.realPoint ?? _initialCenter,
+                    initialZoom: 16,
+                    onMapReady: () {
+                      _mapReady = true;
+                      final p = _pendingCenter ?? _engine.realPoint;
+                      _pendingCenter = null;
+                      if (p != null) _mapController.move(p, 16);
+                    },
                     onTap: (tapPosition, point) => _selectPoint(point),
                   ),
                   children: [
@@ -461,7 +486,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 await Navigator.push<PlaceResult>(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const SearchScreen(),
+                                // Revisi 20: teruskan lokasi asli supaya
+                                // hasil cari terdekat muncul lebih dulu.
+                                builder: (_) =>
+                                    SearchScreen(near: _engine.realPoint),
                               ),
                             );
                             if (res != null) {

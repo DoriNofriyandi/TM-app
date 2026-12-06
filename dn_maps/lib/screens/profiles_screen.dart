@@ -80,7 +80,10 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       final res = await Navigator.push<PlaceResult>(
         context,
         MaterialPageRoute(
-          builder: (_) => const SearchScreen(hint: 'Cari lokasi profil'),
+          builder: (_) => SearchScreen(
+            hint: 'Cari lokasi profil',
+            near: widget.engine.realPoint,
+          ),
         ),
       );
       if (res == null) return;
