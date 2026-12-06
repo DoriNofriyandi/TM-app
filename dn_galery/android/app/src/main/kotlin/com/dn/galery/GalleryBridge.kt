@@ -45,6 +45,7 @@ class GalleryBridge(private val context: Context) {
         const val TRASH_DIR = ".trash"
         const val TRASH_MANIFEST = "trash.json"
         const val BACKUP_MANIFEST = "albums.json"
+        const val ALBUM_REGISTRY = "album_registry.json"
         const val TRASH_RETENTION_DAYS = 30L
 
         private val IMAGE_MIME = mapOf(
@@ -218,10 +219,16 @@ class GalleryBridge(private val context: Context) {
      * perangkat, kesalahan dicatat dan init tetap jalan — .nomedia
      * yang gagal hanya berarti foto mungkin terlihat di galeri sistem,
      * bukan alasan memblokir aplikasi.
+     *
+     * @return true bila baris .nomedia ada/dibuat. Pemeriksaan memakai
+     *   URI hasil insert, BUKAN query ulang: di sebagian perangkat
+     *   MediaStore menyembunyikan baris berawalan titik dari query,
+     *   padahal insert-nya berhasil (dulu ini membuat createAlbum
+     *   selalu dianggap gagal).
      */
-    private fun ensureNomedia(relativePath: String) {
+    private fun ensureNomedia(relativePath: String): Boolean {
         try {
-            if (queryNomedia(relativePath).isNotEmpty()) return
+            if (queryNomedia(relativePath).isNotEmpty()) return true
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, ".nomedia")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
@@ -233,7 +240,7 @@ class GalleryBridge(private val context: Context) {
             val uri = resolver.insert(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 values,
-            ) ?: return
+            ) ?: return false
             try {
                 // File 0-byte: cukup buka lalu tutup stream-nya.
                 resolver.openOutputStream(uri)?.use { it.write(ByteArray(0)) }
@@ -246,8 +253,11 @@ class GalleryBridge(private val context: Context) {
                 }
                 resolver.update(uri, done, null, null)
             }
+            // Insert sukses = jangkar ada, walau query tidak melihatnya.
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "ensureNomedia gagal di $relativePath: ${e.message}")
+            return false
         }
     }
 
@@ -261,16 +271,98 @@ class GalleryBridge(private val context: Context) {
     }
 
     // ------------------------------------------------------------------
+    // Registry album (penyimpanan privat aplikasi)
+    // ------------------------------------------------------------------
+    //
+    // MediaStore TIDAK selalu mengembalikan baris berawalan titik
+    // (mis. .nomedia) saat di-query, walau insert-nya berhasil. Kalau
+    // daftar album hanya bersandar pada baris MediaStore, album kosong
+    // bisa hilang selamanya di perangkat seperti itu. Registry kecil
+    // ini menyimpan nama album yang dibuat/di-rename/di-restore user,
+    // jadi album kosong tetap tampil; foto tetap ditemukan lewat
+    // MediaStore dan registry hanya MENAMBAH album yang belum terlihat.
+    //
+    // Registry sengaja di penyimpanan privat (context.filesDir), bukan
+    // di vault publik: MediaStore.Files menolak RELATIVE_PATH Pictures,
+    // dan file tersembunyi di vault justru ikut kena masalah query yang
+    // sama. Kalau aplikasi di-uninstall, registry hilang; foto dan
+    // .nomedia tetap ada, jadi album berisi foto tetap ditemukan lagi.
+
+    private fun albumRegistryFile(): File = File(context.filesDir, ALBUM_REGISTRY)
+
+    private fun readAlbumRegistry(): MutableList<String> {
+        val file = albumRegistryFile()
+        if (!file.exists()) return mutableListOf()
+        return try {
+            val text = file.readText()
+            if (text.isBlank()) return mutableListOf()
+            val arr = JSONArray(text)
+            val out = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val name = sanitizeAlbum(arr.optString(i))
+                if (name != TRASH_DIR && !out.contains(name)) out.add(name)
+            }
+            out
+        } catch (e: Exception) {
+            Log.w(TAG, "baca registry album gagal: ${e.message}")
+            mutableListOf()
+        }
+    }
+
+    private fun writeAlbumRegistry(names: List<String>): Boolean {
+        return try {
+            val arr = JSONArray()
+            names.distinct().forEach { arr.put(it) }
+            albumRegistryFile().writeText(arr.toString())
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "tulis registry album gagal: ${e.message}")
+            false
+        }
+    }
+
+    /** Daftarkan album; true bila album sudah/berhasil tersimpan. */
+    private fun registerAlbum(name: String): Boolean {
+        val clean = sanitizeAlbum(name)
+        if (clean == TRASH_DIR) return false
+        val names = readAlbumRegistry()
+        if (names.contains(clean)) return true
+        names.add(clean)
+        return writeAlbumRegistry(names)
+    }
+
+    private fun unregisterAlbum(name: String) {
+        val clean = sanitizeAlbum(name)
+        val names = readAlbumRegistry()
+        if (names.remove(clean)) writeAlbumRegistry(names)
+    }
+
+    private fun renameAlbumInRegistry(oldName: String, newName: String) {
+        val cleanOld = sanitizeAlbum(oldName)
+        val cleanNew = sanitizeAlbum(newName)
+        if (cleanOld == cleanNew) return
+        val names = readAlbumRegistry()
+        var changed = false
+        for (i in names.indices) {
+            if (names[i] == cleanOld) {
+                names[i] = cleanNew
+                changed = true
+            }
+        }
+        if (changed) writeAlbumRegistry(names)
+    }
+
+    // ------------------------------------------------------------------
     // Daftar album + tong sampah
     // ------------------------------------------------------------------
 
     /**
-     * Daftar album + foto. Album kosong tetap muncul: folder album
-     * ditemukan dari SEMUA baris vault (termasuk jangkar .nomedia),
-     * lalu .nomedia disaring keluar dari daftar foto. Dulu daftar ini
-     * dibangun dari [queryImages] yang menyaring .nomedia, sehingga
-     * album baru (yang isinya baru .nomedia) tidak pernah terlihat
-     * sampai ada foto sungguhan dipindahkan ke dalamnya.
+     * Daftar album + foto. Album kosong tetap muncul dari dua sumber:
+     * (1) SEMUA baris vault (termasuk jangkar .nomedia), dan
+     * (2) registry album privat yang diisi createAlbum/rename/restore.
+     * Sumber (2) penting karena MediaStore bisa menyembunyikan baris
+     * berawalan titik dari query, sehingga album kosong hanya terlihat
+     * lewat registry. .nomedia selalu disaring keluar dari daftar foto.
      */
     fun listVaultJson(): String {
         val items = queryAllVaultRows()
@@ -283,6 +375,13 @@ class GalleryBridge(private val context: Context) {
             if (first == TRASH_DIR) continue
             val photos = byAlbum.getOrPut(first) { mutableListOf() }
             if (item.displayName != ".nomedia") photos.add(item)
+        }
+        // Album dari registry tetap tampil walau baris .nomedia-nya
+        // tidak dikembalikan MediaStore (lihat catatan registry).
+        for (name in readAlbumRegistry()) {
+            val clean = sanitizeAlbum(name)
+            if (clean == TRASH_DIR) continue
+            byAlbum.getOrPut(clean) { mutableListOf() }
         }
         val albums = JSONArray()
         for ((name, photos) in byAlbum) {
@@ -371,21 +470,36 @@ class GalleryBridge(private val context: Context) {
     // ------------------------------------------------------------------
 
     /**
-     * Buat album baru: jangkarnya baris .nomedia di folder album.
+     * Buat album baru: daftarkan namanya + pasang jangkar .nomedia.
      *
-     * Berbeda dengan init (yang menelan kegagalan .nomedia supaya
-     * aplikasi tetap jalan), ini aksi user — kalau .nomedia tidak
-     * ada setelah dicoba dibuat, lempar error yang jelas supaya UI
-     * melaporkannya, bukan diam-diam berpura-pura album sudah dibuat.
-     * (MainActivity meneruskan lemparan ini sebagai GALERY_ERROR ke
-     * Dart; GalleryStore.createAlbum menampilkannya di lastError.)
+     * Verifikasi jangkar memakai hasil insert [ensureNomedia], BUKAN
+     * query ulang. Di perangkat yang menyembunyikan baris berawalan
+     * titik dari query, query ulang selalu kosong sehingga album
+     * kosong dulu tidak pernah bisa dibuat. Album tetap didaftarkan
+     * di registry supaya langsung muncul (0 foto) walau jangkarnya
+     * tak terlihat; foto yang nanti dipindah ke dalamnya tetap
+     * membuat baris MediaStore biasa.
+     *
+     * Error hanya dilempar kalau jangkar gagal DAN registry gagal
+     * ditulis (mis. penyimpanan privat penuh) — kegagalan nyata,
+     * bukan sekadar baris tersembunyi. MainActivity meneruskannya
+     * sebagai GALERY_ERROR; GalleryStore menampilkannya di lastError.
      */
     fun createAlbum(name: String) {
-        val path = albumRelativePath(name)
-        ensureNomedia(path)
-        if (queryNomedia(path).isEmpty()) {
+        val clean = sanitizeAlbum(name)
+        val path = albumRelativePath(clean)
+        val anchored = ensureNomedia(path)
+        val registered = registerAlbum(clean)
+        if (!anchored && !registered) {
             throw IllegalStateException(
                 "Album tidak bisa dibuat di perangkat ini",
+            )
+        }
+        if (!anchored) {
+            Log.w(
+                TAG,
+                "jangkar .nomedia tidak terlihat untuk $clean; " +
+                    "album tetap terdaftar",
             )
         }
     }
@@ -402,6 +516,8 @@ class GalleryBridge(private val context: Context) {
         for (item in queryNomedia(oldPath)) {
             updateRelativePath(item.uri, newPath)
         }
+        // Album kosong hanya hidup di registry — ikut ganti nama.
+        renameAlbumInRegistry(cleanOld, cleanNew)
         // Entri tong sampah dari album lama ikut ganti nama.
         val manifest = readTrashManifest()
         var changed = false
@@ -474,6 +590,8 @@ class GalleryBridge(private val context: Context) {
         for (item in queryNomedia(path)) {
             resolver.delete(item.uri, null, null)
         }
+        // Album kosong hanya hidup di registry — hapus juga.
+        unregisterAlbum(clean)
     }
 
     // ------------------------------------------------------------------
@@ -703,6 +821,12 @@ class GalleryBridge(private val context: Context) {
                 if (!albums.contains(first)) albums.add(first)
                 if (item.displayName != ".nomedia") photos.add(item)
             }
+            // Album kosong yang hanya ada di registry ikut di-backup.
+            for (name in readAlbumRegistry()) {
+                val clean = sanitizeAlbum(name)
+                if (clean == TRASH_DIR) continue
+                if (!albums.contains(clean)) albums.add(clean)
+            }
         }
         val tmpZip = File(context.cacheDir, "dn-galery-backup.zip")
         ZipOutputStream(tmpZip.outputStream().buffered()).use { zip ->
@@ -774,6 +898,7 @@ class GalleryBridge(private val context: Context) {
                                 for (i in 0 until names.length()) {
                                     val album = sanitizeAlbum(names.optString(i))
                                     ensureNomedia(albumRelativePath(album))
+                                    registerAlbum(album)
                                     if (seenAlbums.add(album)) albumsRestored++
                                 }
                             }
@@ -831,6 +956,7 @@ class GalleryBridge(private val context: Context) {
                                         }
                                         resolver.update(destUri, done, null, null)
                                     }
+                                    registerAlbum(album)
                                     photosRestored++
                                     if (seenAlbums.add(album)) albumsRestored++
                                 }
