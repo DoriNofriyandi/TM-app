@@ -113,6 +113,24 @@ void main() {
       );
     });
 
+    test('.nomedia dan file non-foto tidak muncul sebagai foto', () async {
+      await store.createAlbum('A');
+      await backend.addPhotos('A', [
+        PickedPhoto(displayName: 'a.jpg', bytes: _photoBytes(1)),
+      ]);
+      // File .nomedia sudah dibuat otomatis di folder album; tambah
+      // juga file non-foto. Keduanya harus tetap tidak terhitung.
+      expect(
+        await File(p.join(backend.root.path, 'A', '.nomedia')).exists(),
+        isTrue,
+      );
+      await File(p.join(backend.root.path, 'A', 'catatan.txt'))
+          .writeAsString('bukan foto');
+      await store.refresh();
+      expect(store.albumByName('A')!.count, 1);
+      expect(store.albumByName('A')!.photos.first.name, 'a.jpg');
+    });
+
     test('nama file duplikat di album yang sama diberi nomor', () async {
       await store.createAlbum('A');
       await backend.addPhotos('A', [

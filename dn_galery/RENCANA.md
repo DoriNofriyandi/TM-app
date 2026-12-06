@@ -23,7 +23,14 @@ albumnya sendiri, terpisah dari galeri utama.
   BUKAN di penyimpanan privat aplikasi — karena penyimpanan privat ikut
   terhapus saat aplikasi di-uninstall.
 - Folder diberi file **.nomedia** supaya galeri sistem tidak menampilkan
-  foto-foto ini (tetap tersembunyi dari galeri utama).
+  foto-foto ini (tetap tersembunyi dari galeri utama). .nomedia dibuat
+  lewat `MediaStore.Images` (bukan `MediaStore.Files` — Files hanya
+  mengizinkan Download/Documents dan melempar error untuk Pictures,
+  yang dulu membuat aplikasi crash saat startup 2026-12-06).
+- Manifest tong sampah (`trash.json`) tinggal di **penyimpanan privat
+  aplikasi** (path_provider), BUKAN di vault publik — alasannya sama
+  (Files menolak Pictures). Kalau aplikasi di-uninstall, manifest
+  ikut hilang, tapi foto di `.trash` tetap ada di folder publik.
 - Tulis ke folder publik memakai MediaStore/SAF sesuai aturan Android
   (Android 13+). Hapus foto asli dari galeri memakai MediaStore delete
   (di kebanyakan HP foto masuk tong sampah 30 hari — sampaikan ini di

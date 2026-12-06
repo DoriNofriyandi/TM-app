@@ -6,15 +6,26 @@
 //  - folder vault = Pictures/DN Galery/ (folder publik, bukan
 //    penyimpanan privat aplikasi — foto selamat dari uninstall)
 //  - .nomedia di root vault & tiap album supaya galeri sistem tidak
-//    menampilkan foto-foto ini
+//    menampilkan foto-foto ini (dibuat bridge lewat MediaStore.Images)
+//  - manifest trash.json tinggal di penyimpanan privat aplikasi
+//    (path_provider getApplicationDocumentsDirectory, dikirim ke
+//    bridge saat init) — BUKAN di vault, karena MediaStore.Files
+//    menolak RELATIVE_PATH Pictures
 //  - hapus foto asli dari galeri lewat MediaStore.createDeleteRequest
 //    (dialog persetujuan sistem Android)
+//
+// Init vault tidak boleh menggagalkan layar album: kalau .nomedia
+// gagal dibuat di suatu perangkat, aplikasi tetap jalan (foto hanya
+// mungkin terlihat di galeri sistem).
 //
 // Operasi ini HANYA bisa diverifikasi di HP asli, bukan di test.
 // Test memakai [FileVaultBackend].
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'gallery_store.dart' show PlatformDeleteDeclined;
 import 'models.dart';
@@ -23,10 +34,33 @@ import 'vault_backend.dart';
 class MediaStoreVaultBackend implements VaultBackend {
   static const MethodChannel _channel = MethodChannel('dn_galery/media');
 
+  /// Mengambil folder dokumen aplikasi (path_provider). Bisa di-inject
+  /// di test supaya tidak butuh JNI Android.
+  final Future<Directory> Function() _documentsDir;
+
+  MediaStoreVaultBackend({Future<Directory> Function()? documentsDir})
+      : _documentsDir = documentsDir ?? getApplicationDocumentsDirectory;
+
   @override
   Future<void> init() async {
-    await _channel.invokeMethod<void>('init');
-    await purgeExpiredTrash();
+    // Path manifest tong sampah (penyimpanan privat). Kalau gagal
+    // dihitung, bridge jatuh ke context.filesDir sendiri.
+    String? manifestPath;
+    try {
+      final docs = await _documentsDir();
+      manifestPath = p.join(docs.path, kTrashManifestFile);
+    } catch (_) {}
+    final args = <String, Object>{};
+    if (manifestPath != null) args['trashManifestPath'] = manifestPath;
+    try {
+      await _channel.invokeMethod<void>('init', args);
+    } catch (_) {
+      // Init vault tidak boleh menggagalkan layar album: .nomedia
+      // yang gagal dibuat pun aplikasi tetap jalan.
+    }
+    try {
+      await purgeExpiredTrash();
+    } catch (_) {}
   }
 
   @override

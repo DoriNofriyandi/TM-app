@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Log
 import java.io.File
 import java.io.FileInputStream
 import java.util.zip.ZipEntry
@@ -26,11 +27,20 @@ import org.json.JSONObject
  *
  * Tong sampah: foto yang dihapus dipindah ke
  * Pictures/DN Galery/.trash/<Album>/ + entri di manifest trash.json
- * (root vault). Item lebih dari 30 hari dibersihkan otomatis.
+ * (penyimpanan privat aplikasi — BUKAN di vault publik, karena
+ * MediaStore.Files menolak RELATIVE_PATH Pictures dan hanya
+ * mengizinkan Download/Documents; insert seperti itu melempar
+ * IllegalArgumentException dan dulu membuat aplikasi crash saat
+ * startup). Item lebih dari 30 hari dibersihkan otomatis.
+ *
+ * .nomedia dibuat lewat MediaStore.Images dengan alasan yang sama;
+ * kalau pembuatannya gagal di suatu perangkat, init tetap jalan —
+ * foto hanya mungkin terlihat di galeri sistem.
  */
 class GalleryBridge(private val context: Context) {
 
     companion object {
+        private const val TAG = "GalleryBridge"
         const val VAULT_PATH = "Pictures/DN Galery"
         const val TRASH_DIR = ".trash"
         const val TRASH_MANIFEST = "trash.json"
@@ -95,7 +105,15 @@ class GalleryBridge(private val context: Context) {
         val dataPath: String?,
     )
 
-    private fun queryImages(relativePath: String?): List<MediaItem> {
+    /**
+     * Query gambar di koleksi Images dengan seleksi bebas.
+     * Satu-satunya tempat yang membaca cursor Images — dipakai
+     * [queryImages] dan [queryNomedia].
+     */
+    private fun queryImagesWhere(
+        selection: String,
+        args: Array<String>,
+    ): List<MediaItem> {
         val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
@@ -105,13 +123,6 @@ class GalleryBridge(private val context: Context) {
             MediaStore.Images.Media.DATE_MODIFIED,
             MediaStore.Images.Media.DATA,
         )
-        val (selection, args) = if (relativePath == null) {
-            MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?" to
-                arrayOf("$VAULT_PATH/%")
-        } else {
-            MediaStore.Images.Media.RELATIVE_PATH + " = ?" to
-                arrayOf(relativePath)
-        }
         val out = mutableListOf<MediaItem>()
         resolver.query(uri, projection, selection, args, null)?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -141,50 +152,32 @@ class GalleryBridge(private val context: Context) {
         return out
     }
 
-    private fun queryFiles(
-        displayName: String,
-        relativePath: String,
-    ): List<MediaItem> {
-        val uri = MediaStore.Files.getContentUri("external")
-        val projection = arrayOf(
-            MediaStore.Files.FileColumns._ID,
-            MediaStore.Files.FileColumns.DISPLAY_NAME,
-            MediaStore.Files.FileColumns.RELATIVE_PATH,
-            MediaStore.Files.FileColumns.SIZE,
-            MediaStore.Files.FileColumns.DATE_MODIFIED,
-            MediaStore.Files.FileColumns.DATA,
-        )
-        val selection = MediaStore.Files.FileColumns.DISPLAY_NAME + " = ? AND " +
-            MediaStore.Files.FileColumns.RELATIVE_PATH + " = ?"
-        val args = arrayOf(displayName, relativePath)
-        val out = mutableListOf<MediaItem>()
-        resolver.query(uri, projection, selection, args, null)?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
-            val nameCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
-            val pathCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.RELATIVE_PATH)
-            val sizeCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
-            val modCol =
-                cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
-            val dataCol = cursor.getColumnIndex(MediaStore.Files.FileColumns.DATA)
-            while (cursor.moveToNext()) {
-                val id = cursor.getLong(idCol)
-                out.add(
-                    MediaItem(
-                        id = id,
-                        uri = ContentUris.withAppendedId(uri, id),
-                        displayName = cursor.getString(nameCol) ?: displayName,
-                        relativePath = cursor.getString(pathCol) ?: "",
-                        size = cursor.getLong(sizeCol),
-                        modifiedMillis = cursor.getLong(modCol) * 1000,
-                        dataPath = if (dataCol >= 0) cursor.getString(dataCol) else null,
-                    ),
-                )
-            }
+    /**
+     * Daftar foto di satu folder vault (atau seluruh vault bila
+     * [relativePath] null). File ".nomedia" SELALU disaring keluar —
+     * sejak .nomedia dibuat lewat koleksi Images, tanpa filter ini
+     * ia akan muncul sebagai "foto" di album.
+     */
+    private fun queryImages(relativePath: String?): List<MediaItem> {
+        val (selection, args) = if (relativePath == null) {
+            MediaStore.Images.Media.RELATIVE_PATH + " LIKE ? AND " +
+                MediaStore.Images.Media.DISPLAY_NAME + " != ?" to
+                arrayOf("$VAULT_PATH/%", ".nomedia")
+        } else {
+            MediaStore.Images.Media.RELATIVE_PATH + " = ? AND " +
+                MediaStore.Images.Media.DISPLAY_NAME + " != ?" to
+                arrayOf(relativePath, ".nomedia")
         }
-        return out
+        return queryImagesWhere(selection, args)
+    }
+
+    /** Cari file .nomedia di satu folder vault (koleksi Images). */
+    private fun queryNomedia(relativePath: String): List<MediaItem> {
+        return queryImagesWhere(
+            MediaStore.Images.Media.DISPLAY_NAME + " = ? AND " +
+                MediaStore.Images.Media.RELATIVE_PATH + " = ?",
+            arrayOf(".nomedia", relativePath),
+        )
     }
 
     private fun itemToJson(item: MediaItem): JSONObject = JSONObject().apply {
@@ -198,29 +191,57 @@ class GalleryBridge(private val context: Context) {
     // .nomedia + init
     // ------------------------------------------------------------------
 
+    /**
+     * Pastikan ada file .nomedia di [relativePath] supaya galeri sistem
+     * tidak menampilkan foto vault.
+     *
+     * PENTING: dibuat lewat koleksi MediaStore.Images, BUKAN Files —
+     * koleksi Files hanya mengizinkan Download/Documents sebagai
+     * direktori utama, dan insert dengan RELATIVE_PATH Pictures
+     * melempar IllegalArgumentException ("Primary directory Pictures
+     * not allowed...") yang dulu membuat aplikasi crash saat startup.
+     *
+     * Fungsi ini TIDAK PERNAH melempar: kalau insert gagal di suatu
+     * perangkat, kesalahan dicatat dan init tetap jalan — .nomedia
+     * yang gagal hanya berarti foto mungkin terlihat di galeri sistem,
+     * bukan alasan memblokir aplikasi.
+     */
     private fun ensureNomedia(relativePath: String) {
-        if (queryFiles(".nomedia", relativePath).isNotEmpty()) return
-        val values = ContentValues().apply {
-            put(MediaStore.Files.FileColumns.DISPLAY_NAME, ".nomedia")
-            put(MediaStore.Files.FileColumns.MIME_TYPE, "application/octet-stream")
-            put(MediaStore.Files.FileColumns.RELATIVE_PATH, relativePath)
+        try {
+            if (queryNomedia(relativePath).isNotEmpty()) return
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, ".nomedia")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, relativePath)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.IS_PENDING, 1)
+                }
+            }
+            val uri = resolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            ) ?: return
+            try {
+                // File 0-byte: cukup buka lalu tutup stream-nya.
+                resolver.openOutputStream(uri)?.use { it.write(ByteArray(0)) }
+            } catch (e: Exception) {
+                Log.w(TAG, "tulis .nomedia gagal di $relativePath: ${e.message}")
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Files.FileColumns.IS_PENDING, 1)
+                val done = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                resolver.update(uri, done, null, null)
             }
-        }
-        val uri = resolver.insert(
-            MediaStore.Files.getContentUri("external"),
-            values,
-        ) ?: return
-        resolver.openOutputStream(uri)?.use { it.write(ByteArray(0)) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val done = ContentValues().apply {
-                put(MediaStore.Files.FileColumns.IS_PENDING, 0)
-            }
-            resolver.update(uri, done, null, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "ensureNomedia gagal di $relativePath: ${e.message}")
         }
     }
 
+    /**
+     * Init vault: .nomedia di root + folder .trash. Tidak pernah
+     * melempar — [ensureNomedia] menelan kegagalannya sendiri.
+     */
     fun init() {
         ensureNomedia("$VAULT_PATH/")
         ensureNomedia("$VAULT_PATH/$TRASH_DIR/")
@@ -262,48 +283,48 @@ class GalleryBridge(private val context: Context) {
     }.toString()
 
     // ------------------------------------------------------------------
-    // Manifest tong sampah (trash.json di root vault)
+    // Manifest tong sampah (trash.json di penyimpanan privat aplikasi)
     // ------------------------------------------------------------------
+    //
+    // DULU trash.json disimpan di root vault via MediaStore.Files —
+    // itu yang melempar "Primary directory Pictures not allowed" dan
+    // membuat aplikasi crash saat startup. Sekarang manifest tinggal
+    // di penyimpanan privat aplikasi (File API biasa, tanpa MediaStore):
+    // path-nya dikirim dari Dart (path_provider
+    // getApplicationDocumentsDirectory) lewat setTrashManifestPath(),
+    // atau jatuh ke context.filesDir bila tidak dikirim.
+    //
+    // Konsekuensi: kalau aplikasi di-uninstall, manifest ikut hilang,
+    // tapi FOTO di .trash tetap ada di folder publik Pictures/DN
+    // Galery/.trash/ (hanya entrinya yang hilang). Foto album tidak
+    // terpengaruh sama sekali. Skema JSON tidak berubah.
+
+    private var trashManifestFile: File? = null
+
+    fun setTrashManifestPath(path: String) {
+        trashManifestFile = File(path)
+    }
+
+    private fun trashManifest(): File =
+        trashManifestFile ?: File(context.filesDir, TRASH_MANIFEST)
 
     private fun readTrashManifest(): JSONArray {
-        val found = queryFiles(TRASH_MANIFEST, "$VAULT_PATH/")
-        if (found.isEmpty()) return JSONArray()
+        val file = trashManifest()
+        if (!file.exists()) return JSONArray()
         return try {
-            resolver.openInputStream(found.first().uri)?.use { stream ->
-                val text = stream.bufferedReader().readText()
-                if (text.isBlank()) JSONArray() else JSONArray(text)
-            } ?: JSONArray()
+            val text = file.readText()
+            if (text.isBlank()) JSONArray() else JSONArray(text)
         } catch (e: Exception) {
+            Log.w(TAG, "baca trash.json gagal: ${e.message}")
             JSONArray()
         }
     }
 
     private fun writeTrashManifest(arr: JSONArray) {
-        val found = queryFiles(TRASH_MANIFEST, "$VAULT_PATH/")
-        val bytes = arr.toString().toByteArray(Charsets.UTF_8)
-        if (found.isNotEmpty()) {
-            val uri = found.first().uri
-            resolver.openOutputStream(uri, "wt")?.use { it.write(bytes) }
-            return
-        }
-        val values = ContentValues().apply {
-            put(MediaStore.Files.FileColumns.DISPLAY_NAME, TRASH_MANIFEST)
-            put(MediaStore.Files.FileColumns.MIME_TYPE, "application/json")
-            put(MediaStore.Files.FileColumns.RELATIVE_PATH, "$VAULT_PATH/")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Files.FileColumns.IS_PENDING, 1)
-            }
-        }
-        val uri = resolver.insert(
-            MediaStore.Files.getContentUri("external"),
-            values,
-        ) ?: return
-        resolver.openOutputStream(uri)?.use { it.write(bytes) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val done = ContentValues().apply {
-                put(MediaStore.Files.FileColumns.IS_PENDING, 0)
-            }
-            resolver.update(uri, done, null, null)
+        try {
+            trashManifest().writeText(arr.toString())
+        } catch (e: Exception) {
+            Log.w(TAG, "tulis trash.json gagal: ${e.message}")
         }
     }
 
@@ -340,7 +361,7 @@ class GalleryBridge(private val context: Context) {
         for (item in queryImages(oldPath)) {
             updateRelativePath(item.uri, newPath)
         }
-        for (item in queryFiles(".nomedia", oldPath)) {
+        for (item in queryNomedia(oldPath)) {
             updateRelativePath(item.uri, newPath)
         }
         // Entri tong sampah dari album lama ikut ganti nama.
@@ -412,7 +433,7 @@ class GalleryBridge(private val context: Context) {
         for (item in queryImages(path)) {
             moveToTrash(item, clean)
         }
-        for (item in queryFiles(".nomedia", path)) {
+        for (item in queryNomedia(path)) {
             resolver.delete(item.uri, null, null)
         }
     }
@@ -573,26 +594,42 @@ class GalleryBridge(private val context: Context) {
         writeTrashManifest(JSONArray())
     }
 
+    /**
+     * Hapus item tong sampah yang sudah lewat 30 hari. Tidak pernah
+     * melempar — dipanggil saat init, jadi kegagalan di sini tidak
+     * boleh menggagalkan layar album.
+     */
     fun purgeExpiredTrash(): Int {
-        val manifest = readTrashManifest()
-        val now = System.currentTimeMillis()
-        var purged = 0
-        var i = manifest.length() - 1
-        while (i >= 0) {
-            val obj = manifest.getJSONObject(i)
-            val deletedAt = obj.optLong("deletedAt", 0)
-            val ageDays = (now - deletedAt) / (24 * 60 * 60 * 1000)
-            if (ageDays >= TRASH_RETENTION_DAYS) {
-                val item = queryImages(trashRelativePath(obj.optString("originalAlbum")))
-                    .firstOrNull { it.displayName == obj.optString("name") }
-                if (item != null) resolver.delete(item.uri, null, null)
-                manifest.remove(i)
-                purged++
+        return try {
+            val manifest = readTrashManifest()
+            val now = System.currentTimeMillis()
+            var purged = 0
+            var i = manifest.length() - 1
+            while (i >= 0) {
+                val obj = manifest.getJSONObject(i)
+                val deletedAt = obj.optLong("deletedAt", 0)
+                val ageDays = (now - deletedAt) / (24 * 60 * 60 * 1000)
+                if (ageDays >= TRASH_RETENTION_DAYS) {
+                    val item = queryImages(trashRelativePath(obj.optString("originalAlbum")))
+                        .firstOrNull { it.displayName == obj.optString("name") }
+                    if (item != null) {
+                        try {
+                            resolver.delete(item.uri, null, null)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "hapus file sampah gagal: ${e.message}")
+                        }
+                    }
+                    manifest.remove(i)
+                    purged++
+                }
+                i--
             }
-            i--
+            if (purged > 0) writeTrashManifest(manifest)
+            purged
+        } catch (e: Exception) {
+            Log.w(TAG, "purgeExpiredTrash gagal: ${e.message}")
+            0
         }
-        if (purged > 0) writeTrashManifest(manifest)
-        return purged
     }
 
     // ------------------------------------------------------------------

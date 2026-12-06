@@ -197,6 +197,42 @@ pindah ke album (original terhapus dari galeri + masuk trash HP 30
 hari), backup ZIP → hapus aplikasi → install ulang → foto kembali,
 restore dari ZIP.
 
+**BUG startup di HP asli (dilaporkan user 2026-12-06 08:29, screenshot)**:
+aplikasi terbuka tapi daftar album kosong + toast
+`PlatformException(GALERY_ERROR, Primary directory Pictures not
+allowed for content://media/external/file; allowed directories are
+[Download, Documents])`. Akar masalah (dari kode): `GalleryBridge.kt`
+membuat `.nomedia` (~`ensureNomedia`) dan `trash.json` lewat
+`MediaStore.Files` dengan `RELATIVE_PATH "Pictures/DN Galery/..."` —
+koleksi Files Android hanya mengizinkan Download/Documents sebagai
+direktori utama; Pictures hanya menerima gambar via
+`MediaStore.Images`. `init()` yang tidak terlindungi meneruskan
+lemparan itu sebagai GALERY_ERROR ke UI.
+**Perbaikan (2026-12-06, belum di-build ulang)**: (1) `.nomedia`
+dibuat lewat insert `MediaStore.Images` (DISPLAY_NAME ".nomedia",
+MIME image/jpeg, file 0-byte) dan disaring keluar dari semua query
+daftar foto (`DISPLAY_NAME != '.nomedia'`); (2) `trash.json` pindah
+ke penyimpanan privat aplikasi (Dart: path_provider
+`getApplicationDocumentsDirectory`, dikirim ke bridge saat init;
+fallback bridge `context.filesDir`) — skema JSON sama; konsekuensi:
+uninstall menghilangkan manifest, tapi foto di `.trash` tetap ada
+di folder publik; (3) init tahan banting: `ensureNomedia` menelan
+gagalannya sendiri + log, `purgeExpiredTrash` tidak pernah melempar,
+sisi Dart menelan kegagalan channel `init` — layar album tetap
+dimuat walau .nomedia gagal di mana-mana; (4) tidak ada lagi
+pemakaian `MediaStore.Files` di kode (hanya disebut di komentar);
+`MediaStore.Downloads` untuk ekspor ZIP tetap (Download memang
+diizinkan). Verifikasi: analyze bersih, test 21/21 (baru: filter
+.nomedia; init kirim path trash.json privat; init tahan bila bridge
+gagal — album tetap dimuat; round-trip skema JSON manifest).
+**WAJIB uji di HP asli setelah Aluna build**: aplikasi terbuka tanpa
+error GALERY_ERROR; buat album → album muncul; pindah foto → foto
+masuk album; tutup-buka lagi → album tetap ada; hapus aplikasi →
+install ulang → album kembali; foto di album TIDAK muncul di galeri
+sistem (tanda .nomedia bekerja). Catatan: kode Kotlin bridge tidak
+bisa dites di VM (tanpa perangkat Android) — trik insert .nomedia
+lewat Images BELUM terbukti di HP asli.
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.

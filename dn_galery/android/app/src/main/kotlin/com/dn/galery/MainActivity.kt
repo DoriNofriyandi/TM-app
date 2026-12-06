@@ -61,6 +61,12 @@ class MainActivity : FlutterActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "init" -> runOnWorker(result) {
+                    // Path manifest tong sampah (penyimpanan privat,
+                    // dikirim dari Dart via path_provider). Kalau tidak
+                    // dikirim, bridge memakai context.filesDir sendiri.
+                    call.argument<String>("trashManifestPath")?.let {
+                        bridge.setTrashManifestPath(it)
+                    }
                     bridge.init()
                     bridge.purgeExpiredTrash()
                     null
