@@ -72,6 +72,19 @@ abstract class VaultBackend {
   /// Buka photo picker sistem. Hanya di perangkat (MediaStore backend).
   Future<List<PickedPhoto>> pickPhotos();
 
+  /// Daftar album di galeri HP (MediaStore bucket, lengkap dengan
+  /// jumlah foto + cover). Hanya di perangkat (MediaStore backend);
+  /// butuh izin baca galeri — bila izin ditolak, lempar
+  /// PlatformException code PERMISSION_DENIED.
+  Future<List<GalleryAlbum>> listGalleryAlbums();
+
+  /// Salin SEMUA foto dari satu album galeri (BUCKET_ID) ke album
+  /// tujuan. Hanya di perangkat (MediaStore backend).
+  Future<AlbumImportResult> importGalleryAlbum(
+    String bucketId,
+    String album,
+  );
+
   /// Salin foto-foto pilihan ke album tujuan. Mengembalikan foto yang
   /// berhasil ditambahkan.
   Future<List<PhotoItem>> addPhotos(
@@ -83,6 +96,16 @@ abstract class VaultBackend {
   Future<void> deleteOriginals(List<String> sourceUris);
 
   Future<void> movePhoto(String fromAlbum, String photoName, String toAlbum);
+
+  /// Kembalikan foto ke galeri sistem ("Tampilkan ke Galeri
+  /// Sistem"): pindahkan foto dari album vault ke `Pictures/<album>`
+  /// sehingga muncul lagi di galeri HP. [photoNames] = null berarti
+  /// SEMUA foto di album; bila diisi, hanya foto-foto itu yang
+  /// dipindah. Foto yang gagal tetap di DN Galery.
+  Future<GalleryRestoreResult> restoreToGallery(
+    String album, {
+    List<String>? photoNames,
+  });
 
   /// Hapus foto ke tong sampah aplikasi (bisa dikembalikan 30 hari).
   Future<void> deletePhoto(String album, String photoName);
@@ -382,6 +405,16 @@ class FileVaultBackend implements VaultBackend {
   }
 
   @override
+  Future<List<GalleryAlbum>> listGalleryAlbums() async => [];
+
+  @override
+  Future<AlbumImportResult> importGalleryAlbum(
+    String bucketId,
+    String album,
+  ) async =>
+      const AlbumImportResult(added: [], failed: 0, copiedSourceUris: []);
+
+  @override
   Future<List<PhotoItem>> addPhotos(
     String album,
     List<PickedPhoto> picked,
@@ -427,6 +460,47 @@ class FileVaultBackend implements VaultBackend {
     await _ensureNomedia(destDir);
     final destName = _uniqueFileName(destDir, photoName);
     await src.rename(p.join(destDir.path, destName));
+  }
+
+  @override
+  Future<GalleryRestoreResult> restoreToGallery(
+    String album, {
+    List<String>? photoNames,
+  }) async {
+    // Fallback file (test/desktop): tidak ada "galeri sistem", jadi
+    // foto dipindah ke folder Pictures/<album> di sebelah vault —
+    // cerminan persis perilaku perangkat (`Pictures/<album>`).
+    final clean = sanitizeAlbumName(album);
+    final srcDir = albumDir(clean);
+    final destDir = Directory(p.join(root.parent.path, clean));
+    final wanted = photoNames?.toSet();
+    final photos = _readPhotos(srcDir)
+        .where((p) => wanted == null || wanted.contains(p.name))
+        .toList();
+    var moved = 0;
+    var failed = 0;
+    for (final photo in photos) {
+      try {
+        await destDir.create(recursive: true);
+        final destName = _uniqueFileName(destDir, photo.name);
+        await File(photo.path).rename(p.join(destDir.path, destName));
+        moved++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    // Restore penuh yang berhasil semua: folder album yang kosong
+    // ikut dihapus supaya album hilang dari daftar (sama seperti
+    // perangkat: bridge menghapus folder SAF-nya). Isi yang tersisa
+    // hanya .nomedia — hapus rekursif.
+    if (wanted == null && failed == 0) {
+      try {
+        if (await srcDir.exists()) {
+          await srcDir.delete(recursive: true);
+        }
+      } catch (_) {}
+    }
+    return GalleryRestoreResult(moved: moved, failed: failed);
   }
 
   @override

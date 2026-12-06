@@ -42,6 +42,12 @@ dependencies {
     // MediaStore.Images untuk .nomedia terbukti gagal di HP user
     // (2026-12-06) dan sudah dihapus.
     implementation("androidx.documentfile:documentfile:1.0.1")
+    // Activity Result API untuk Android Photo Picker (multi-select
+    // bawaan sistem). ACTION_GET_CONTENT lama mendelegasikan ke
+    // aplikasi galeri/file-manager HP, yang di HP user hanya
+    // mengizinkan pilih satu foto. 1.9.3 cocok dengan Kotlin 2.4.20
+    // + AGP 9.3.1 + compileSdk 37 proyek ini.
+    implementation("androidx.activity:activity-ktx:1.9.3")
 }
 
 flutter {

@@ -213,6 +213,54 @@ class MediaStoreVaultBackend implements VaultBackend {
   }
 
   @override
+  Future<List<GalleryAlbum>> listGalleryAlbums() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('listGalleryAlbums');
+      if (raw == null || raw.isEmpty) return [];
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return (decoded['albums'] as List<dynamic>? ?? [])
+          .map((e) => GalleryAlbum.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } on PlatformException catch (e) {
+      // Izin ditolak harus sampai ke UI ("Izin galeri diperlukan...").
+      if (e.code == 'PERMISSION_DENIED') rethrow;
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  @override
+  Future<AlbumImportResult> importGalleryAlbum(
+    String bucketId,
+    String album,
+  ) async {
+    final raw = await _channel.invokeMethod<String>('importGalleryAlbum', {
+      'bucketId': bucketId,
+      'album': album,
+    });
+    if (raw == null || raw.isEmpty) {
+      return const AlbumImportResult(
+        added: [],
+        failed: 0,
+        copiedSourceUris: [],
+      );
+    }
+    final decoded = jsonDecode(raw) as Map<String, dynamic>;
+    final added = (decoded['added'] as List<dynamic>? ?? [])
+        .map((e) => PhotoItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final sources = (decoded['sources'] as List<dynamic>? ?? [])
+        .map((e) => e.toString())
+        .toList();
+    return AlbumImportResult(
+      added: added,
+      failed: (decoded['failed'] as num?)?.toInt() ?? 0,
+      copiedSourceUris: sources,
+    );
+  }
+
+  @override
   Future<List<PickedPhoto>> pickPhotos() async {
     final raw = await _channel.invokeMethod<List<dynamic>>('pickImages');
     if (raw == null) return [];
@@ -272,6 +320,35 @@ class MediaStoreVaultBackend implements VaultBackend {
       'photoName': photoName,
       'toAlbum': toAlbum,
     });
+  }
+
+  @override
+  Future<GalleryRestoreResult> restoreToGallery(
+    String album, {
+    List<String>? photoNames,
+  }) async {
+    final args = <String, Object>{'album': album};
+    if (photoNames != null) args['photoNames'] = photoNames;
+    final raw = await _channel.invokeMethod<String>(
+      'restoreToGallery',
+      args,
+    );
+    var moved = 0;
+    var failed = 0;
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      moved = (decoded['moved'] as num?)?.toInt() ?? 0;
+      failed = (decoded['failed'] as num?)?.toInt() ?? 0;
+    }
+    // Restore penuh yang berhasil semua: album hilang dari DN Galery
+    // — keluarkan dari registry supaya tidak muncul lagi sebagai
+    // album kosong.
+    if (photoNames == null && failed == 0) {
+      try {
+        await (await _albumRegistry()).remove(album);
+      } catch (_) {}
+    }
+    return GalleryRestoreResult(moved: moved, failed: failed);
   }
 
   @override

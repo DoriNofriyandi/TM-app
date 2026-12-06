@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'models.dart';
+import 'photo_order.dart';
 import 'saf_setup.dart';
 import 'vault_backend.dart';
 
@@ -25,11 +26,13 @@ String formatSize(int bytes) {
 /// Hasil alur pindah foto dari galeri ke album.
 class MoveResult {
   final int added;
+  final int failed;
   final int originalsDeleted;
   final bool originalsDeleteDeclined;
 
   const MoveResult({
     required this.added,
+    this.failed = 0,
     required this.originalsDeleted,
     required this.originalsDeleteDeclined,
   });
@@ -38,7 +41,12 @@ class MoveResult {
 class GalleryStore extends ChangeNotifier {
   final VaultBackend backend;
 
-  GalleryStore(this.backend);
+  /// Urutan foto per album (mode "Susun"). Null = tanpa urutan
+  /// tersimpan (mis. desktop/test tanpa file order) — foto tampil
+  /// menurut tanggal seperti biasa.
+  final PhotoOrder? photoOrder;
+
+  GalleryStore(this.backend, {this.photoOrder});
 
   List<Album> albums = [];
   List<TrashItem> trash = [];
@@ -104,7 +112,83 @@ class GalleryStore extends ChangeNotifier {
   Future<void> refresh() async {
     albums = await backend.loadAlbums();
     trash = await backend.loadTrash();
+    await _applyPhotoOrders();
     notifyListeners();
+  }
+
+  /// Terapkan urutan tersimpan (mode Susun) ke daftar album yang baru
+  /// dimuat; kunci basi (foto sudah tidak ada) dibersihkan dari file.
+  Future<void> _applyPhotoOrders() async {
+    final order = photoOrder;
+    if (order == null) return;
+    final all = await order.loadAll();
+    if (all.isEmpty) return;
+    var changed = false;
+    final reordered = <Album>[];
+    for (final album in albums) {
+      final cleanName = sanitizeAlbumName(album.name);
+      final keys = all[cleanName];
+      if (keys == null || keys.isEmpty) {
+        reordered.add(album);
+        continue;
+      }
+      // Kunci basi dibersihkan dengan Set nama foto (linear) — BUKAN
+      // album.photos.any di dalam loop per kunci (kuadratik; album
+      // 400 foto terasa lambat).
+      final liveNames = album.photos.map((p) => p.name).toSet();
+      final live = keys.where(liveNames.contains).toList();
+      if (live.length != keys.length) {
+        changed = true;
+        all[cleanName] = live;
+      }
+      reordered.add(
+        Album(
+          name: album.name,
+          photos: PhotoOrder.apply(album.photos, keys),
+        ),
+      );
+    }
+    albums = reordered;
+    if (changed) await order.saveAll(all);
+  }
+
+  /// Simpan urutan foto satu album (mode Susun) dan terapkan langsung
+  /// ke daftar di memori supaya UI berubah tanpa menunggu refresh.
+  /// Daftar yang disimpan adalah urutan tampil penuh saat ini — foto
+  /// yang sebelumnya belum diatur ikut tercatat pada posisinya.
+  Future<void> setPhotoOrder(
+    String album,
+    List<String> orderedNames,
+  ) async {
+    final order = photoOrder;
+    if (order == null) return;
+    await order.save(album, orderedNames);
+    final index = albums.indexWhere((a) => a.name == album);
+    if (index >= 0) {
+      albums[index] = Album(
+        name: album,
+        photos: PhotoOrder.apply(albums[index].photos, orderedNames),
+      );
+    }
+    notifyListeners();
+  }
+
+  /// Pindahkan satu foto ke ujung album (pertama / terakhir).
+  Future<void> movePhotoToEdge(
+    String album,
+    String photoName, {
+    required bool toStart,
+  }) async {
+    final current = albumByName(album);
+    if (current == null) return;
+    final names = current.photos.map((p) => p.name).toList();
+    if (!names.remove(photoName)) return;
+    if (toStart) {
+      names.insert(0, photoName);
+    } else {
+      names.add(photoName);
+    }
+    await setPhotoOrder(album, names);
   }
 
   Future<bool> createAlbum(String rawName) async {
@@ -135,6 +219,9 @@ class GalleryStore extends ChangeNotifier {
     }
     try {
       await backend.renameAlbum(oldName, newName);
+      // Urutan foto ikut ganti nama album (sebelum refresh supaya
+      // urutan langsung diterapkan ke nama baru).
+      await photoOrder?.rename(oldName, newName);
       await refresh();
       return true;
     } catch (e) {
@@ -146,7 +233,26 @@ class GalleryStore extends ChangeNotifier {
 
   Future<void> deleteAlbum(String name) async {
     await backend.deleteAlbum(name);
+    await photoOrder?.removeAlbum(name);
     await refresh();
+  }
+
+  /// Hapus foto asli dari galeri (dialog persetujuan sistem Android).
+  /// Mengembalikan jumlah yang terhapus + apakah user menolak dialog.
+  Future<({int deleted, bool declined})> _tryDeleteOriginals(
+    List<String> uris,
+  ) async {
+    if (uris.isEmpty) return (deleted: 0, declined: false);
+    try {
+      await backend.deleteOriginals(uris);
+      return (deleted: uris.length, declined: false);
+    } on PlatformDeleteDeclined {
+      // User menolak dialog persetujuan sistem Android — foto sudah
+      // tersalin ke album, yang asli tetap di galeri.
+      return (deleted: 0, declined: true);
+    } catch (_) {
+      return (deleted: 0, declined: true);
+    }
   }
 
   /// Alur pindah: foto sudah dipilih, salin ke album lalu hapus yang
@@ -157,27 +263,34 @@ class GalleryStore extends ChangeNotifier {
     List<PickedPhoto> picked,
   ) async {
     final added = await backend.addPhotos(album, picked);
-    var declined = false;
-    var deleted = 0;
     final uris =
         picked.map((p) => p.sourceUri).whereType<String>().toList();
-    if (uris.isNotEmpty) {
-      try {
-        await backend.deleteOriginals(uris);
-        deleted = uris.length;
-      } on PlatformDeleteDeclined {
-        // User menolak dialog persetujuan sistem Android — foto sudah
-        // tersalin ke album, yang asli tetap di galeri.
-        declined = true;
-      } catch (_) {
-        declined = true;
-      }
-    }
+    final deleted = await _tryDeleteOriginals(uris);
     await refresh();
     return MoveResult(
       added: added.length,
-      originalsDeleted: deleted,
-      originalsDeleteDeclined: declined,
+      originalsDeleted: deleted.deleted,
+      originalsDeleteDeclined: deleted.declined,
+    );
+  }
+
+  /// Daftar album di galeri HP (untuk alur "Pilih 1 album galeri").
+  Future<List<GalleryAlbum>> listGalleryAlbums() =>
+      backend.listGalleryAlbums();
+
+  /// Alur impor satu album galeri: salin SEMUA fotonya ke album, lalu
+  /// hapus yang asli dari galeri (langkah hapus sama seperti
+  /// [movePickedPhotos] — hanya foto yang berhasil disalin yang
+  /// dihapus aslinya).
+  Future<MoveResult> moveGalleryAlbum(String bucketId, String album) async {
+    final imported = await backend.importGalleryAlbum(bucketId, album);
+    final deleted = await _tryDeleteOriginals(imported.copiedSourceUris);
+    await refresh();
+    return MoveResult(
+      added: imported.added.length,
+      failed: imported.failed,
+      originalsDeleted: deleted.deleted,
+      originalsDeleteDeclined: deleted.declined,
     );
   }
 
@@ -187,12 +300,41 @@ class GalleryStore extends ChangeNotifier {
     String toAlbum,
   ) async {
     await backend.movePhoto(fromAlbum, photoName, toAlbum);
+    // Di album baru foto tampil belum diatur (di akhir menurut
+    // tanggal) — keluarkan dari urutan album lama.
+    await photoOrder?.removePhoto(fromAlbum, photoName);
     await refresh();
   }
 
   Future<void> deletePhoto(String album, String photoName) async {
     await backend.deletePhoto(album, photoName);
+    await photoOrder?.removePhoto(album, photoName);
     await refresh();
+  }
+
+  /// Kembalikan SEMUA foto satu album ke galeri sistem
+  /// (`Pictures/<album>`). Sesudahnya album hilang dari DN Galery
+  /// (registry dibersihkan backend; urutan dibersihkan di sini).
+  Future<GalleryRestoreResult> restoreAlbumToGallery(String album) async {
+    final result = await backend.restoreToGallery(album);
+    await photoOrder?.removeAlbum(album);
+    await refresh();
+    return result;
+  }
+
+  /// Kembalikan foto-foto terpilih ke galeri sistem. Hanya foto itu
+  /// yang keluar dari album; sisanya tetap di DN Galery.
+  Future<GalleryRestoreResult> restorePhotosToGallery(
+    String album,
+    List<String> names,
+  ) async {
+    final result = await backend.restoreToGallery(
+      album,
+      photoNames: names,
+    );
+    await photoOrder?.removePhotos(album, names);
+    await refresh();
+    return result;
   }
 
   Future<void> restoreTrash(String trashId) async {

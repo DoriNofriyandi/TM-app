@@ -3,14 +3,25 @@
 // Catatan: setup async file (temp dir + store.init) HARUS di setUp,
 // bukan di dalam body testWidgets — body testWidgets jalan di zona
 // FakeAsync dan future I/O file tidak akan selesai sebelum pump.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dn_galery/gallery_store.dart';
 import 'package:dn_galery/main.dart';
+import 'package:dn_galery/models.dart';
+import 'package:dn_galery/photo_order.dart';
 import 'package:dn_galery/vault_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+
+/// PNG 1x1 transparan (bytes foto palsu untuk test).
+final _pngBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+
+List<int> _photoBytes(int seed) =>
+    [..._pngBytes, seed, seed + 1, seed + 2];
 
 void main() {
   late Directory tmp;
@@ -21,7 +32,10 @@ void main() {
     final backend = FileVaultBackend(
       Directory(p.join(tmp.path, 'Pictures', 'DN Galery')),
     );
-    store = GalleryStore(backend);
+    store = GalleryStore(
+      backend,
+      photoOrder: PhotoOrder(File(p.join(tmp.path, kPhotoOrderFile))),
+    );
     await store.init();
   });
 
@@ -37,8 +51,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('DN Galery'), findsOneWidget);
-    expect(find.text('Album'), findsOneWidget);
+    // "Album" muncul dua kali: judul besar + tab nav bawah.
+    expect(find.text('Album'), findsWidgets);
     expect(find.text('Belum ada album'), findsOneWidget);
+
+    // Nav bawah mengambang: 4 item (Album / Backup / Restore /
+    // Tong Sampah).
+    expect(find.byKey(const Key('pill-nav')), findsOneWidget);
+    expect(find.text('Backup'), findsOneWidget);
+    expect(find.text('Restore'), findsOneWidget);
+    expect(find.text('Tong Sampah'), findsOneWidget);
 
     // Buat album lewat tombol + di AppBar.
     await tester.tap(find.byIcon(Icons.add));
@@ -64,5 +86,177 @@ void main() {
 
     expect(find.text('Liburan'), findsOneWidget);
     expect(find.text('0 foto • 0 B'), findsOneWidget);
+  });
+
+  testWidgets('mode Susun: masuk, Ke awal memindah foto ke pertama',
+      (tester) async {
+    // Siapkan album berisi 3 foto (I/O nyata di runAsync).
+    await tester.runAsync(() async {
+      await store.createAlbum('RPP A');
+      await store.movePickedPhotos('RPP A', [
+        PickedPhoto(displayName: 'a.jpg', bytes: _photoBytes(1)),
+        PickedPhoto(displayName: 'b.jpg', bytes: _photoBytes(2)),
+        PickedPhoto(displayName: 'c.jpg', bytes: _photoBytes(3)),
+      ]);
+    });
+    await tester.pumpWidget(DnGaleryApp(store: store));
+    await tester.pumpAndSettle();
+
+    // Buka album. Kartu album bisa berada di bawah nav bawah
+    // mengambang di viewport tes (800x600) — gulir dulu supaya
+    // ketukannya mengenai kartu, bukan nav.
+    await tester.ensureVisible(find.text('RPP A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RPP A'));
+    await tester.pumpAndSettle();
+
+    // Masuk mode Susun.
+    await tester.tap(find.byTooltip('Susun urutan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mode susun'), findsOneWidget);
+    expect(find.text('Ke awal'), findsOneWidget);
+    expect(find.text('Ke akhir'), findsOneWidget);
+
+    // Foto kedua (lencana "2") dipindah ke awal.
+    final namesBefore =
+        store.albumByName('RPP A')!.photos.map((p) => p.name).toList();
+    expect(namesBefore.length, 3);
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    await tester.tap(find.text('Ke awal'));
+    // setPhotoOrder menulis file (I/O nyata) — di zona FakeAsync
+    // testWidgets, rantai future itu baru selesai lewat runAsync.
+    for (var i = 0;
+        i < 30 &&
+            store.albumByName('RPP A')!.photos.first.name !=
+                namesBefore[1];
+        i++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(
+      store.albumByName('RPP A')!.photos.first.name,
+      namesBefore[1],
+    );
+
+    // Pilih DUA foto (lencana "1" dan "2" pada urutan baru) lalu
+    // "Ke akhir": keduanya pindah ke ujung sebagai satu blok dengan
+    // urutan relatif yang sama.
+    await tester.tap(find.text('1'));
+    await tester.pump();
+    await tester.tap(find.text('2'));
+    await tester.pump();
+    await tester.tap(find.text('Ke akhir'));
+    // I/O file urutan (lihat polling di atas) — tunggu sampai urutan
+    // di store berubah.
+    final expected = [namesBefore[2], namesBefore[1], namesBefore[0]];
+    bool orderMatches() =>
+        store
+            .albumByName('RPP A')!
+            .photos
+            .map((p) => p.name)
+            .join(',') ==
+        expected.join(',');
+    for (var i = 0; i < 30 && !orderMatches(); i++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(
+      store.albumByName('RPP A')!.photos.map((p) => p.name).toList(),
+      expected,
+    );
+
+    // Keluar mode Susun: petunjuk + bar Ke awal/Ke akhir hilang.
+    await tester.tap(find.byTooltip('Selesai'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mode susun'), findsNothing);
+    expect(find.text('Ke awal'), findsNothing);
+  });
+
+  testWidgets('nav bawah: ketuk Tong Sampah membuka layar tong sampah',
+      (tester) async {
+    await tester.pumpWidget(DnGaleryApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tong Sampah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tong sampah kosong'), findsOneWidget);
+  });
+
+  testWidgets('mode Susun: geser baris ke bawah mengubah urutan',
+      (tester) async {
+    // Siapkan album berisi 3 foto (I/O nyata di runAsync).
+    await tester.runAsync(() async {
+      await store.createAlbum('RPP A');
+      await store.movePickedPhotos('RPP A', [
+        PickedPhoto(displayName: 'a.jpg', bytes: _photoBytes(1)),
+        PickedPhoto(displayName: 'b.jpg', bytes: _photoBytes(2)),
+        PickedPhoto(displayName: 'c.jpg', bytes: _photoBytes(3)),
+      ]);
+    });
+    await tester.pumpWidget(DnGaleryApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('RPP A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('RPP A'));
+    await tester.pumpAndSettle();
+
+    // Masuk mode Susun.
+    await tester.tap(find.byTooltip('Susun urutan'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mode susun'), findsOneWidget);
+
+    final namesBefore =
+        store.albumByName('RPP A')!.photos.map((p) => p.name).toList();
+    expect(namesBefore.length, 3);
+
+    // Tahan baris pertama lalu geser ke bawah melewati 2 baris
+    // (tinggi baris 72 + margin 6 = 78 px). Geser 3 x 80 px supaya
+    // posisi akhir jelas melewati tengah baris terakhir (daftar
+    // hanya 3 baris — drop dijepit ke ujung).
+    // JANGAN pakai pumpAndSettle selama drag — animasi drag tidak
+    // pernah "settle" dan tes menggantung.
+    final center = tester.getCenter(find.text(namesBefore[0]));
+    final gesture = await tester.startGesture(center);
+    await tester.pump(const Duration(milliseconds: 600));
+    await gesture.moveBy(const Offset(0, 80));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, 80));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.moveBy(const Offset(0, 80));
+    await tester.pump(const Duration(milliseconds: 100));
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // setPhotoOrder menulis file (I/O nyata) — tunggu lewat polling
+    // runAsync seperti tes Susun lainnya.
+    final expected = [namesBefore[1], namesBefore[2], namesBefore[0]];
+    bool orderMatches() =>
+        store
+            .albumByName('RPP A')!
+            .photos
+            .map((p) => p.name)
+            .join(',') ==
+        expected.join(',');
+    for (var i = 0; i < 30 && !orderMatches(); i++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(
+      store.albumByName('RPP A')!.photos.map((p) => p.name).toList(),
+      expected,
+    );
   });
 }

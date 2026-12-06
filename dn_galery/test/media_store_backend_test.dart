@@ -28,7 +28,13 @@ void main() {
   var safAlbumNames = <String>[];
   late String listVaultResponse;
   Map<dynamic, dynamic>? lastExportBackupArgs;
+  Map<dynamic, dynamic>? lastRestoreToGalleryArgs;
+  String restoreToGalleryResponse = '{"moved": 3, "failed": 1}';
   String importBackupResponse = '';
+  late List<Map<String, String>> pickImagesResponse;
+  late String listGalleryAlbumsResponse;
+  var listGalleryAlbumsShouldDeny = false;
+  late String importGalleryAlbumResponse;
 
   setUp(() async {
     tmp = await Directory.systemTemp.createTemp('dn_galery_ms_test');
@@ -39,7 +45,54 @@ void main() {
     createAlbumFolderShouldThrow = false;
     safAlbumNames = [];
     lastExportBackupArgs = null;
+    lastRestoreToGalleryArgs = null;
+    restoreToGalleryResponse = '{"moved": 3, "failed": 1}';
     importBackupResponse = '';
+    pickImagesResponse = [
+      {
+        'uri': 'content://media/external/images/media/1',
+        'displayName': 'a.jpg',
+      },
+      {
+        'uri': 'content://media/external/images/media/2',
+        'displayName': 'b.jpg',
+      },
+      {
+        'uri': 'content://media/external/images/media/3',
+        'displayName': 'c.jpg',
+      },
+    ];
+    listGalleryAlbumsResponse = jsonEncode({
+      'albums': [
+        {
+          'id': '123',
+          'name': 'Liburan',
+          'count': 42,
+          'coverUri': 'content://media/external/images/media/99',
+          'coverPath': '/storage/emulated/0/DCIM/Liburan/cover.jpg',
+        },
+        {
+          'id': '456',
+          'name': 'Keluarga',
+          'count': 7,
+          'coverUri': 'content://media/external/images/media/50',
+          'coverPath': '',
+        },
+      ],
+    });
+    listGalleryAlbumsShouldDeny = false;
+    importGalleryAlbumResponse = jsonEncode({
+      'added': [
+        {
+          'name': 'a.jpg',
+          'path': '/Pictures/DN Galery/Liburan/a.jpg',
+          'sizeBytes': 10,
+          'modified': 1700000000000,
+        },
+      ],
+      'failed': 2,
+      'sources': ['content://media/external/images/media/1'],
+    });
     listVaultResponse = jsonEncode({
       'albums': [
         {
@@ -74,8 +127,20 @@ void main() {
             return listVaultResponse;
           case 'listSafAlbums':
             return safAlbumNames;
+          case 'listGalleryAlbums':
+            if (listGalleryAlbumsShouldDeny) {
+              throw PlatformException(
+                code: 'PERMISSION_DENIED',
+                message: 'Izin galeri diperlukan untuk melihat album',
+              );
+            }
+            return listGalleryAlbumsResponse;
+          case 'importGalleryAlbum':
+            return importGalleryAlbumResponse;
           case 'listTrash':
             return '[]';
+          case 'pickImages':
+            return pickImagesResponse;
           case 'purgeExpiredTrash':
             return 0;
           case 'hasSafGrant':
@@ -91,6 +156,10 @@ void main() {
           case 'exportBackup':
             lastExportBackupArgs = call.arguments as Map<dynamic, dynamic>;
             return '/Download/DN-Galery-Backup.zip';
+          case 'restoreToGallery':
+            lastRestoreToGalleryArgs =
+                call.arguments as Map<dynamic, dynamic>;
+            return restoreToGalleryResponse;
           case 'importBackup':
             return importBackupResponse;
           default:
@@ -228,6 +297,49 @@ void main() {
     );
   });
 
+  test('restoreToGallery mengurai moved/failed + mengirim nama foto',
+      () async {
+    final backend = makeBackend();
+    final result = await backend.restoreToGallery(
+      'Liburan',
+      photoNames: ['a.jpg'],
+    );
+    expect(result.moved, 3);
+    expect(result.failed, 1);
+    expect(lastRestoreToGalleryArgs?['album'], 'Liburan');
+    expect(lastRestoreToGalleryArgs?['photoNames'], ['a.jpg']);
+  });
+
+  test('restore satu album penuh menghapus album dari registry', () async {
+    restoreToGalleryResponse = '{"moved": 1, "failed": 0}';
+    final backend = makeBackend();
+    final store = GalleryStore(backend);
+    await store.init();
+    final registry = AlbumRegistry(
+      File(p.join(docsDir.path, kAlbumRegistryFile)),
+    );
+    // Liburan tercatat di registry dari discovery saat init.
+    expect(await registry.load(), contains('Liburan'));
+    // Setelah restore, bridge tidak lagi menemukan album itu di
+    // vault (fotonya sudah pindah) — mock ikut mencerminkannya
+    // supaya refresh() tidak mencatatnya lagi ke registry.
+    listVaultResponse = jsonEncode({'albums': []});
+    await store.restoreAlbumToGallery('Liburan');
+    expect(await registry.load(), isNot(contains('Liburan')));
+  });
+
+  test('restore sebagian tidak menghapus album dari registry', () async {
+    restoreToGalleryResponse = '{"moved": 1, "failed": 0}';
+    final backend = makeBackend();
+    final store = GalleryStore(backend);
+    await store.init();
+    await store.restorePhotosToGallery('Liburan', ['a.jpg']);
+    final registry = AlbumRegistry(
+      File(p.join(docsDir.path, kAlbumRegistryFile)),
+    );
+    expect(await registry.load(), contains('Liburan'));
+  });
+
   test('album kosong tetap muncul di daftar dengan 0 foto', () async {
     listVaultResponse = jsonEncode({
       'albums': [
@@ -287,6 +399,91 @@ void main() {
   // user, createAlbum tidak pernah gagal karena folder/.nomedia
   // (lihat tes 'buat album berhasil tanpa izin SAF dan tanpa
   // .nomedia' di atas). Registry adalah sumber kebenarannya.
+
+  test('listGalleryAlbums mengurai nama/jumlah/cover album galeri',
+      () async {
+    // Bridge mengembalikan bucket MediaStore (vault sudah dikecualikan
+    // di sisi Kotlin); sisi Dart hanya mengurai JSON-nya.
+    final backend = makeBackend();
+    final albums = await backend.listGalleryAlbums();
+    expect(albums.length, 2);
+    expect(albums.first.id, '123');
+    expect(albums.first.name, 'Liburan');
+    expect(albums.first.count, 42);
+    expect(
+      albums.first.coverUri,
+      'content://media/external/images/media/99',
+    );
+    expect(
+      albums.first.coverPath,
+      '/storage/emulated/0/DCIM/Liburan/cover.jpg',
+    );
+    expect(albums[1].name, 'Keluarga');
+    expect(albums[1].count, 7);
+    expect(albums[1].coverPath, '');
+  });
+
+  test('listGalleryAlbums kosong bila tidak ada album di galeri', () async {
+    listGalleryAlbumsResponse = jsonEncode({'albums': []});
+    final backend = makeBackend();
+    expect(await backend.listGalleryAlbums(), isEmpty);
+  });
+
+  test('listGalleryAlbums meneruskan penolakan izin ke UI', () async {
+    listGalleryAlbumsShouldDeny = true;
+    final backend = makeBackend();
+    expect(
+      () => backend.listGalleryAlbums(),
+      throwsA(
+        isA<PlatformException>().having(
+          (e) => e.code,
+          'code',
+          'PERMISSION_DENIED',
+        ),
+      ),
+    );
+  });
+
+  test('importGalleryAlbum mengurai hasil salin + gagal + sumber', () async {
+    final backend = makeBackend();
+    final result = await backend.importGalleryAlbum('123', 'Liburan');
+    expect(result.added.length, 1);
+    expect(result.added.first.name, 'a.jpg');
+    expect(result.failed, 2);
+    // Hanya foto yang berhasil disalin yang boleh dihapus aslinya.
+    expect(
+      result.copiedSourceUris,
+      ['content://media/external/images/media/1'],
+    );
+  });
+
+  test('pickPhotos mengurai banyak foto sekaligus dari bridge', () async {
+    // Kontrak channel pickImages -> [{uri, displayName}] tidak berubah
+    // saat picker beralih ke Android Photo Picker; sisi Dart hanya
+    // mengurai daftarnya. Launcher native sendiri tidak bisa dites di
+    // VM (tanpa perangkat Android) — buktinya wajib di HP asli.
+    final backend = makeBackend();
+    final picked = await backend.pickPhotos();
+    expect(picked.length, 3);
+    expect(
+      picked.map((p) => p.displayName).toList(),
+      ['a.jpg', 'b.jpg', 'c.jpg'],
+    );
+    expect(
+      picked.map((p) => p.sourceUri).toList(),
+      [
+        'content://media/external/images/media/1',
+        'content://media/external/images/media/2',
+        'content://media/external/images/media/3',
+      ],
+    );
+  });
+
+  test('pickPhotos kosong bila user membatalkan pemilihan', () async {
+    pickImagesResponse = [];
+    final backend = makeBackend();
+    expect(await backend.pickPhotos(), isEmpty);
+  });
 
   test('skema JSON manifest tong sampah round-trip di lokasi privat',
       () async {

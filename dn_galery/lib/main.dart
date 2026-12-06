@@ -11,9 +11,12 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'gallery_store.dart';
 import 'media_store_backend.dart';
+import 'models.dart';
+import 'photo_order.dart';
 import 'screens/albums_screen.dart';
 import 'theme.dart';
 import 'vault_backend.dart';
@@ -21,8 +24,12 @@ import 'vault_backend.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final VaultBackend backend;
+  PhotoOrder? order;
   if (Platform.isAndroid) {
     backend = MediaStoreVaultBackend();
+    // Urutan foto (mode Susun) dicatat di penyimpanan privat.
+    final docs = await getApplicationDocumentsDirectory();
+    order = PhotoOrder(File(p.join(docs.path, kPhotoOrderFile)));
   } else {
     // Desktop/test: vault di folder sementara.
     final root = Directory(
@@ -30,7 +37,7 @@ Future<void> main() async {
     );
     backend = FileVaultBackend(root);
   }
-  final store = GalleryStore(backend);
+  final store = GalleryStore(backend, photoOrder: order);
   await store.init();
   runApp(DnGaleryApp(store: store));
 }

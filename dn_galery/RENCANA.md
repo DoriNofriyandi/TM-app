@@ -65,8 +65,21 @@ albumnya sendiri, terpisah dari galeri utama.
 1. **Daftar album** (grid): buat album, ganti nama, hapus album
    (hapus album = foto di dalamnya masuk tong sampah aplikasi, bukan
    langsung hilang).
-2. **Tambah foto**: pilih banyak foto dari galeri (photo_manager /
-   image_picker), pilih album tujuan.
+2. **Tambah foto**: pilih banyak foto sekaligus dari galeri lewat
+   Android Photo Picker bawaan sistem (ketuk beberapa foto,
+   konfirmasi sekali) — bukan satu-satu. Fallback: ACTION_GET_CONTENT
+   + EXTRA_ALLOW_MULTIPLE bila Photo Picker tidak tersedia di
+   perangkat (perangkat lama tanpa backport). **Atau "Pilih 1 album
+   galeri"**: user sudah mengatur galeri HP-nya per album — pilih
+   SATU album galeri dari daftar (nama + jumlah foto + cover), semua
+   fotonya dipindahkan ke album DN Galery dalam sekali jalan. Daftar
+   album dibaca langsung dari MediaStore bucket (BUCKET_ID) dan
+   butuh izin baca galeri (READ_MEDIA_IMAGES Android 13+ /
+   READ_EXTERNAL_STORAGE sebelumnya, diminta saat dibutuhkan; bila
+   ditolak, UI menampilkan "Izin galeri diperlukan untuk melihat
+   album"). Salin memakai logika yang sama dengan tambah foto
+   (satu foto dalam satu waktu, tanpa memuat semua byte ke memori);
+   hanya foto yang berhasil disalin yang dihapus aslinya.
 3. **Pindahkan**: pilih foto → "Pindahkan ke album" → salin ke folder
    album → hapus yang asli dari galeri (dialog konfirmasi dulu,
    jelaskan foto asli keluar dari galeri dan masuk tong sampah HP
@@ -85,6 +98,24 @@ albumnya sendiri, terpisah dari galeri utama.
    membuat file .nomedia sungguhan di root vault + tiap folder album.
    Bisa dilewati ("Nanti saja") dan dibuka lagi dari menu •••.
 9. **Tanpa iklan, tanpa monetisasi** (v1).
+10. **Mode Susun (susun urutan foto)**: tombol "Susun" di dalam album
+    → list lazy (bukan grid) yang bisa digeser: ketuk baris untuk
+    memilih beberapa foto, tahan & geser untuk memindah — bila foto
+    yang digeser termasuk dalam pilihan, seluruh kelompok pindah
+    bersama sebagai satu blok; "Ke awal"/"Ke akhir" memindahkan
+    kelompok terpilih ke ujung. Urutan tersimpan di `photo_order.json`
+    (penyimpanan privat) dan bertahan setelah tutup/buka album.
+    List HARUS lazy (ReorderableListView.builder dari material_ui):
+    grid reorder yang membangun semua anak sekaligus DILARANG untuk
+    album 400+ foto (risiko OOM/FC).
+11. **Tampilkan ke galeri sistem**: kembalikan foto ke galeri HP —
+    per album (dari sheet album) atau per foto terpilih (dari bar
+    seleksi). Foto dipindah ke Pictures/<nama album> (update
+    RELATIVE_PATH MediaStore + scan supaya langsung tampil tanpa
+    reboot); tabrakan nama di tujuan diberi "(2)".
+12. **Nav bawah mengambang di layar album**: bar pill (Album /
+    Backup / Restore / Tong Sampah) gaya DN Maps Revisi 10; menu •••
+    hanya tersisa "Sembunyikan dari galeri sistem".
 
 ## Bukan di v1
 - PIN lock, backup otomatis ke Google Drive, pencarian foto, favorit,

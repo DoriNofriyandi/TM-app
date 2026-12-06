@@ -1,5 +1,6 @@
 // Layar utama DN Galery: daftar album (grid gaya iOS Photos).
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,10 +31,22 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
       appBar: AppBar(
         title: const Text('DN Galery'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.more_horiz),
-            tooltip: 'Lainnya',
-            onPressed: _showMoreSheet,
+          // Menu ••• hanya untuk "Sembunyikan dari galeri sistem"
+          // (SAF) — Backup/Restore/Tong Sampah sudah pindah ke nav
+          // bawah. Tombol disembunyikan bila SAF sudah diberi (tidak
+          // ada lagi isi menunya).
+          AnimatedBuilder(
+            animation: _store,
+            builder: (context, _) {
+              if (_store.safSetup?.isGranted ?? true) {
+                return const SizedBox.shrink();
+              }
+              return IconButton(
+                icon: const Icon(Icons.more_horiz),
+                tooltip: 'Lainnya',
+                onPressed: _showMoreSheet,
+              );
+            },
           ),
           IconButton(
             icon: const Icon(Icons.add),
@@ -41,6 +54,19 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
             onPressed: _createAlbum,
           ),
         ],
+      ),
+      // Nav bawah mengambang (gaya DN Maps Revisi 10: kapsul, margin,
+      // bayangan lembut, putih 88% + blur). Di slot bottomNavigationBar
+      // (bukan menumpuk di atas body) supaya tidak menutupi grid.
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: AnimatedBuilder(
+            animation: _store,
+            builder: (context, _) => _pillNav(),
+          ),
+        ),
       ),
       body: AnimatedBuilder(
         animation: _store,
@@ -75,7 +101,7 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
                             'galeri HP ke sini.',
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -97,6 +123,156 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         },
       ),
     );
+  }
+
+  /// Bar pill navigasi bawah ala iPhone (gaya DN Maps Revisi 10):
+  /// kapsul 4 item, bayangan lembut, latar semi-transparan blur.
+  /// "Album" adalah layar saat ini (ditandai aksen biru); Backup /
+  /// Restore / Tong Sampah menjalankan alur yang sama seperti item
+  /// menu ••• sebelumnya.
+  Widget _pillNav() {
+    final trashCount = _store.trash.length;
+    return Container(
+      key: const Key('pill-nav'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(32),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: DnColors.card.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(32),
+              border: Border.all(color: DnColors.separator),
+            ),
+            child: Row(
+              children: [
+                _pillTab(
+                  icon: Icons.photo_library_outlined,
+                  label: 'Album',
+                  selected: true,
+                  onTap: () {},
+                ),
+                _pillTab(
+                  icon: Icons.backup_outlined,
+                  label: 'Backup',
+                  selected: false,
+                  onTap: _backupAll,
+                ),
+                _pillTab(
+                  icon: Icons.restore_outlined,
+                  label: 'Restore',
+                  selected: false,
+                  onTap: _restoreFromZip,
+                ),
+                _pillTab(
+                  icon: Icons.delete_outline,
+                  label: 'Tong Sampah',
+                  selected: false,
+                  badge: trashCount > 0 ? '$trashCount' : null,
+                  onTap: _openTrash,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pillTab({
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    String? badge,
+  }) {
+    final color = selected ? DnColors.accent : DnColors.secondaryText;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, color: color, size: 24),
+                if (badge != null)
+                  Positioned(
+                    top: -6,
+                    right: -10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: DnColors.destructive,
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        badge,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 11,
+                fontWeight:
+                    selected ? FontWeight.w600 : FontWeight.normal,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _backupAll() async {
+    try {
+      final path = await _store.exportBackup();
+      if (!mounted) return;
+      showDnSnackBar(context, 'Backup tersimpan: $path');
+    } catch (e) {
+      if (!mounted) return;
+      showDnSnackBar(context, 'Backup gagal: $e');
+    }
+  }
+
+  Future<void> _openTrash() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TrashScreen(store: _store),
+      ),
+    );
+    await _store.refresh();
   }
 
   Future<void> _openAlbum(Album album) async {
@@ -146,6 +322,10 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         DnActionSheetItem(label: 'Ganti Nama', value: 'rename'),
         DnActionSheetItem(label: 'Backup Album Ini', value: 'backup'),
         DnActionSheetItem(
+          label: 'Tampilkan ke Galeri Sistem',
+          value: 'restore_gallery',
+        ),
+        DnActionSheetItem(
           label: 'Hapus Album',
           value: 'delete',
           destructive: true,
@@ -172,6 +352,8 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
         );
       case 'backup':
         await _backupAlbum(album);
+      case 'restore_gallery':
+        await _restoreAlbumToGallery(album);
       case 'delete':
         final sure = await showDialog<bool>(
           context: context,
@@ -214,56 +396,73 @@ class _AlbumsScreenState extends State<AlbumsScreen> {
     }
   }
 
+  /// Kembalikan SEMUA foto satu album ke galeri sistem
+  /// (`Pictures/<nama album>`). Sesudahnya album hilang dari DN Galery.
+  Future<void> _restoreAlbumToGallery(Album album) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Tampilkan album "${album.name}" ke galeri sistem?'),
+        content: Text(
+          '${album.count} foto akan dipindah ke galeri sistem '
+          '(Pictures/${album.name}) dan tidak ada lagi di DN Galery.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text(
+              'Tampilkan',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    try {
+      // Album besar (ratusan foto) butuh waktu — dialog progres
+      // supaya UI tidak diam tanpa umpan balik. Pindah baris
+      // MediaStore tetap jalan di thread latar bridge.
+      final result = await runWithProgress(
+        context,
+        'Memindahkan ${album.count} foto ke galeri sistem…',
+        () => _store.restoreAlbumToGallery(album.name),
+      );
+      if (!mounted) return;
+      var text = '${result.moved} foto ditampilkan ke galeri sistem';
+      if (result.failed > 0) {
+        text += '. ${result.failed} foto gagal dipindah';
+      }
+      showDnSnackBar(context, text);
+    } catch (e) {
+      if (!mounted) return;
+      showDnSnackBar(context, 'Gagal menampilkan ke galeri: $e');
+    }
+  }
+
+  /// Menu ••• kini hanya berisi "Sembunyikan dari galeri sistem"
+  /// (SAF) — Backup/Restore/Tong Sampah sudah pindah ke nav bawah.
   Future<void> _showMoreSheet() async {
     final choice = await showDnActionSheet<String>(
       context: context,
       title: 'DN Galery',
-      items: [
-        const DnActionSheetItem(
-          label: 'Backup Semua Album',
-          value: 'backup_all',
-        ),
-        const DnActionSheetItem(
-          label: 'Restore dari ZIP',
-          value: 'restore',
-        ),
-        DnActionSheetItem(
-          label: _store.trash.isEmpty
-              ? 'Tong Sampah'
-              : 'Tong Sampah (${_store.trash.length})',
-          value: 'trash',
-        ),
+      items: const [
         // Kartu setup SAF bisa dibuka lagi dari sini bila user
         // sebelumnya menekan "Nanti saja" atau menolak.
-        if (!(_store.safSetup?.isGranted ?? true))
-          const DnActionSheetItem(
-            label: 'Sembunyikan dari galeri sistem',
-            value: 'hide_photos',
-          ),
+        DnActionSheetItem(
+          label: 'Sembunyikan dari galeri sistem',
+          value: 'hide_photos',
+        ),
       ],
     );
     if (choice == null || !mounted) return;
     switch (choice) {
       case 'hide_photos':
         await _store.reopenSafSetup();
-      case 'backup_all':
-        try {
-          final path = await _store.exportBackup();
-          if (!mounted) return;
-          showDnSnackBar(context, 'Backup tersimpan: $path');
-        } catch (e) {
-          if (!mounted) return;
-          showDnSnackBar(context, 'Backup gagal: $e');
-        }
-      case 'restore':
-        await _restoreFromZip();
-      case 'trash':
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => TrashScreen(store: _store),
-          ),
-        );
-        await _store.refresh();
     }
   }
 

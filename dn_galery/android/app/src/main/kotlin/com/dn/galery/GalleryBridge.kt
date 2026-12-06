@@ -3,6 +3,7 @@ package com.dn.galery
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -482,43 +483,239 @@ class GalleryBridge(private val context: Context) {
         val added = JSONArray()
         for (uri in uris) {
             val displayName = queryDisplayName(uri) ?: "foto.jpg"
-            val name = uniqueDisplayName(relPath, displayName)
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, name)
-                put(MediaStore.Images.Media.MIME_TYPE, mimeFor(name))
-                put(MediaStore.Images.Media.RELATIVE_PATH, relPath)
-                put(
-                    MediaStore.Images.Media.DATE_ADDED,
-                    System.currentTimeMillis() / 1000,
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    put(MediaStore.Images.Media.IS_PENDING, 1)
-                }
-            }
-            val destUri = resolver.insert(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                values,
-            ) ?: continue
-            try {
-                resolver.openInputStream(uri)?.use { input ->
-                    resolver.openOutputStream(destUri)?.use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val done = ContentValues().apply {
-                        put(MediaStore.Images.Media.IS_PENDING, 0)
-                    }
-                    resolver.update(destUri, done, null, null)
-                }
-                val created = queryImages(relPath)
-                    .firstOrNull { it.displayName == name }
-                if (created != null) added.put(itemToJson(created))
-            } catch (e: Exception) {
-                resolver.delete(destUri, null, null)
-            }
+            copyOnePhoto(relPath, uri, displayName)?.let { added.put(it) }
         }
         return added.toString()
+    }
+
+    /**
+     * Salin SATU foto sumber ke folder album (insert IS_PENDING +
+     * stream copy + verifikasi baris). Mengembalikan JSON foto bila
+     * berhasil, null bila gagal (baris tujuan ikut dibersihkan).
+     * Dipakai [addPhotos] dan [importGalleryAlbum] — satu-satunya
+     * tempat logika salin foto berada.
+     */
+    private fun copyOnePhoto(
+        relPath: String,
+        sourceUri: Uri,
+        displayName: String,
+    ): JSONObject? {
+        val name = uniqueDisplayName(relPath, displayName)
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, name)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeFor(name))
+            put(MediaStore.Images.Media.RELATIVE_PATH, relPath)
+            put(
+                MediaStore.Images.Media.DATE_ADDED,
+                System.currentTimeMillis() / 1000,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+        }
+        val destUri = resolver.insert(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            values,
+        ) ?: return null
+        try {
+            resolver.openInputStream(sourceUri)?.use { input ->
+                resolver.openOutputStream(destUri)?.use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val done = ContentValues().apply {
+                    put(MediaStore.Images.Media.IS_PENDING, 0)
+                }
+                resolver.update(destUri, done, null, null)
+            }
+            val created = queryImages(relPath)
+                .firstOrNull { it.displayName == name }
+            return if (created != null) itemToJson(created) else null
+        } catch (e: Exception) {
+            resolver.delete(destUri, null, null)
+            return null
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Album galeri HP (MediaStore bucket)
+    // ------------------------------------------------------------------
+    //
+    // User sudah mengatur galeri HP-nya per album — alur ini membiarkan
+    // dia memilih SATU album galeri dan memindahkan SEMUA fotonya ke
+    // album DN Galery dalam sekali jalan, tanpa pilih satu-satu.
+    //
+    // Daftar album dibaca langsung dari MediaStore (BUCKET_ID /
+    // BUCKET_DISPLAY_NAME) — butuh izin READ_MEDIA_IMAGES (Android
+    // 13+) atau READ_EXTERNAL_STORAGE (lebih lama). Izin diminta
+    // MainActivity sebelum memanggil ke sini; tanpa izin, query hanya
+    // mengembalikan file milik aplikasi sendiri (praktis kosong).
+
+    private data class GalleryBucket(
+        val id: String,
+        val name: String,
+        var count: Int,
+        var coverUri: Uri?,
+        var coverPath: String?,
+    )
+
+    /**
+     * Daftar album galeri HP: {"albums": [{id, name, count, coverUri,
+     * coverPath}]} — id = BUCKET_ID (unik walau dua folder beda jalur
+     * bernama sama), cover = foto terbaru di bucket itu. Vault
+     * sendiri (dan .trash di dalamnya) dikecualikan. Diurutkan foto
+     * terbanyak dulu. Tidak pernah melempar — bila query gagal,
+     * mengembalikan daftar kosong.
+     */
+    fun listGalleryAlbumsJson(): String {
+        val albums = JSONArray()
+        try {
+            val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val projection = arrayOf(
+                MediaStore.Images.Media._ID,
+                MediaStore.Images.Media.BUCKET_ID,
+                MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+                MediaStore.Images.Media.DATE_ADDED,
+                MediaStore.Images.Media.RELATIVE_PATH,
+                MediaStore.Images.Media.DATA,
+            )
+            // Terbaru dulu supaya baris pertama tiap bucket = cover.
+            val buckets = linkedMapOf<String, GalleryBucket>()
+            resolver.query(
+                uri,
+                projection,
+                null,
+                null,
+                "${MediaStore.Images.Media.DATE_ADDED} DESC",
+            )?.use { cursor ->
+                val idCol =
+                    cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val bucketCol = cursor.getColumnIndexOrThrow(
+                    MediaStore.Images.Media.BUCKET_ID,
+                )
+                val nameCol = cursor.getColumnIndexOrThrow(
+                    MediaStore.Images.Media.BUCKET_DISPLAY_NAME,
+                )
+                val relCol = cursor.getColumnIndex(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                )
+                val dataCol = cursor.getColumnIndex(
+                    MediaStore.Images.Media.DATA,
+                )
+                while (cursor.moveToNext()) {
+                    val rel =
+                        if (relCol >= 0) cursor.getString(relCol) ?: "" else ""
+                    // Vault sendiri (dan .trash di dalamnya) bukan galeri.
+                    if (rel.startsWith("$VAULT_PATH/")) continue
+                    val bucketId = cursor.getString(bucketCol) ?: continue
+                    val bucket = buckets.getOrPut(bucketId) {
+                        GalleryBucket(
+                            id = bucketId,
+                            name = cursor.getString(nameCol)
+                                ?.takeIf { it.isNotBlank() } ?: "Album",
+                            count = 0,
+                            coverUri = null,
+                            coverPath = null,
+                        )
+                    }
+                    bucket.count++
+                    if (bucket.coverUri == null) {
+                        val id = cursor.getLong(idCol)
+                        bucket.coverUri =
+                            ContentUris.withAppendedId(uri, id)
+                        bucket.coverPath =
+                            if (dataCol >= 0) cursor.getString(dataCol)
+                                ?: "" else ""
+                    }
+                }
+            }
+            buckets.values
+                .sortedByDescending { it.count }
+                .forEach { b ->
+                    albums.put(JSONObject().apply {
+                        put("id", b.id)
+                        put("name", b.name)
+                        put("count", b.count)
+                        put("coverUri", b.coverUri?.toString() ?: "")
+                        put("coverPath", b.coverPath ?: "")
+                    })
+                }
+        } catch (e: Exception) {
+            Log.w(TAG, "daftar album galeri gagal: ${e.message}")
+            return JSONObject().put("albums", JSONArray()).toString()
+        }
+        return JSONObject().put("albums", albums).toString()
+    }
+
+    /**
+     * Salin SEMUA foto dari satu album galeri (bucket) ke album tujuan.
+     * Satu foto diproses dalam satu waktu (stream copy lewat
+     * [copyOnePhoto]) — album berisi ratusan foto tidak memuat semua
+     * byte ke memori, dan panggilan ini sudah jalan di thread latar.
+     * Mengembalikan {"added": [PhotoItem...], "failed": N, "sources":
+     * [content URI foto yang berhasil disalin]} — "sources" dipakai
+     * sisi Dart untuk menghapus yang asli dari galeri; foto yang gagal
+     * disalin TIDAK ikut dihapus aslinya.
+     */
+    fun importGalleryAlbum(bucketId: String, album: String): String {
+        val clean = sanitizeAlbum(album)
+        val relPath = albumRelativePath(clean)
+        ensureSafNomediaInAlbumFolder(clean)
+        val added = JSONArray()
+        val sources = JSONArray()
+        var failed = 0
+        val uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME,
+        )
+        // Kumpulkan dulu daftar (URI, nama) saja — byte foto TIDAK
+        // dimuat ke memori; salin dilakukan satu per satu di bawah.
+        val rows = mutableListOf<Pair<Uri, String>>()
+        try {
+            resolver.query(
+                uri,
+                projection,
+                "${MediaStore.Images.Media.BUCKET_ID} = ?",
+                arrayOf(bucketId),
+                "${MediaStore.Images.Media.DATE_ADDED} ASC",
+            )?.use { cursor ->
+                val idCol =
+                    cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                )
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    rows.add(
+                        ContentUris.withAppendedId(uri, id) to
+                            (cursor.getString(nameCol) ?: "foto.jpg"),
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "baca album galeri $bucketId gagal: ${e.message}")
+            return JSONObject().apply {
+                put("added", added)
+                put("failed", 1)
+                put("sources", sources)
+            }.toString()
+        }
+        for ((sourceUri, displayName) in rows) {
+            val copied = copyOnePhoto(relPath, sourceUri, displayName)
+            if (copied != null) {
+                added.put(copied)
+                sources.put(sourceUri.toString())
+            } else {
+                failed++
+            }
+        }
+        return JSONObject().apply {
+            put("added", added)
+            put("failed", failed)
+            put("sources", sources)
+        }.toString()
     }
 
     private fun queryDisplayName(uri: Uri): String? {
@@ -554,6 +751,104 @@ class GalleryBridge(private val context: Context) {
         val item = queryImages(path)
             .firstOrNull { it.displayName == photoName } ?: return
         moveToTrash(item, album)
+    }
+
+    /**
+     * Kembalikan foto ke galeri sistem ("Tampilkan ke Galeri
+     * Sistem"): pindahkan baris foto dari
+     * "Pictures/DN Galery/<album>/" ke "Pictures/<album>/" dengan
+     * update RELATIVE_PATH (+ DISPLAY_NAME bila ada tabrakan nama di
+     * tujuan). Setelah semua foto pindah, MediaScannerConnection
+     * memindai file-file itu supaya galeri sistem langsung
+     * menampilkannya tanpa reboot.
+     *
+     * [photoNames] = null berarti SEMUA foto di album. Mengembalikan
+     * JSON {"moved": N, "failed": M}. Foto yang gagal tetap di vault.
+     * Bila restore penuh berhasil semua, folder SAF album ikut
+     * dihapus (album sudah tidak ada lagi di DN Galery).
+     *
+     * Byte foto TIDAK PERNAH dimuat ke memori: yang dibaca hanya
+     * metadata (queryImages), yang dipindah hanya baris MediaStore.
+     */
+    fun restoreToGallery(album: String, photoNames: List<String>?): String {
+        val clean = sanitizeAlbum(album)
+        val srcPath = albumRelativePath(clean)
+        val destPath = "Pictures/$clean/"
+        val wanted = photoNames?.toSet()
+        val items = queryImages(srcPath).filter {
+            wanted == null || wanted.contains(it.displayName)
+        }
+        // Nama yang sudah ada di tujuan — dibaca SEKALI supaya 400
+        // foto tidak berarti 400 query (lihat uniqueDisplayName).
+        val taken = queryImages(destPath).map { it.displayName }.toMutableSet()
+        var moved = 0
+        var failed = 0
+        val scanPaths = mutableListOf<String>()
+        for (item in items) {
+            var destName = item.displayName
+            if (taken.contains(destName)) {
+                val ext = destName.substringAfterLast('.', "")
+                val stem = destName.substringBeforeLast('.', destName)
+                var n = 2
+                while (true) {
+                    val candidate =
+                        if (ext.isEmpty()) "$stem ($n)" else "$stem ($n).$ext"
+                    if (!taken.contains(candidate)) {
+                        destName = candidate
+                        break
+                    }
+                    n++
+                }
+            }
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.RELATIVE_PATH, destPath)
+                put(MediaStore.Images.Media.DISPLAY_NAME, destName)
+            }
+            val rows = try {
+                resolver.update(item.uri, values, null, null)
+            } catch (e: Exception) {
+                Log.w(TAG, "restore ${item.displayName} gagal: ${e.message}")
+                0
+            }
+            if (rows > 0) {
+                taken.add(destName)
+                moved++
+                // Path BARU untuk scan (DATA lama masih menunjuk
+                // folder vault): ".../Pictures/DN Galery/<album>/<nama>"
+                // -> ".../Pictures/<album>/<namaBaru>".
+                item.dataPath?.let { old ->
+                    val marker = "/DN Galery/$clean/"
+                    val idx = old.indexOf(marker)
+                    if (idx >= 0) {
+                        scanPaths.add(
+                            old.substring(0, idx) + "/$clean/$destName",
+                        )
+                    }
+                }
+            } else {
+                failed++
+            }
+        }
+        if (scanPaths.isNotEmpty) {
+            try {
+                MediaScannerConnection.scanFile(
+                    context,
+                    scanPaths.toTypedArray(),
+                    null,
+                    null,
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "scan galeri gagal: ${e.message}")
+            }
+        }
+        if (wanted == null && failed == 0) {
+            // Restore penuh: folder album di vault sudah kosong.
+            deleteSafFolder(clean)
+        }
+        return JSONObject().apply {
+            put("moved", moved)
+            put("failed", failed)
+        }.toString()
     }
 
     fun restoreTrash(id: String) {

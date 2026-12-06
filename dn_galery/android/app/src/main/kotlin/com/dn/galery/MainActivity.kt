@@ -1,12 +1,18 @@
 package com.dn.galery
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.provider.MediaStore
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -23,7 +29,16 @@ import org.json.JSONObject
  *  - createAlbumFolder({name}) -> bool (SAF saja; tanpa izin = false,
  *    bukan error — registry Dart adalah sumber kebenaran album)
  *  - renameAlbum({oldName, newName}) / deleteAlbum({name}) -> void
- *  - pickImages() -> [{uri, displayName}] (photo picker sistem)
+ *  - pickImages() -> [{uri, displayName}] (Android Photo Picker
+ *    multi-select; fallback ACTION_GET_CONTENT + EXTRA_ALLOW_MULTIPLE
+ *    bila Photo Picker tidak tersedia di perangkat)
+ *  - listGalleryAlbums() -> JSON {albums: [{id, name, count,
+ *    coverUri, coverPath}]} (album galeri HP dari MediaStore bucket;
+ *    butuh izin baca galeri — diminta di sini, error
+ *    PERMISSION_DENIED bila user menolak)
+ *  - importGalleryAlbum({bucketId, album}) -> JSON {added:
+ *    [PhotoItem...], failed, sources} (salin SEMUA foto satu album
+ *    galeri ke album tujuan)
  *  - addPhotos({album, uris}) -> JSON [PhotoItem...]
  *  - deleteOriginals({uris}) -> void (Android 11+: dialog persetujuan
  *    sistem via MediaStore.createDeleteRequest; bila user menolak,
@@ -57,9 +72,57 @@ class MainActivity : FlutterActivity() {
     private var pendingPickResult: MethodChannel.Result? = null
     private var pendingDeleteResult: MethodChannel.Result? = null
     private var pendingSafResult: MethodChannel.Result? = null
+    private var pendingGalleryAlbumsResult: MethodChannel.Result? = null
+
+    /**
+     * Android Photo Picker (multi-select bawaan sistem). Didaftarkan
+     * di onCreate — Activity Result API wajib didaftarkan sebelum
+     * activity masuk state STARTED.
+     */
+    private lateinit var pickImagesLauncher:
+        ActivityResultLauncher<PickVisualMediaRequest>
+
+    /**
+     * Minta izin baca galeri (untuk daftar album galeri). Didaftarkan
+     * di onCreate seperti launcher lain.
+     */
+    private lateinit var requestGalleryPermissionLauncher:
+        ActivityResultLauncher<String>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pickImagesLauncher = registerForActivityResult(
+            ActivityResultContracts.PickMultipleVisualMedia(),
+        ) { uris: List<Uri> ->
+            val pending = pendingPickResult
+            pendingPickResult = null
+            if (pending == null) return@registerForActivityResult
+            // Batal = daftar kosong (kontrak mengembalikan list kosong).
+            pending.success(
+                uris.map { uri ->
+                    mapOf(
+                        "uri" to uri.toString(),
+                        "displayName" to displayNameOf(uri),
+                    )
+                },
+            )
+        }
+        requestGalleryPermissionLauncher = registerForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { granted: Boolean ->
+            val pending = pendingGalleryAlbumsResult
+            pendingGalleryAlbumsResult = null
+            if (pending == null) return@registerForActivityResult
+            if (!granted) {
+                pending.error(
+                    "PERMISSION_DENIED",
+                    "Izin galeri diperlukan untuk melihat album",
+                    null,
+                )
+                return@registerForActivityResult
+            }
+            runOnWorker(pending) { bridge.listGalleryAlbumsJson() }
+        }
         bridge = GalleryBridge(this)
     }
 
@@ -115,6 +178,13 @@ class MainActivity : FlutterActivity() {
                     null
                 }
                 "pickImages" -> pickImages(result)
+                "listGalleryAlbums" -> listGalleryAlbums(result)
+                "importGalleryAlbum" -> runOnWorker(result) {
+                    bridge.importGalleryAlbum(
+                        call.argument<String>("bucketId") ?: "",
+                        call.argument<String>("album") ?: "Album",
+                    )
+                }
                 "addPhotos" -> runOnWorker(result) {
                     val album = call.argument<String>("album") ?: "Album"
                     val uris = (call.argument<List<String>>("uris") ?: emptyList())
@@ -129,6 +199,12 @@ class MainActivity : FlutterActivity() {
                         call.argument<String>("toAlbum") ?: "",
                     )
                     null
+                }
+                "restoreToGallery" -> runOnWorker(result) {
+                    bridge.restoreToGallery(
+                        call.argument<String>("album") ?: "",
+                        call.argument<List<String>>("photoNames"),
+                    )
                 }
                 "deletePhoto" -> runOnWorker(result) {
                     bridge.deletePhoto(
@@ -230,21 +306,100 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Daftar album galeri HP (untuk alur "Pilih 1 album galeri")
+    // ------------------------------------------------------------------
+
+    /**
+     * Daftar album galeri HP dari MediaStore bucket.
+     *
+     * Query bucket LANGSUNG butuh izin baca galeri — READ_MEDIA_IMAGES
+     * (Android 13+) atau READ_EXTERNAL_STORAGE (lebih lama); izin ini
+     * sudah dideklarasikan di AndroidManifest. Bila belum diberi, izin
+     * diminta di sini (sekali saja; bila user menolak, jawab error
+     * PERMISSION_DENIED). Alur photo picker TIDAK butuh izin ini dan
+     * tetap jalan tanpa izin. Bila izin sudah ada, query jalan di
+     * thread latar seperti operasi berat lain.
+     */
+    private fun listGalleryAlbums(result: MethodChannel.Result) {
+        if (pendingGalleryAlbumsResult != null) {
+            result.error("BUSY", "Daftar album sedang dimuat", null)
+            return
+        }
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        if (ContextCompat.checkSelfPermission(this, permission) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runOnWorker(result) { bridge.listGalleryAlbumsJson() }
+            return
+        }
+        pendingGalleryAlbumsResult = result
+        try {
+            requestGalleryPermissionLauncher.launch(permission)
+        } catch (e: Exception) {
+            pendingGalleryAlbumsResult = null
+            result.error("GALERY_ERROR", e.message, null)
+        }
+    }
+
+    /**
+     * Pilih banyak foto sekaligus.
+     *
+     * Jalur utama: Android Photo Picker
+     * (`ActivityResultContracts.PickMultipleVisualMedia`) — UI
+     * multi-select bawaan sistem: ketuk beberapa foto, konfirmasi
+     * sekali. Tanpa batas kecil (kontrak tanpa argumen = batas
+     * maksimum sistem). Kontrak channel `pickImages` ->
+     * [{uri, displayName}] TIDAK berubah, jadi sisi Dart tidak perlu
+     * diubah sama sekali.
+     *
+     * Fallback: ACTION_GET_CONTENT + EXTRA_ALLOW_MULTIPLE (kode lama)
+     * bila Photo Picker tidak tersedia di perangkat ini
+     * (`PickVisualMedia.isPhotoPickerAvailable` false — perangkat
+     * lama tanpa backport) atau launch-nya gagal. Dulu picker ini
+     * satu-satunya jalur, dan di HP user aplikasi galeri/file-manager
+     * yang menanganinya ternyata hanya mengizinkan pilih satu foto.
+     */
     private fun pickImages(result: MethodChannel.Result) {
         if (pendingPickResult != null) {
             result.error("BUSY", "Pemilihan foto sedang berjalan", null)
             return
         }
         pendingPickResult = result
+        if (::pickImagesLauncher.isInitialized &&
+            ActivityResultContracts.PickVisualMedia.isPhotoPickerAvailable(this)
+        ) {
+            try {
+                pickImagesLauncher.launch(
+                    PickVisualMediaRequest(
+                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                    ),
+                )
+                return
+            } catch (e: Exception) {
+                // Jatuh ke fallback ACTION_GET_CONTENT di bawah;
+                // pendingPickResult tetap terpasang supaya jawabannya
+                // dikirim dari onActivityResult.
+            }
+        }
         val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
             type = "image/*"
             putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
             addCategory(Intent.CATEGORY_OPENABLE)
         }
-        startActivityForResult(
-            Intent.createChooser(intent, "Pilih Foto"),
-            REQUEST_PICK_IMAGES,
-        )
+        try {
+            startActivityForResult(
+                Intent.createChooser(intent, "Pilih Foto"),
+                REQUEST_PICK_IMAGES,
+            )
+        } catch (e: Exception) {
+            pendingPickResult = null
+            result.error("GALERY_ERROR", e.message, null)
+        }
     }
 
     // ------------------------------------------------------------------

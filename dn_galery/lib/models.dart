@@ -115,6 +115,58 @@ class BackupRestoreResult {
   const BackupRestoreResult({required this.albums, required this.photos});
 }
 
+/// Satu album di galeri HP (hasil query MediaStore bucket).
+/// [id] = BUCKET_ID (unik walau dua folder beda jalur bernama sama),
+/// [coverUri] = content URI foto terbaru di album itu,
+/// [coverPath] = path file (kolom DATA) foto terbaru, bisa kosong.
+class GalleryAlbum {
+  final String id;
+  final String name;
+  final int count;
+  final String coverUri;
+  final String coverPath;
+
+  const GalleryAlbum({
+    required this.id,
+    required this.name,
+    required this.count,
+    required this.coverUri,
+    this.coverPath = '',
+  });
+
+  factory GalleryAlbum.fromJson(Map<String, dynamic> json) => GalleryAlbum(
+        id: (json['id'] as Object?)?.toString() ?? '',
+        name: (json['name'] as String?) ?? 'Album',
+        count: (json['count'] as num?)?.toInt() ?? 0,
+        coverUri: (json['coverUri'] as String?) ?? '',
+        coverPath: (json['coverPath'] as String?) ?? '',
+      );
+}
+
+/// Hasil impor satu album galeri: foto yang berhasil disalin,
+/// jumlah yang gagal, dan URI sumber foto yang berhasil disalin
+/// (dipakai untuk langkah hapus yang asli dari galeri).
+class AlbumImportResult {
+  final List<PhotoItem> added;
+  final int failed;
+  final List<String> copiedSourceUris;
+
+  const AlbumImportResult({
+    required this.added,
+    required this.failed,
+    required this.copiedSourceUris,
+  });
+}
+
+/// Hasil "Tampilkan ke Galeri Sistem": foto yang berhasil dipindah
+/// ke `Pictures/<album>` dan yang gagal (tetap di DN Galery).
+class GalleryRestoreResult {
+  final int moved;
+  final int failed;
+
+  const GalleryRestoreResult({required this.moved, required this.failed});
+}
+
 /// Nama file manifest tong sampah di root vault.
 const String kTrashManifestFile = 'trash.json';
 
@@ -123,6 +175,10 @@ const String kTrashManifestFile = 'trash.json';
 /// sebelum ada foto di dalamnya, jadi nama album dicatat di sini.
 /// Format: {"albums": ["Liburan", "Keluarga"]}.
 const String kAlbumRegistryFile = 'albums.json';
+
+/// Nama file urutan foto per album (mode "Susun") di penyimpanan
+/// privat aplikasi. Format: {"Album A": ["foto1.jpg", "foto2.jpg"]}.
+const String kPhotoOrderFile = 'photo_order.json';
 
 /// Nama file status setup SAF di penyimpanan privat aplikasi.
 /// Format: {"grantedUri": "content://...", "dismissed": false}.

@@ -342,6 +342,191 @@ dijalankan di HP asli.
 
 **Catatan build REGISTRY + SAF (OpenCode, HEAD `17f5a1b`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 419 s (log `~/tm-build-release-dngalery-saf2.log`; percobaan pertama `saf` mati diam-diam saat sesi tool diinterupsi, lalu diulang). Dependensi baru `androidx.documentfile:documentfile:1.0.1` berhasil diunduh Gradle dan ikut terpaket. Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk` dan `/root/tg-opencode/outbox/DN-Galery-v1.0.0-arm64-release.apk`: 17.964.775 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), minSdk 24/targetSdk 36/compileSdk 37, label "DN Galery", SHA-256 `2bceb05c7c19a3221c2da1be9657b9426089c0b21584b1354f249ceffb1928b9`. Varian lain: `app-armeabi-v7a-release.apk` 15.601.121 byte, SHA-256 `f707e7c36572b4aac328a724d79371fd9a08dd40fd42ce72a960288e29976121`; `app-x86_64-release.apk` 19.265.730 byte, SHA-256 `9d28c6ccd4d0b86b987ce51d7e1a016a0f877c38dae70997c6580e307a74a506`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb; `install-write` ditolak `Reverse mode only supported from shell or system`) — APK perlu dipasang manual lalu 5 uji WAJIB di atas dijalankan.
 
+**Pilih foto massal — Android Photo Picker (2026-12-06, belum
+di-build ulang)**: user melaporkan pemilihan foto hanya bisa satu
+demi satu. Akar masalah (dari kode): `pickImages` memakai
+`ACTION_GET_CONTENT` + `EXTRA_ALLOW_MULTIPLE` — kodenya benar
+(ClipData dibaca dengan benar), tapi intent itu didelegasikan ke
+aplikasi galeri/file-manager HP, dan yang di HP user ternyata hanya
+mengizinkan pilih satu foto. **Perbaikan**: jalur utama kini
+Android Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`,
+didaftarkan di `MainActivity.onCreate`) — UI multi-select bawaan
+sistem: ketuk beberapa foto, konfirmasi sekali; tanpa batas kecil
+(kontrak tanpa argumen = batas maksimum sistem). Kontrak channel
+`pickImages` -> [{uri, displayName}] TIDAK berubah — sisi Dart
+tidak diubah sama sekali (dialog konfirmasi sudah menampilkan
+jumlah, `addPhotos` sudah menyalin satu per satu). Fallback:
+ACTION_GET_CONTENT lama tetap dipertahankan bila Photo Picker tidak
+tersedia (`PickVisualMedia.isPhotoPickerAvailable` false) atau
+launch-nya gagal. Dependensi baru `androidx.activity:activity-ktx:1.9.3`
+di build.gradle.kts. Verifikasi: analyze bersih, test 46/46 (2 baru:
+pickPhotos mengurai 3 foto dari bridge; batal = daftar kosong).
+**WAJIB uji di HP asli setelah Aluna build**: buka album → tambah
+foto → ketuk beberapa foto → konfirmasi sekali → dialog "Pindahkan
+N foto?" → semua foto masuk album dalam satu jalan; batalkan
+pemilihan → tidak ada yang berubah.
+
+**Impor 1 album galeri sekaligus (2026-12-06, belum di-build ulang)**:
+user menjelaskan galeri HP-nya sudah diatur per album — dia ingin
+tinggal memilih 1 album galeri dan semua fotonya pindah ke album DN
+Galery dalam sekali jalan. **Fitur baru**: tombol + di dalam album
+kini membuka pilihan "Pilih foto" (Photo Picker multi-select,
+tidak berubah) atau "Pilih 1 album galeri" (daftar album galeri HP
+dari MediaStore bucket: nama + jumlah foto + cover foto terbaru,
+urut foto terbanyak dulu; ketuk satu → dialog konfirmasi "Pindahkan
+N foto dari album 'X'?" → semua fotonya disalin, lalu yang asli
+dihapus dari galeri lewat dialog persetujuan sistem yang sama
+seperti alur pilih foto). Bridge: `listGalleryAlbumsJson()` (query
+BUCKET_ID/BUCKET_DISPLAY_NAME, vault + .trash dikecualikan, gagal =
+daftar kosong, tidak pernah throw) dan `importGalleryAlbum()`
+(menggunakan ulang logika salin satu foto `copyOnePhoto` — refactor
+dari `addPhotos`, perilaku tambah foto tidak berubah; satu foto
+dalam satu waktu, byte tidak dimuat semua ke memori; mengembalikan
+{"added", "failed", "sources"} — hanya foto yang berhasil disalin
+yang dihapus aslinya). Izin: query bucket butuh READ_MEDIA_IMAGES
+(Android 13+) / READ_EXTERNAL_STORAGE (lama) — sudah ada di
+AndroidManifest, diminta runtime oleh MainActivity sebelum daftar
+ditampilkan (RequestPermission launcher); bila ditolak, error
+PERMISSION_DENIED dan UI menampilkan "Izin galeri diperlukan untuk
+melihat album". Alur Photo Picker TIDAK butuh izin ini dan tetap
+jalan tanpa izin. Dart: model `GalleryAlbum` + `AlbumImportResult`
+(models.dart), backend `listGalleryAlbums()` +
+`importGalleryAlbum()` (abstract + FileVaultBackend kosong),
+`GalleryStore.moveGalleryAlbum()` (salin → hapus asli → refresh,
+`MoveResult` kini membawa `failed`). Verifikasi: analyze bersih,
+test 51/51 (baru: urai daftar bucket, daftar kosong, penolakan izin
+diteruskan, urai hasil impor + gagal + sumber, alur store lewat
+fallback file). **WAJIB uji di HP asli setelah Aluna build**: buka
+album DN Galery → + → "Pilih 1 album galeri" → daftar menampilkan
+album-album galeri HP beserta jumlah fotonya → ketuk satu → konfirmasi
+→ semua foto pindah dalam sekali jalan → dialog persetujuan sistem
+muncul → setelah "Izinkan", foto asli hilang dari galeri HP; tolak
+izin baca galeri → pesan "Izin galeri diperlukan untuk melihat
+album". Kode Kotlin/izin HANYA bisa dites di HP asli.
+
+**Mode Susun — susun urutan foto di dalam album + drag kelompok
+(2026-12-06, belum di-build ulang)**: user ingin menentukan sendiri
+foto mana yang pertama dan terakhir di album (album kerjanya berisi
+ratusan foto meter/rumah dan urutannya penting). **Urutan tersimpan**
+di `photo_order.json` (penyimpanan privat, pola AlbumRegistry):
+`{namaAlbum: [namaFoto, ...]}` — kunci = nama file (unik per album,
+stabil saat album diganti nama; PhotoItem tidak membawa ID/content
+URI MediaStore). Foto yang ada di urutan tampil dulu sesuai urutan
+itu; foto baru/belum diatur tampil di akhir menurut tanggal terbaru
+dulu; kunci basi dibersihkan saat refresh. Ganti nama album membawa
+entrinya; foto pindah album/dihapus dikeluarkan dari urutan album
+lama. **UI**: tombol "Susun" (ikon reorder) di app bar album →
+mode Susun: ketuk baris = pilih/batal-pilih (centang + sorot biru),
+tahan & geser baris = pindah; "Ke awal"/"Ke akhir" di bar bawah
+memindahkan seluruh kelompok terpilih sebagai satu blok (urutan
+relatif tetap); mode pilih biasa juga punya "Ke awal"/"Ke akhir".
+Urutan disimpan segera tiap drop/aksi cepat. **Drag kelompok**:
+bila foto yang digeser termasuk dalam pilihan, seluruh kelompok
+terpilih keluar dari daftar lalu disisipkan di posisi drop
+(`PhotoOrder.moveBlock`, semantik onReorderItem: posisi sisip
+setelah foto yang digeser dikeluarkan — anggota blok lain sebelum
+posisi itu dikurangkan dari target); bila bukan, hanya foto itu
+yang pindah. **STABILITAS (syarat user: album 400+ foto, aplikasi
+TIDAK BOLEH FC)**: mode Susun memakai `ReorderableListView.builder`
+dari `material_ui` (fork) — LAZY, hanya membangun baris yang
+terlihat (thumbnail 56px, cacheWidth 120). Paket `reorderables`
+(`ReorderableWrap`) SENGAJA DICABUT: Wrap membangun SEMUA anak
+sekaligus — album 400 foto berarti ~400 thumbnail ter-decode
+sekaligus, berisiko OOM/FC. Paket itu juga memicu crash
+"MaterialLocalizations tidak ditemukan" di fork (memanggil
+`MaterialLocalizations.of` dari flutter, sedangkan MaterialApp
+fork hanya menyediakan kelas fork-nya) — dibuktikan 3 probe test;
+ReorderableListView fork memakai lokalisasi fork sendiri sehingga
+tidak butuh wrapper maupun `flutter_localizations` (keduanya
+dihapus dari pubspec). Grid album biasa tetap `GridView.builder`
+lazy + `Image.file` cacheWidth/Height 300 (tidak rusak). Dua bug
+yang ditemukan lewat tes dan diperbaiki: (1) aksi cepat tidak
+membersihkan pilihan — ketukan lencana berikutnya justru membatalkan
+pilihan (tes "Ke akhir" gagal); kini `_moveReorderSelectedToEdge`
+membersihkan pilihan. (2) snackbar "Urutan disimpan" menutupi bar
+bawah selama 4 detik sehingga ketukan "Ke awal"/"Ke akhir"
+berikutnya tidak mengenai tombol — snackbar DIHAPUS dari jalur
+Susun (baris yang pindah sudah terlihat langsung sebagai
+konfirmasi). Perulangan kuadratik di `_applyPhotoOrders`
+(`photos.any` di dalam loop per kunci) diganti Set nama foto
+(linear). `PhotoOrder.removePhotos` baru (hapus banyak kunci dalam
+satu baca+tulis file). Verifikasi: analyze bersih, test 95/95
+(baru: moveBlock blok 5 ke tengah/awal/akhir + pilihan tersebar;
+apply-order; 400 item sintetis untuk apply + moveBlock + simpan/
+baca ulang + restore — batas waktu longgar 2 detik untuk logika,
+10 detik untuk restore 400 foto; widget: drag baris ke bawah
+mengubah urutan — long-press + geser 3x80px, tanpa pumpAndSettle
+selama drag; nav 4 item + ketuk Tong Sampah). Catatan tes: simulasi
+drag di widget test hanya andal bila geseran jelas melewati tengah
+baris tujuan (geser 160px mendarat satu baris kurang — artefak
+ambang piksel harness, bukan bug aplikasi); I/O file di body
+testWidgets HARUS lewat `tester.runAsync` + polling (zona FakeAsync).
+**WAJIB uji di HP asli setelah Aluna build**: masuk mode Susun di
+album besar → scroll mulus (tidak jank/FC); pilih 5 foto → geser
+salah satunya ke tengah/awal/akhir → kelimanya pindah sebagai satu
+kelompok dengan urutan relatif sama; geser foto yang tidak terpilih
+→ hanya foto itu yang pindah; "Ke awal"/"Ke akhir" untuk kelompok;
+tutup lalu buka lagi album → urutan bertahan.
+
+**Tampilkan lagi ke galeri sistem (2026-12-06, belum di-build
+ulang)**: user meminta foto bisa dikembalikan ke galeri sistem.
+Dua cara. (1) Per album: sheet album (tahan lama kartu album)
+punya "Tampilkan ke Galeri Sistem" → dialog konfirmasi ("N foto
+akan dipindah ke galeri sistem (Pictures/<nama album>) dan tidak
+ada lagi di DN Galery") → semua foto pindah. (2) Per foto: bar
+seleksi di dalam album punya aksi "Ke Galeri" → dialog konfirmasi
+→ hanya foto terpilih yang keluar. **Bridge** (`restoreToGallery`
+di GalleryBridge.kt, dipanggil lewat channel, jalan di thread
+latar): tiap baris foto di "Pictures/DN Galery/<album>/" (atau
+subset nama yang diminta) di-update RELATIVE_PATH menjadi
+"Pictures/<album>/" + DISPLAY_NAME unik bila ada tabrakan nama di
+tujuan (nama tujuan dibaca SEKALI ke Set — bukan satu query per
+foto); lalu `MediaScannerConnection.scanFile` (batch, path baru
+yang dihitung dari DATA lama) supaya galeri sistem langsung
+menampilkan tanpa reboot; mengembalikan {moved, failed}; foto
+yang gagal tetap di vault. Restore penuh yang berhasil semua ikut
+menghapus folder SAF album (sudah kosong). **Dart**:
+`VaultBackend.restoreToGallery(album, {photoNames})` + model
+`GalleryRestoreResult` (moved/failed); `MediaStoreVaultBackend`
+mengurai JSON channel dan menghapus album dari registry bila
+restore penuh berhasil semua; `FileVaultBackend` (fallback
+test/desktop) memindah file ke Pictures/<album> di sebelah vault
+dan menghapus folder album bila restore penuh berhasil (hanya
+tersisa .nomedia). `GalleryStore.restoreAlbumToGallery` (hapus
+entri photo-order + refresh) dan `restorePhotosToGallery`
+(prune urutan lewat `removePhotos` batch). Operasi massal
+menampilkan dialog progres (`runWithProgress` di widgets.dart)
+selama berjalan. Verifikasi: analyze bersih, test 95/95 (baru:
+store — restore terpilih, restore penuh, tabrakan nama jadi
+"(2)", restore 400 foto; media backend mock — urai moved/failed,
+restore penuh hapus registry, restore sebagian tidak). **WAJIB uji
+di HP asli setelah Aluna build**: restore satu album penuh → album
+hilang dari DN Galery, foto muncul di galeri sistem sebagai
+Pictures/<album> tanpa reboot; restore foto terpilih → hanya foto
+itu yang keluar; tabrakan nama di tujuan → nama "(2)" dan foto
+lama tidak tertimpa; dialog progres muncul untuk album besar.
+Kode Kotlin (update RELATIVE_PATH + scanFile) HANYA bisa dites di
+HP asli.
+
+**Nav bawah mengambang di layar album (2026-12-06, belum di-build
+ulang)**: user menandai area bawah layar daftar album yang kosong
+dan meminta fitur-fitur ditaruh di navigasi mengambang di sana.
+**Bar pill** (gaya DN Maps Revisi 10: kapsul 64px, margin 16/12,
+bayangan lembut, putih 88% + blur BackdropFilter, radius 32) di
+slot `bottomNavigationBar` Scaffold layar album (bukan menumpuk di
+atas body) — 4 item ikon+label: Album (layar saat ini, aksen
+biru), Backup (ekspor semua album ZIP — alur sama seperti menu
+••• sebelumnya), Restore (impor ZIP — pakai ulang `_restoreFromZip`),
+Tong Sampah (buka layar tong sampah, lencana jumlah merah bila
+tidak kosong). Grid album diberi padding bawah 32 supaya tidak
+tertutup nav. Menu ••• kini hanya berisi "Sembunyikan dari galeri
+sistem" (SAF) dan tombolnya disembunyikan bila SAF sudah diberi
+(tidak ada lagi isi menunya); tombol "+" (buat album) tetap di app
+bar. Verifikasi: analyze bersih, test 95/95 (widget: nav tampil
+4 item + ketuk Tong Sampah membuka layar tong sampah). **WAJIB uji
+di HP asli**: nav terlihat di bawah daftar album, keempat ketukan
+berjalan (Backup/Restore/Tong Sampah sama seperti menu lama).
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.

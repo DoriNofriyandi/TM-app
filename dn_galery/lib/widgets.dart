@@ -1,5 +1,7 @@
 // Komponen UI gaya iOS untuk DN Galery (dibangun dari widget Material
 // yang di-style, karena cupertino.dart deprecated di fork ini).
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
@@ -386,6 +388,50 @@ void showDnSnackBar(BuildContext context, String message) {
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 24),
     ),
   );
+}
+
+/// Jalankan tugas panjang (restore/import album besar) dengan dialog
+/// progres yang tidak bisa ditutup — supaya UI tidak diam tanpa
+/// umpan balik selama operasi massal. Dialog ditutup lagi apa pun
+/// hasilnya; error tugas diteruskan ke pemanggil.
+Future<T> runWithProgress<T>(
+  BuildContext context,
+  String label,
+  Future<T> Function() task,
+) async {
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        backgroundColor: DnColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        content: Row(
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(fontFamily: 'Inter', fontSize: 15),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  // Satu frame supaya rute dialog terpasang sebelum tugas berjalan.
+  await Future<void>.delayed(Duration.zero);
+  try {
+    return await task();
+  } finally {
+    if (context.mounted) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
 }
 
 /// Widget kosong (state kosong) gaya iOS.
