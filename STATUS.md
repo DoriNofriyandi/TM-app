@@ -208,7 +208,7 @@ koleksi Files Android hanya mengizinkan Download/Documents sebagai
 direktori utama; Pictures hanya menerima gambar via
 `MediaStore.Images`. `init()` yang tidak terlindungi meneruskan
 lemparan itu sebagai GALERY_ERROR ke UI.
-**Perbaikan (2026-12-06, belum di-build ulang)**: (1) `.nomedia`
+**Perbaikan (2026-12-06, build release arm64 BERHASIL oleh OpenCode)**: (1) `.nomedia`
 dibuat lewat insert `MediaStore.Images` (DISPLAY_NAME ".nomedia",
 MIME image/jpeg, file 0-byte) dan disaring keluar dari semua query
 daftar foto (`DISPLAY_NAME != '.nomedia'`); (2) `trash.json` pindah
@@ -232,6 +232,8 @@ install ulang → album kembali; foto di album TIDAK muncul di galeri
 sistem (tanda .nomedia bekerja). Catatan: kode Kotlin bridge tidak
 bisa dites di VM (tanpa perangkat Android) — trik insert .nomedia
 lewat Images BELUM terbukti di HP asli.
+
+**Catatan build GALERY_ERROR (OpenCode, HEAD `0aa0487`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 564,4 s (log `~/tm-build-release-dngalery-fix.log`). Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk`: 17.898.846 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `d1d1dcd44cdccbdbd39b98e4180739f318aae489632c3ff98f8ef8a40113db00`. Varian lain: `app-armeabi-v7a-release.apk` 15.551.576 byte, SHA-256 `ec2e6f2106d8fd199c3f70d92aa5f3fa5b0b217073bfad7aa3e696211a5ec6b0`; `app-x86_64-release.apk` 19.199.797 byte, SHA-256 `65c3ddc9ccf9ec86e822048082a43e40743450f7553d6b3d552428ef7d82a1a3`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb; `install-write` ditolak `Reverse mode only supported from shell or system`) — APK perlu dipasang manual lalu 4 uji di atas dijalankan.
 
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
