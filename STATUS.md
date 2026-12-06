@@ -527,6 +527,19 @@ bar. Verifikasi: analyze bersih, test 95/95 (widget: nav tampil
 di HP asli**: nav terlihat di bawah daftar album, keempat ketukan
 berjalan (Backup/Restore/Tong Sampah sama seperti menu lama).
 
+**Catatan build Photo Picker + Susun + Tampilkan lagi + nav mengambang (OpenCode, HEAD `24ef0ee`):** `flutter build apk --release --split-per-abi` **GAGAL** di kompilasi Kotlin — `BUILD FAILED in 7m 1s` (flutter 422,8 s; log `~/tm-build-release-dngalery-v2.log`). Dependensi baru `androidx.activity:activity-ktx:1.9.3` BERHASIL diunduh Gradle (bukan masalah dependensi); kegagalan murni di kode Kotlin baru. Error utama apa adanya:
+```
+* What went wrong:
+Execution failed for task ':app:compileReleaseKotlin' (registered by plugin 'kotlin-android').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Compilation error. See log for more details
+
+e: .../GalleryBridge.kt:832:23 Function invocation 'isNotEmpty()' expected.
+e: .../MainActivity.kt:94:30 Unresolved reference 'registerForActivityResult'.
+e: .../MainActivity.kt:110:44 Unresolved reference 'registerForActivityResult'.
+```
+Penyebab dari kode: (1) `GalleryBridge.kt:832` menulis `if (scanPaths.isNotEmpty) {` — kurang tanda kurung, seharusnya `isNotEmpty()`; (2) `MainActivity` memakai `registerForActivityResult` tetapi di fork Flutter ini `FlutterActivity extends android.app.Activity` (diverifikasi `javap` pada `flutter_embedding_release`), bukan `ComponentActivity`/`ActivityResultCaller`, jadi method itu tidak tersedia meski `activity-ktx:1.9.3` ada di classpath. Arah perbaikan (BELUM diterapkan, menunggu DN): tambahkan `()` dan pakai `FlutterFragmentActivity` (extends FragmentActivity → ComponentActivity) atau jalur manual `startActivityForResult`/`onActivityResult`. Fallback **DEBUG** juga dicoba dan **GAGAL** dengan tiga error Kotlin yang sama — `BUILD FAILED in 1m 33s` (log `~/tm-build-debug-dngalery-v2.log`). Tidak ada APK baru yang dihasilkan; file APK di `build/app/outputs/flutter-apk/` masih build lama HEAD `17f5a1b` (02:55:01) dan TIDAK disalin/diirim. `/sdcard/Download/DN-Galery-release-arm64.apk` juga masih APK lama `17f5a1b` — jangan dipasang sebagai build 24ef0ee. Kode TIDAK diubah; init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak disentuh.
+
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
 Permintaan user 2026-12-05 18:24: "jadwal otomatis atau profil bisa mengambil dari hasil rute". Sebelumnya rute hanya bisa dijadikan jadwal/profil DARI layar Riwayat Rute (menu tiap entri) — dari layar Jadwal/Profil sendiri tidak bisa.
