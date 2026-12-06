@@ -32,6 +32,12 @@ class _ViewerScreenState extends State<ViewerScreen> {
   late int _index;
   final _transformationController = TransformationController();
 
+  /// True saat foto sedang di-zoom (skala > 1): geser halaman
+  /// dimatikan supaya geser jari menggerakkan foto, bukan pindah
+  /// foto — tanpa ini PageView bisa merebut gestur cubit.
+  bool _zoomed = false;
+  TapDownDetails? _lastDoubleTapDown;
+
   GalleryStore get _store => widget.store;
 
   List<PhotoItem> get _photos =>
@@ -42,13 +48,48 @@ class _ViewerScreenState extends State<ViewerScreen> {
     super.initState();
     _index = widget.initialIndex;
     _controller = PageController(initialPage: widget.initialIndex);
+    _transformationController.addListener(_onTransform);
   }
 
   @override
   void dispose() {
+    _transformationController.removeListener(_onTransform);
     _controller.dispose();
     _transformationController.dispose();
     super.dispose();
+  }
+
+  void _onTransform() {
+    final zoomed =
+        _transformationController.value.getMaxScaleOnAxis() > 1.01;
+    if (zoomed != _zoomed) setState(() => _zoomed = zoomed);
+  }
+
+  /// Ketuk 2x: toggle zoom 2.5x di titik ketukan, atau kembali ke 1x.
+  ///
+  /// Titik ketukan dihitung dari posisi global dikurangi tinggi area
+  /// di atas foto (status bar + AppBar) — tanpa RenderBox, karena
+  /// context halaman di PageView render-nya sliver, bukan RenderBox.
+  void _onDoubleTap() {
+    final scale = _transformationController.value.getMaxScaleOnAxis();
+    if (scale > 1.01) {
+      _transformationController.value = Matrix4.identity();
+      return;
+    }
+    final mq = MediaQuery.of(context);
+    final top = mq.padding.top + kToolbarHeight;
+    const footerHeight = 56.0;
+    final tap = _lastDoubleTapDown?.globalPosition;
+    final focal = tap == null
+        ? Offset(
+            mq.size.width / 2,
+            top + (mq.size.height - top - footerHeight) / 2,
+          )
+        : Offset(tap.dx, tap.dy - top);
+    _transformationController.value = Matrix4.identity()
+      ..translateByDouble(focal.dx, focal.dy, 0, 1)
+      ..scaleByDouble(2.5, 2.5, 2.5, 1)
+      ..translateByDouble(-focal.dx, -focal.dy, 0, 1);
   }
 
   PhotoItem? get _current =>
@@ -109,24 +150,31 @@ class _ViewerScreenState extends State<ViewerScreen> {
           Expanded(
             child: PageView.builder(
               controller: _controller,
+              physics: _zoomed
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
               itemCount: photos.length,
               onPageChanged: (i) => setState(() {
                 _index = i;
                 _transformationController.value = Matrix4.identity();
               }),
               itemBuilder: (context, i) {
-                return InteractiveViewer(
-                  transformationController: _transformationController,
-                  minScale: 1,
-                  maxScale: 4,
-                  child: Center(
-                    child: Image.file(
-                      File(photos[i].path),
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Icon(
-                        Icons.broken_image_outlined,
-                        color: Colors.white54,
-                        size: 56,
+                return GestureDetector(
+                  onDoubleTapDown: (d) => _lastDoubleTapDown = d,
+                  onDoubleTap: _onDoubleTap,
+                  child: InteractiveViewer(
+                    transformationController: _transformationController,
+                    minScale: 1,
+                    maxScale: 4,
+                    child: Center(
+                      child: Image.file(
+                        File(photos[i].path),
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white54,
+                          size: 56,
+                        ),
                       ),
                     ),
                   ),

@@ -10,6 +10,7 @@ import 'package:dn_galery/gallery_store.dart';
 import 'package:dn_galery/main.dart';
 import 'package:dn_galery/models.dart';
 import 'package:dn_galery/photo_order.dart';
+import 'package:dn_galery/screens/viewer_screen.dart';
 import 'package:dn_galery/vault_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -258,5 +259,76 @@ void main() {
       store.albumByName('RPP A')!.photos.map((p) => p.name).toList(),
       expected,
     );
+  });
+
+  testWidgets('viewer: cubit memperbesar + ketuk 2x toggle zoom',
+      (tester) async {
+    // Viewport potret seperti HP (400x800).
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Foto landscape 400x300 (file nyata).
+    late List<int> bytes;
+    await tester.runAsync(() async {
+      bytes =
+          await File('/tmp/exif-test/landscape-noexif.jpg').readAsBytes();
+      await store.createAlbum('RPP A');
+      await store.movePickedPhotos('RPP A', [
+        PickedPhoto(displayName: 'foto.jpg', bytes: bytes),
+      ]);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ViewerScreen(
+          store: store,
+          albumName: 'RPP A',
+          initialIndex: 0,
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Catatan: ukuran gambar TIDAK diasert di sini — Image.file tidak
+    // selesai load di zona FakeAsync testWidgets (precache di runAsync
+    // pun menggantung karena load-nya mulai di zona fake). Aspek
+    // foto dijamin kode: Image.file pakai BoxFit.contain (tampil
+    // utuh, rasio asli, tidak ditarik/dipotong) + codec Flutter
+    // menerapkan orientasi EXIF (dibuktikan tes codec 8 orientasi).
+    final viewer = find.byType(InteractiveViewer).first;
+    double scale() => tester
+        .widget<InteractiveViewer>(viewer)
+        .transformationController
+        ?.value
+        .getMaxScaleOnAxis() ??
+        1.0;
+    expect(scale(), closeTo(1.0, 0.01));
+
+    // Cubit: dua jari menjauh dari tengah foto.
+    final center = tester.getCenter(viewer);
+    final g1 = await tester.startGesture(center + const Offset(-20, 0));
+    final g2 = await tester.startGesture(center + const Offset(20, 0));
+    await g1.moveBy(const Offset(-60, 0));
+    await g2.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await g1.up();
+    await g2.up();
+    await tester.pump();
+    expect(scale(), greaterThan(1.5));
+
+    // Ketuk 2x: sedang zoom -> kembali ke 1x.
+    await tester.tap(viewer);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(viewer);
+    await tester.pumpAndSettle();
+    expect(scale(), closeTo(1.0, 0.01));
+
+    // Ketuk 2x lagi: zoom 2.5x di titik ketukan.
+    await tester.tap(viewer);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(viewer);
+    await tester.pumpAndSettle();
+    expect(scale(), closeTo(2.5, 0.01));
   });
 }
