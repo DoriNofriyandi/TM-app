@@ -296,7 +296,7 @@ dirancang: insert `.nomedia` lewat MediaStore.Images memang gagal
 di HP user (tidak menghasilkan baris), jadi triknya yang mati, bukan
 verifikasinya. Kesimpulan: STOP memakai MediaStore.Images untuk
 .nomedia, selamanya.
-**Desain baru (2026-12-06, belum di-build ulang)**:
+**Desain baru (2026-12-06, build release arm64 BERHASIL oleh OpenCode)**:
 (1) `ensureNomedia`/`queryNomedia` DIHAPUS total dari
 GalleryBridge.kt — tidak ada lagi insert .nomedia lewat Images di
 kode mana pun; (2) **registry album `albums.json`** (penyimpanan
@@ -339,6 +339,8 @@ izin SAF pun; (5) uninstall → install ulang → kartu setup muncul
 lagi, album berisi foto kembali. Catatan: kode Kotlin/SAF tidak bisa
 dites di VM (tanpa perangkat Android) — daftar uji di atas wajib
 dijalankan di HP asli.
+
+**Catatan build REGISTRY + SAF (OpenCode, HEAD `17f5a1b`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 419 s (log `~/tm-build-release-dngalery-saf2.log`; percobaan pertama `saf` mati diam-diam saat sesi tool diinterupsi, lalu diulang). Dependensi baru `androidx.documentfile:documentfile:1.0.1` berhasil diunduh Gradle dan ikut terpaket. Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk` dan `/root/tg-opencode/outbox/DN-Galery-v1.0.0-arm64-release.apk`: 17.964.775 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), minSdk 24/targetSdk 36/compileSdk 37, label "DN Galery", SHA-256 `2bceb05c7c19a3221c2da1be9657b9426089c0b21584b1354f249ceffb1928b9`. Varian lain: `app-armeabi-v7a-release.apk` 15.601.121 byte, SHA-256 `f707e7c36572b4aac328a724d79371fd9a08dd40fd42ce72a960288e29976121`; `app-x86_64-release.apk` 19.265.730 byte, SHA-256 `9d28c6ccd4d0b86b987ce51d7e1a016a0f877c38dae70997c6580e307a74a506`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb; `install-write` ditolak `Reverse mode only supported from shell or system`) — APK perlu dipasang manual lalu 5 uji WAJIB di atas dijalankan.
 
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
