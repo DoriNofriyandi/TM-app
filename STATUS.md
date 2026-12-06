@@ -243,7 +243,7 @@ MediaStore.Images), sedangkan `listVaultJson` membangun album HANYA
 dari `queryImages` yang menyaring `.nomedia` keluar — album yang
 isinya baru jangkar `.nomedia` menghasilkan nol baris sehingga tidak
 terlihat; album baru muncul setelah ada foto sungguhan dipindahkan
-ke dalamnya. **Perbaikan (2026-12-06, belum di-build ulang)**:
+ke dalamnya. **Perbaikan (2026-12-06, build release arm64 BERHASIL oleh OpenCode)**:
 (1) `listVaultJson` memakai discovery query baru `queryAllVaultRows`
 (tanpa filter `.nomedia`) — folder album dibuat entrinya walau hanya
 berisi `.nomedia`, tapi `.nomedia` tetap disaring dari array `photos`;
@@ -282,6 +282,8 @@ untuk album kosong. Dua catatan kecil (sudah ada sejak v1, bukan
 dari perbaikan ini): foto 0-byte kalau URI sumber dari picker tidak
 terbaca; file sampah bisa yatim kalau moveToTrash gagal baca ulang
 — keduanya langka, tidak menghalangi build ini.
+
+**Catatan build ALBUM KOSONG (OpenCode, HEAD `002330a`):** `flutter build apk --release --split-per-abi` **BERHASIL** dalam 541,2 s (log `~/tm-build-release-dngalery-albumfix2.log`; percobaan pertama mati diam-diam saat sesi tool diinterupsi, lalu diulang). Arm64 disalin ke `/sdcard/Download/DN-Galery-release-arm64.apk`: 17.898.846 byte, package `com.dn.galery` v1.0.0 (split versionCode 2001), targetSdk 36/compileSdk 37, SHA-256 `9437172a8ca423c3bc5cca0b2673d040e3784b9fe6204d3013d37e595d21fd68`. Varian lain: `app-armeabi-v7a-release.apk` 15.551.576 byte, SHA-256 `80e77edac33f9a8deaa028cee5fda01f940d885a577d89719712234be94ebc41`; `app-x86_64-release.apk` 19.199.797 byte, SHA-256 `dfbb6b4f422ee9e74fb667f822702fb8486cd987ea4b49420b92c3fa5fa4c20b`. Init script compileSdk 37, qemu aapt2 wrapper, dan shim tidak diubah. Install + uji di HP belum bisa dijalankan dari shell Termux ini (tanpa root/adb) — APK perlu dipasang manual lalu uji: buat album → album langsung muncul (0 foto), buat album kedua, pindah foto ke album kosong, ganti nama & hapus album kosong, tutup-buka lagi.
 
 ## Revisi 17 DN Maps — Jadwal Otomatis & Profil Bisa Mengambil dari Riwayat Rute (oleh DN, 2026-12-05 sore; SELESAI dikode, build release arm64 BERHASIL oleh OpenCode)
 
