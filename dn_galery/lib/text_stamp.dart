@@ -33,6 +33,10 @@ class TextStamp {
   /// Teks tebal.
   bool bold;
 
+  /// Pakai huruf monospace (cocok untuk digit meteran/angka yang
+  /// lebarnya seragam). Bila false memakai Inter.
+  bool mono;
+
   TextStamp({
     required this.text,
     required this.centerX,
@@ -40,6 +44,7 @@ class TextStamp {
     required this.heightFraction,
     this.color = 0xFFFFFFFF,
     this.bold = true,
+    this.mono = false,
   });
 
   bool get isEmpty => text.trim().isEmpty;
@@ -58,25 +63,61 @@ class RenderedStamp {
 /// supaya yang terlihat di layar sama dengan yang tersimpan.
 /// Teks terang diberi bayangan gelap (dan sebaliknya) agar tetap
 /// terbaca di atas latar apa pun, seperti angka pada foto asli.
-TextStyle textStampStyle(TextStamp stamp, double fontSize) {
+TextStyle textStampStyle(
+  TextStamp stamp,
+  double fontSize, {
+  bool shadow = true,
+}) {
   final color = Color(stamp.color);
   final light = color.computeLuminance() > 0.5;
   final shadowColor = light ? const Color(0x99000000) : const Color(0x99FFFFFF);
   final offset = (fontSize * 0.035).clamp(1.0, 6.0).toDouble();
   return TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: stamp.mono ? 'monospace' : 'Inter',
     fontSize: fontSize,
     fontWeight: stamp.bold ? FontWeight.w700 : FontWeight.w400,
     color: color,
     height: 1.0,
-    shadows: [
-      Shadow(
-        color: shadowColor,
-        offset: Offset(offset, offset),
-        blurRadius: offset * 1.5,
-      ),
-    ],
+    shadows: shadow
+        ? [
+            Shadow(
+              color: shadowColor,
+              offset: Offset(offset, offset),
+              blurRadius: offset * 1.5,
+            ),
+          ]
+        : null,
   );
+}
+
+/// Hitung ukuran huruf agar teks pas di dalam [bounds] (relatif foto):
+/// lebar maksimal ~92% dan tinggi maksimal ~85% area. Dipakai saat
+/// teks baru dipasang supaya otomatis mendekati ukuran angka lama;
+/// user tetap bisa menggeser slider setelahnya.
+double fitTextHeightFraction(
+  TextStamp stamp,
+  int imageWidth,
+  int imageHeight,
+  Rect bounds,
+) {
+  if (imageWidth <= 0 || imageHeight <= 0) return stamp.heightFraction;
+  const probe = 100.0;
+  final painter = TextPainter(
+    text: TextSpan(
+      text: stamp.text.trim().isEmpty ? '0' : stamp.text.trim(),
+      style: textStampStyle(stamp, probe),
+    ),
+    textDirection: TextDirection.ltr,
+    maxLines: 1,
+  )..layout();
+  final targetW = bounds.width * imageWidth * 0.92;
+  final targetH = bounds.height * imageHeight * 0.85;
+  final byWidth = painter.width <= 0 ? probe : probe * targetW / painter.width;
+  final byHeight = painter.height <= 0
+      ? probe
+      : probe * targetH / painter.height;
+  final fontSize = byWidth < byHeight ? byWidth : byHeight;
+  return (fontSize / imageHeight).clamp(0.008, 0.15).toDouble();
 }
 
 /// Render [stamp] menjadi PNG transparan berukuran piksel foto asli.
@@ -93,14 +134,35 @@ Future<RenderedStamp?> renderTextStampPng(
   final fontSize = (stamp.heightFraction * imageHeight)
       .clamp(4.0, imageHeight * 0.5)
       .toDouble();
+  return _paintPng(
+    TextSpan(text: text, style: textStampStyle(stamp, fontSize)),
+  );
+}
+
+/// Render SATU karakter (untuk glyph pengganti pada "transplant
+/// angka") pada ukuran besar, tanpa bayangan. Nanti di isolate PNG ini
+/// diskalakan ke tinggi digit asli, jadi resolusinya tetap tajam.
+Future<Uint8List?> renderCharPng(
+  TextStamp stamp,
+  String ch, {
+  double fontSize = 160,
+}) async {
+  if (ch.trim().isEmpty) return null;
+  final rendered = await _paintPng(
+    TextSpan(text: ch, style: textStampStyle(stamp, fontSize, shadow: false)),
+  );
+  return rendered?.bytes;
+}
+
+Future<RenderedStamp?> _paintPng(InlineSpan span) async {
   final painter = TextPainter(
-    text: TextSpan(text: text, style: textStampStyle(stamp, fontSize)),
+    text: span,
     textDirection: TextDirection.ltr,
     maxLines: 1,
   )..layout();
+  if (painter.width <= 0 || painter.height <= 0) return null;
 
-  // Ruang untuk bayangan di tepi teks.
-  const pad = 8.0;
+  const pad = 6.0;
   final width = (painter.width + pad * 2).ceil().clamp(1, 1 << 20);
   final height = (painter.height + pad * 2).ceil().clamp(1, 1 << 20);
 

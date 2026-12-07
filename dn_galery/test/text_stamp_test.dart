@@ -56,11 +56,13 @@ void main() {
       heightFraction: 0.05,
       color: 0xFFFFFFFF,
       bold: true,
+      mono: true,
     );
     final lightStyle = textStampStyle(white, 40);
     expect(lightStyle.color, const Color(0xFFFFFFFF));
     expect(lightStyle.fontWeight, FontWeight.w700);
     expect(lightStyle.fontSize, 40);
+    expect(lightStyle.fontFamily, 'monospace');
     expect(lightStyle.shadows, isNotEmpty);
 
     final black = TextStamp(
@@ -75,6 +77,32 @@ void main() {
     expect(darkStyle.color, const Color(0xFF000000));
     expect(darkStyle.fontWeight, FontWeight.w400);
     expect(darkStyle.fontSize, 24);
+    expect(darkStyle.fontFamily, 'Inter');
+  });
+
+  test('fitTextHeightFraction mengecil untuk area sempit', () {
+    final stamp = TextStamp(
+      text: '37.06',
+      centerX: 0.5,
+      centerY: 0.5,
+      heightFraction: 0.05,
+      mono: true,
+    );
+    final wide = fitTextHeightFraction(
+      stamp,
+      1200,
+      900,
+      const Rect.fromLTWH(0.25, 0.4, 0.5, 0.12),
+    );
+    final narrow = fitTextHeightFraction(
+      stamp,
+      1200,
+      900,
+      const Rect.fromLTWH(0.4, 0.4, 0.15, 0.03),
+    );
+    expect(wide, greaterThan(0.015));
+    expect(wide, lessThanOrEqualTo(0.15));
+    expect(narrow, lessThan(wide));
   });
 
   test('addTextInIsolate menempel teks di posisi yang diminta', () async {

@@ -22,6 +22,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
+import 'digit_transplant.dart';
 import 'erase_mask.dart';
 
 /// Hasil penghapusan satu foto.
@@ -33,7 +34,16 @@ class EraseResult {
   /// JPEG/PNG (mis. WebP/GIF) — hasil JPEG memakai stem + '.jpg'.
   final String fileName;
 
-  const EraseResult(this.bytes, this.fileName);
+  /// Warna teks yang disarankan untuk pengganti (ARGB), dideteksi
+  /// dari piksel tulisan asli di area yang dihapus — mis. putih untuk
+  /// digit LCD, hitam untuk angka di kertas.
+  final int suggestedTextColor;
+
+  const EraseResult(
+    this.bytes,
+    this.fileName, {
+    this.suggestedTextColor = 0xFFFFFFFF,
+  });
 }
 
 class EraseEngine {
@@ -54,7 +64,7 @@ class EraseEngine {
     if (mask.isEmpty) {
       throw StateError('Belum ada coretan untuk dihapus');
     }
-    final image = img.decodeImage(bytes);
+    final image = _decode(bytes);
     if (image == null) {
       throw StateError(
         'Foto tidak bisa dibaca (format mungkin HEIC — belum didukung)',
@@ -62,8 +72,14 @@ class EraseEngine {
     }
     final w = image.width, h = image.height;
     final maskBytes = mask.rasterize(w, h);
+    final suggestedColor = _suggestTextColor(image, maskBytes);
     _inpaint(image, maskBytes);
-    return _encode(image, fileName, quality);
+    return _encode(
+      image,
+      fileName,
+      quality,
+      suggestedTextColor: suggestedColor,
+    );
   }
 
   /// Tempel teks pengganti (PNG transparan dari
@@ -76,22 +92,115 @@ class EraseEngine {
     int dstY,
   ) {
     return Isolate.run(() {
-      final photo = img.decodeImage(base.bytes);
+      final photo = _decode(base.bytes);
       final stamp = img.decodeImage(stampPng);
       if (photo == null || stamp == null) {
         throw StateError('Teks atau foto tidak bisa dibaca');
       }
       img.compositeImage(photo, stamp, dstX: dstX, dstY: dstY);
-      return _encode(photo, base.fileName, jpegQuality);
+      return _encode(
+        photo,
+        base.fileName,
+        jpegQuality,
+        suggestedTextColor: base.suggestedTextColor,
+      );
     });
+  }
+
+  /// Ganti angka memakai GLYPH ASLI dari foto: digit yang karakternya
+  /// sama disalin piksel demi piksel (bentuk, ketebalan, warna, glow
+  /// asli), karakter baru digambar dari [fallbackPngs] lalu diskalakan.
+  /// Null bila segmentasi gagal — pemanggil sebaiknya jatuh ke teks
+  /// biasa ([addTextInIsolate]).
+  ///
+  /// [left]..[bottom] = kotak angka asli dalam piksel foto;
+  /// [centerX]/[centerY] = titik tengah teks baru (boleh digeser user).
+  static Future<EraseResult?> replaceNumberInIsolate({
+    required EraseResult base,
+    required Uint8List originalBytes,
+    required String originalText,
+    required String newText,
+    required int left,
+    required int top,
+    required int right,
+    required int bottom,
+    required double centerX,
+    required double centerY,
+    required Map<String, Uint8List> fallbackPngs,
+  }) {
+    return Isolate.run(() {
+      final original = _decode(originalBytes);
+      final photo = _decode(base.bytes);
+      if (original == null || photo == null) return null;
+      if (original.width != photo.width || original.height != photo.height) {
+        return null;
+      }
+      final glyphs = extractGlyphs(
+        original: original,
+        erased: photo,
+        originalText: originalText,
+        left: left,
+        top: top,
+        right: right,
+        bottom: bottom,
+      );
+      if (glyphs == null) return null;
+
+      final fallbacks = <String, img.Image>{};
+      for (final entry in fallbackPngs.entries) {
+        final decoded = img.decodePng(entry.value);
+        if (decoded != null) fallbacks[entry.key] = decoded;
+      }
+      if (!composeNumber(
+        base: photo,
+        glyphs: glyphs,
+        newText: newText,
+        fallbacks: fallbacks,
+        centerX: centerX,
+        centerY: centerY,
+      )) {
+        return null;
+      }
+      return _encode(
+        photo,
+        base.fileName,
+        jpegQuality,
+        suggestedTextColor: base.suggestedTextColor,
+      );
+    });
+  }
+
+  /// Decode + terapkan rotasi EXIF supaya koordinat yang dipakai UI
+  /// (yang ditampilkan tegak) sama dengan piksel yang diproses.
+  static img.Image? _decode(Uint8List bytes) {
+    final image = img.decodeImage(bytes);
+    if (image == null) return null;
+    try {
+      final orientation = image.exif.imageIfd.orientation;
+      if (image.exif.imageIfd.hasOrientation && orientation != 1) {
+        return img.bakeOrientation(image);
+      }
+    } catch (_) {
+      // EXIF rusak/tidak ada — pakai piksel apa adanya.
+    }
+    return image;
   }
 
   /// Encode ulang foto hasil edit: PNG tetap PNG; format lain jadi
   /// JPEG dengan nama .jpg (kecuali sudah .jpg/.jpeg).
-  static EraseResult _encode(img.Image image, String fileName, int quality) {
+  static EraseResult _encode(
+    img.Image image,
+    String fileName,
+    int quality, {
+    int suggestedTextColor = 0xFFFFFFFF,
+  }) {
     final ext = fileName.toLowerCase().split('.').lastOrNull ?? '';
     if (ext == 'png') {
-      return EraseResult(Uint8List.fromList(img.encodePng(image)), fileName);
+      return EraseResult(
+        Uint8List.fromList(img.encodePng(image)),
+        fileName,
+        suggestedTextColor: suggestedTextColor,
+      );
     }
     final stem = fileName.contains('.')
         ? fileName.substring(0, fileName.lastIndexOf('.'))
@@ -99,7 +208,86 @@ class EraseEngine {
     return EraseResult(
       Uint8List.fromList(img.encodeJpg(image, quality: quality)),
       ext == 'jpg' || ext == 'jpeg' ? fileName : '$stem.jpg',
+      suggestedTextColor: suggestedTextColor,
     );
+  }
+
+  /// Tebak warna tulisan asli di area bermasker: cari gugus piksel
+  /// yang paling Kontras terhadap latar (median), lalu ambil warna
+  /// rata-rata gugus itu. Putih untuk digit LCD di meteran gelap,
+  /// hitam untuk angka di kertas terang, dan warna lain bila tulisan
+  /// berwarna. Dipakai sebagai warna awal teks pengganti — user tetap
+  /// bisa menggantinya.
+  static int _suggestTextColor(img.Image image, Uint8List mask) {
+    const white = 0xFFFFFFFF;
+    final w = image.width, h = image.height;
+    final hist = Int32List(256);
+    var total = 0;
+    for (var y = 0; y < h; y++) {
+      final row = y * w;
+      for (var x = 0; x < w; x++) {
+        if (mask[row + x] == 0) continue;
+        final px = image.getPixel(x, y);
+        final lum =
+            (px.r.toInt() * 299 + px.g.toInt() * 587 + px.b.toInt() * 114) ~/
+            1000;
+        hist[lum]++;
+        total++;
+      }
+    }
+    if (total == 0) return white;
+
+    // Median luminansi = perkiraan warna LATAR.
+    var acc = 0;
+    var median = 128;
+    for (var l = 0; l < 256; l++) {
+      acc += hist[l];
+      if (acc * 2 >= total) {
+        median = l;
+        break;
+      }
+    }
+
+    var brightCount = 0, darkCount = 0;
+    var br = 0, bg = 0, bb = 0, dr = 0, dg = 0, db = 0;
+    for (var y = 0; y < h; y++) {
+      final row = y * w;
+      for (var x = 0; x < w; x++) {
+        if (mask[row + x] == 0) continue;
+        final px = image.getPixel(x, y);
+        final r = px.r.toInt(), g = px.g.toInt(), b = px.b.toInt();
+        final lum = (r * 299 + g * 587 + b * 114) ~/ 1000;
+        if (lum - median >= 70 && lum >= 150) {
+          brightCount++;
+          br += r;
+          bg += g;
+          bb += b;
+        } else if (median - lum >= 70 && lum <= 105) {
+          darkCount++;
+          dr += r;
+          dg += g;
+          db += b;
+        }
+      }
+    }
+
+    // Gugus harus cukup banyak (minimal 0,5% area) agar noise latar
+    // tidak dianggap tulisan.
+    final brightStrong = brightCount * 200 >= total;
+    final darkStrong = darkCount * 200 >= total;
+    int r, g, b;
+    if (brightStrong && (!darkStrong || brightCount >= darkCount)) {
+      r = br ~/ brightCount;
+      g = bg ~/ brightCount;
+      b = bb ~/ brightCount;
+    } else if (darkStrong) {
+      r = dr ~/ darkCount;
+      g = dg ~/ darkCount;
+      b = db ~/ darkCount;
+    } else {
+      return white;
+    }
+    return 0xFF000000 | (r << 16) | (g << 8) | b;
   }
 
   /// Sama seperti [erase], tapi di isolate baru supaya UI tidak

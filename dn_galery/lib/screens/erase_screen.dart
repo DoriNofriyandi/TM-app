@@ -34,7 +34,9 @@ import 'package:material_ui/material_ui.dart';
 import '../erase_engine.dart';
 import '../erase_mask.dart';
 import '../gallery_store.dart';
+import '../digit_transplant.dart';
 import '../models.dart';
+import '../text_scanner.dart';
 import '../text_stamp.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -102,7 +104,26 @@ class _EraseScreenState extends State<EraseScreen> {
   /// user tidak mengganti teks.
   TextStamp? _stamp;
 
+  /// Teks angka hasil deteksi otomatis terakhir (untuk mengisi awal
+  /// kolom teks pengganti).
+  String? _detectedText;
+
+  /// Kotak (relatif foto) angka yang dideteksi / ditandai — dipakai
+  /// "transplant angka" supaya angka baru memakai glyph asli.
+  ui.Rect? _detectedBox;
+
+  /// Teks ASLI di area itu saat Terapkan ditekan (dari OCR).
+  String? _originalText;
+
+  /// Tempel otomatis memakai glyph asli (mirip asli). False = teks
+  /// biasa yang diatur manual.
+  bool _autoNumber = false;
+
+  /// Sedang menjalankan OCR deteksi angka.
+  bool _scanning = false;
+
   bool _working = false;
+  bool get _busy => _working || _scanning;
 
   @override
   void initState() {
@@ -193,7 +214,7 @@ class _EraseScreenState extends State<EraseScreen> {
       body: Column(
         children: [
           Expanded(
-            child: _working
+            child: _busy
                 ? const Center(
                     child: CircularProgressIndicator(color: Colors.white),
                   )
@@ -511,6 +532,10 @@ class _EraseScreenState extends State<EraseScreen> {
       _blocks.clear();
       _activeBlock = null;
       _currentStroke = null;
+      _detectedText = null;
+      _detectedBox = null;
+      _originalText = null;
+      _autoNumber = false;
     });
   }
 
@@ -625,6 +650,18 @@ class _EraseScreenState extends State<EraseScreen> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!previewing) ...[
+            if (!widget.templateMode) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _detectNumbers,
+                  icon: const Icon(Icons.document_scanner_outlined, size: 18),
+                  label: const Text('Deteksi Angka Otomatis'),
+                  style: _barOutlineStyle,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 _modeTab('Kuas', Icons.brush, _EraseMode.brush),
@@ -658,9 +695,9 @@ class _EraseScreenState extends State<EraseScreen> {
                 widget.templateMode
                     ? 'Coret tulisan/watermark di foto contoh ini. '
                           'Masker yang sama dipakai untuk semua foto album.'
-                    : 'Coret tulisan yang mau dihapus, lalu ketuk '
-                          'Terapkan. Untuk mengganti angka: tandai '
-                          'angkanya, Terapkan, lalu Tambah Angka/Teks.',
+                    : 'Ketuk Deteksi Angka Otomatis (atau tandai manual). '
+                          'Setelah Terapkan, ketuk Tambah Angka/Teks untuk '
+                          'menempel angka baru.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -728,32 +765,117 @@ class _EraseScreenState extends State<EraseScreen> {
                 )
               else ...[
                 Text(
-                  'Teks: "${_stamp!.text}" — geser di foto untuk '
-                  'mengatur posisi.',
+                  _autoNumber
+                      ? 'Tempel otomatis: bentuk, ukuran & warna mengikuti '
+                            'angka asli. Geser teks di foto untuk posisi.'
+                      : 'Teks: "${_stamp!.text}" — geser di foto untuk '
+                            'mengatur posisi.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
-                Row(
-                  children: [
-                    for (final color in const [
-                      0xFFFFFFFF,
-                      0xFF000000,
-                      0xFFFFC107,
-                      0xFFFF3B30,
-                      0xFF34C759,
-                    ])
-                      _stampColorDot(color),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: _stamp!.bold ? 'Tebal: aktif' : 'Tebal: mati',
-                      onPressed: _working
-                          ? null
-                          : () => setState(() => _stamp!.bold = !_stamp!.bold),
-                      icon: Icon(
-                        Icons.format_bold,
-                        color: _stamp!.bold ? DnColors.accent : Colors.white54,
+                const SizedBox(height: 4),
+                if (_autoNumber)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.auto_fix_high,
+                        color: DnColors.accent,
+                        size: 18,
                       ),
-                    ),
+                      const SizedBox(width: 6),
+                      const Expanded(
+                        child: Text(
+                          'Mode mirip asli aktif',
+                          style: TextStyle(
+                            color: DnColors.accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _working
+                            ? null
+                            : () => setState(() => _autoNumber = false),
+                        child: const Text('Atur manual'),
+                      ),
+                    ],
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      for (final color in const [
+                        0xFFFFFFFF,
+                        0xFF000000,
+                        0xFFFFC107,
+                        0xFFFF3B30,
+                        0xFF34C759,
+                      ])
+                        _stampColorDot(color),
+                      const Spacer(),
+                      IconButton(
+                        tooltip: _stamp!.bold ? 'Tebal: aktif' : 'Tebal: mati',
+                        onPressed: _working
+                            ? null
+                            : () =>
+                                  setState(() => _stamp!.bold = !_stamp!.bold),
+                        icon: Icon(
+                          Icons.format_bold,
+                          color: _stamp!.bold
+                              ? DnColors.accent
+                              : Colors.white54,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: _stamp!.mono
+                            ? 'Huruf mono: aktif'
+                            : 'Huruf mono: mati',
+                        onPressed: _working
+                            ? null
+                            : () =>
+                                  setState(() => _stamp!.mono = !_stamp!.mono),
+                        icon: Icon(
+                          Icons.numbers,
+                          color: _stamp!.mono
+                              ? DnColors.accent
+                              : Colors.white54,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.format_size,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: _stamp!.heightFraction
+                              .clamp(0.01, 0.15)
+                              .toDouble(),
+                          min: 0.01,
+                          max: 0.15,
+                          divisions: 28,
+                          label:
+                              '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
+                          onChanged: _working
+                              ? null
+                              : (v) =>
+                                    setState(() => _stamp!.heightFraction = v),
+                        ),
+                      ),
+                      Text(
+                        '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ],
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
                     IconButton(
                       tooltip: 'Ubah teks',
                       onPressed: _working ? null : () => _editStamp(_stamp!),
@@ -774,34 +896,6 @@ class _EraseScreenState extends State<EraseScreen> {
                     ),
                   ],
                 ),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.format_size,
-                      color: Colors.white70,
-                      size: 20,
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _stamp!.heightFraction
-                            .clamp(0.01, 0.15)
-                            .toDouble(),
-                        min: 0.01,
-                        max: 0.15,
-                        divisions: 28,
-                        label:
-                            '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
-                        onChanged: _working
-                            ? null
-                            : (v) => setState(() => _stamp!.heightFraction = v),
-                      ),
-                    ),
-                    Text(
-                      '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ],
-                ),
               ],
             ],
             const SizedBox(height: 12),
@@ -819,6 +913,7 @@ class _EraseScreenState extends State<EraseScreen> {
                     : () => setState(() {
                         _result = null;
                         _stamp = null;
+                        _autoNumber = false;
                       }),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
@@ -836,16 +931,11 @@ class _EraseScreenState extends State<EraseScreen> {
     );
   }
 
-  /// Area tanda terakhir (blok diutamakan, lalu gabungan coretan) —
-  /// dipakai untuk menaruh teks pengganti di posisi angka yang dihapus.
+  /// Area angka terakhir: blok terakhir bila ada (satu blok = satu
+  /// angka), atau gabungan coretan kuas. Dipakai untuk menaruh teks
+  /// pengganti tepat di posisi angka yang dihapus.
   ui.Rect _markBounds() {
-    if (_blocks.isNotEmpty) {
-      var rect = _blocks.first;
-      for (final b in _blocks.skip(1)) {
-        rect = rect.expandToInclude(b);
-      }
-      return rect;
-    }
+    if (_blocks.isNotEmpty) return _blocks.last;
     var minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0;
     for (final stroke in _strokes) {
       for (final p in stroke) {
@@ -861,21 +951,134 @@ class _EraseScreenState extends State<EraseScreen> {
     return ui.Rect.fromLTRB(minX, minY, maxX, maxY);
   }
 
+  /// Deteksi angka otomatis (ML Kit) lalu pilih salah satu hasil.
+  /// Blok diletakkan tepat di kotak angka yang dipilih.
+  Future<void> _detectNumbers() async {
+    final size = _imageSize;
+    if (size == null) {
+      showDnSnackBar(context, 'Foto belum siap — coba lagi');
+      return;
+    }
+    setState(() => _scanning = true);
+    try {
+      final found = await scanNumbers(widget.photo.path);
+      if (!mounted) return;
+      setState(() => _scanning = false);
+      if (found.isEmpty) {
+        showDnSnackBar(
+          context,
+          'Tidak ada angka terdeteksi. Coba tandai manual dengan Kuas/Blok.',
+        );
+        return;
+      }
+      final choice = await showModalBottomSheet<ScannedNumber>(
+        context: context,
+        backgroundColor: DnColors.card,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+                child: Text(
+                  'Pilih angka yang mau diganti',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: found.length,
+                  itemBuilder: (_, i) => ListTile(
+                    leading: const Icon(Icons.numbers, color: DnColors.accent),
+                    title: Text(
+                      found[i].text,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(ctx).pop(found[i]),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || choice == null) return;
+      final box = choice.box;
+      // Sedikit dilebihkan supaya tepi angka yang anti-alias ikut
+      // terhapus (margin ~6% tinggi huruf).
+      final inflate = box.height * 0.06 + 2;
+      final relative = ui.Rect.fromLTRB(
+        (box.left - inflate) / size.width,
+        (box.top - inflate) / size.height,
+        (box.right + inflate) / size.width,
+        (box.bottom + inflate) / size.height,
+      );
+      setState(() {
+        _mode = _EraseMode.block;
+        final block = _normalized(relative);
+        _blocks.add(block);
+        _activeBlock = _blocks.length - 1;
+        _currentStroke = null;
+        _dragKind = 0;
+        _detectedText = choice.text;
+        _detectedBox = block;
+      });
+      showDnSnackBar(
+        context,
+        'Angka "${choice.text}" dipilih — ketuk Terapkan',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _scanning = false);
+      showDnSnackBar(context, 'Deteksi gagal: $e');
+    }
+  }
+
   /// Tombol "Tambah Angka/Teks": taruh teks baru di tengah area yang
-  /// barusan dihapus, ukurannya mengikuti tinggi area itu.
+  /// barusan dihapus; warna awal mengikuti warna tulisan asli yang
+  /// dideteksi mesin hapus.
   void _addText() {
     final bounds = _markBounds();
-    final height = (bounds.height * 0.55).clamp(0.02, 0.12).toDouble();
-    _editStamp(
-      TextStamp(
-        text: '',
-        centerX: bounds.center.dx.clamp(0.0, 1.0).toDouble(),
-        centerY: bounds.center.dy.clamp(0.0, 1.0).toDouble(),
-        heightFraction: height,
-        color: 0xFFFFFFFF,
-        bold: true,
-      ),
+    final autoBox = _detectedBox;
+    final auto = autoBox != null && _originalText != null;
+    final stamp = TextStamp(
+      text: _detectedText ?? '',
+      centerX: (auto ? autoBox.center.dx : bounds.center.dx)
+          .clamp(0.0, 1.0)
+          .toDouble(),
+      centerY: (auto ? autoBox.center.dy : bounds.center.dy)
+          .clamp(0.0, 1.0)
+          .toDouble(),
+      heightFraction: (bounds.height * 0.55).clamp(0.02, 0.12).toDouble(),
+      color: _result?.suggestedTextColor ?? 0xFFFFFFFF,
+      bold: true,
     );
+    if (auto) {
+      // Mode mirip asli: posisi & tinggi mengikuti kotak angka asli.
+      // Font pratinjau diskalakan agar tinggi tinta digit mendekati
+      // aslinya (Inter/mono: tinta ~0,72 em).
+      stamp.mono = true;
+      stamp.heightFraction = (autoBox.height * 0.86)
+          .clamp(0.008, 0.15)
+          .toDouble();
+      setState(() => _autoNumber = true);
+    } else {
+      final size = _imageSize;
+      if (stamp.text.isNotEmpty && size != null) {
+        stamp.mono = RegExp(r'^[0-9.,:/\-\s]+$').hasMatch(stamp.text);
+        stamp.heightFraction = fitTextHeightFraction(
+          stamp,
+          size.width.round(),
+          size.height.round(),
+          bounds,
+        );
+      }
+      setState(() => _autoNumber = false);
+    }
+    _editStamp(stamp);
   }
 
   /// Dialog isi teks pengganti. Batal = tidak mengubah apa pun.
@@ -914,7 +1117,31 @@ class _EraseScreenState extends State<EraseScreen> {
       return;
     }
     setState(() {
+      final wasEmpty = stamp.text.trim().isEmpty;
       stamp.text = trimmed;
+      final box = _detectedBox;
+      if (_autoNumber && box != null) {
+        stamp.mono = true;
+        if (wasEmpty) {
+          stamp.centerX = box.center.dx.clamp(0.0, 1.0).toDouble();
+          stamp.centerY = box.center.dy.clamp(0.0, 1.0).toDouble();
+          stamp.heightFraction = (box.height * 0.86)
+              .clamp(0.008, 0.15)
+              .toDouble();
+        }
+      } else {
+        // Angka murni default monospace; ukuran mengikuti area tanda.
+        stamp.mono = RegExp(r'^[0-9.,:/\-\s]+$').hasMatch(trimmed);
+        final size = _imageSize;
+        if (size != null) {
+          stamp.heightFraction = fitTextHeightFraction(
+            stamp,
+            size.width.round(),
+            size.height.round(),
+            _markBounds(),
+          );
+        }
+      }
       _stamp = stamp;
     });
   }
@@ -938,6 +1165,13 @@ class _EraseScreenState extends State<EraseScreen> {
       setState(() {
         _result = result;
         _stamp = null;
+        _autoNumber = false;
+        if (_detectedText != null) {
+          _originalText = _detectedText;
+          _detectedBox = _markBounds();
+        } else {
+          _originalText = null;
+        }
         _working = false;
       });
     } catch (e) {
@@ -962,24 +1196,55 @@ class _EraseScreenState extends State<EraseScreen> {
     final imageSize = _imageSize;
     try {
       if (stamp != null && !stamp.isEmpty && imageSize != null) {
-        final rendered = await renderTextStampPng(
-          stamp,
-          imageSize.width.round(),
-          imageSize.height.round(),
-        );
-        if (rendered == null) {
-          throw StateError('Teks pengganti kosong');
+        final w = imageSize.width, h = imageSize.height;
+        final newNumber = normalizeNumberText(stamp.text);
+        final box = _detectedBox;
+        final originalText = _originalText;
+        EraseResult? replaced;
+        if (_autoNumber &&
+            newNumber != null &&
+            originalText != null &&
+            box != null) {
+          final fallbacks = <String, Uint8List>{};
+          for (final ch in newNumber.split('').toSet()) {
+            final png = await renderCharPng(stamp, ch);
+            if (png != null) fallbacks[ch] = png;
+          }
+          _originalBytes ??= await File(widget.photo.path).readAsBytes();
+          replaced = await EraseEngine.replaceNumberInIsolate(
+            base: base,
+            originalBytes: _originalBytes!,
+            originalText: originalText,
+            newText: newNumber,
+            left: (box.left * w).round().clamp(0, w.round() - 1),
+            top: (box.top * h).round().clamp(0, h.round() - 1),
+            right: (box.right * w).round().clamp(1, w.round()),
+            bottom: (box.bottom * h).round().clamp(1, h.round()),
+            centerX: stamp.centerX * w,
+            centerY: stamp.centerY * h,
+            fallbackPngs: fallbacks,
+          );
         }
-        final dstX = (stamp.centerX * imageSize.width - rendered.width / 2)
-            .round();
-        final dstY = (stamp.centerY * imageSize.height - rendered.height / 2)
-            .round();
-        result = await EraseEngine.addTextInIsolate(
-          base,
-          rendered.bytes,
-          dstX,
-          dstY,
-        );
+        if (replaced != null) {
+          result = replaced;
+        } else {
+          final rendered = await renderTextStampPng(
+            stamp,
+            w.round(),
+            h.round(),
+          );
+          if (rendered == null) {
+            throw StateError('Teks pengganti kosong');
+          }
+          final dstX = (stamp.centerX * w - rendered.width / 2).round();
+          final dstY = (stamp.centerY * h - rendered.height / 2).round();
+          result = await EraseEngine.addTextInIsolate(
+            base,
+            rendered.bytes,
+            dstX,
+            dstY,
+          );
+        }
       }
     } catch (e) {
       if (!mounted) return;

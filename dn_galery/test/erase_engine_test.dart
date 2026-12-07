@@ -159,6 +159,60 @@ void main() {
       expect(maxLuminance(out, 20, 48, 180, 52), lessThan(200));
     });
 
+    test('warna teks saran mengikuti tulisan asli (putih di latar gelap)', () {
+      const w = 200, h = 100;
+      final photo = img.Image(width: w, height: h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          photo.setPixelRgb(x, y, 20, 30, 25); // latar gelap
+        }
+      }
+      // Angka putih (mayoritas area tetap latar).
+      for (var y = 42; y < 58; y++) {
+        for (var x = 60; x < 140; x++) {
+          if ((x ~/ 8 + y ~/ 8).isEven) {
+            photo.setPixelRgb(x, y, 245, 245, 245);
+          }
+        }
+      }
+      final result = EraseEngine.erase(
+        Uint8List.fromList(img.encodePng(photo)),
+        'foto.png',
+        const EraseMask([], blocks: [EraseBlock(0.25, 0.35, 0.5, 0.3)]),
+      );
+      final color = result.suggestedTextColor;
+      expect((color >> 16) & 0xFF, greaterThan(200));
+      expect((color >> 8) & 0xFF, greaterThan(200));
+      expect(color & 0xFF, greaterThan(200));
+    });
+
+    test('warna teks saran hitam untuk angka di kertas terang', () {
+      const w = 200, h = 100;
+      final photo = img.Image(width: w, height: h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          photo.setPixelRgb(x, y, 245, 245, 240); // kertas terang
+        }
+      }
+      // Angka hitam.
+      for (var y = 42; y < 58; y++) {
+        for (var x = 60; x < 140; x++) {
+          if ((x ~/ 8 + y ~/ 8).isEven) {
+            photo.setPixelRgb(x, y, 15, 15, 15);
+          }
+        }
+      }
+      final result = EraseEngine.erase(
+        Uint8List.fromList(img.encodePng(photo)),
+        'foto.png',
+        const EraseMask([], blocks: [EraseBlock(0.25, 0.35, 0.5, 0.3)]),
+      );
+      final color = result.suggestedTextColor;
+      expect((color >> 16) & 0xFF, lessThan(60));
+      expect((color >> 8) & 0xFF, lessThan(60));
+      expect(color & 0xFF, lessThan(60));
+    });
+
     test('masker kosong melempar StateError', () {
       expect(
         () => EraseEngine.erase(
