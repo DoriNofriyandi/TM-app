@@ -7,13 +7,20 @@
 //  - Blok/Kolom: buat kotak, geser untuk memindah, tarik sudutnya
 //    untuk mengubah ukuran — lebih rapi untuk teks lurus/kolom.
 //
+// Setelah pratinjau, angka/tulisan bisa DIGANTI (fitur Ganti Angka):
+// tombol "Tambah Angka / Teks" menempel teks baru di atas foto —
+// bisa digeser, diatur ukuran, warna, dan ketebalannya. Teks dirender
+// pada resolusi penuh (lihat text_stamp.dart).
+//
 // Dua mode pemakaian:
-//  - Satu foto: tandai -> Terapkan (pratinjau hasil) -> Simpan.
-//    Foto asli masuk tong sampah (bisa dikembalikan 30 hari).
+//  - Satu foto: tandai -> Terapkan (pratinjau hasil) -> tambah teks
+//    pengganti bila perlu -> Simpan. Foto asli masuk tong sampah
+//    (bisa dikembalikan 30 hari).
 //  - Template (batch album): tandai sekali di foto contoh -> Terapkan
 //    (pratinjau di foto contoh) -> "Pakai Masker Ini" mengembalikan
 //    masker ke pemanggil; masker yang sama diterapkan ke semua foto
 //    album (koordinat relatif, jadi berlaku walau resolusi beda).
+//    Mode template tidak menempel teks (angka tiap foto bisa beda).
 //
 // Foto ditampilkan fit-to-screen TANPA zoom — supaya pemetaan titik
 // layar ke koordinat relatif foto selalu sederhana dan benar
@@ -28,6 +35,7 @@ import '../erase_engine.dart';
 import '../erase_mask.dart';
 import '../gallery_store.dart';
 import '../models.dart';
+import '../text_stamp.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -89,6 +97,10 @@ class _EraseScreenState extends State<EraseScreen> {
 
   /// Hasil inpaint (pratinjau) — null selama masih mencoret.
   EraseResult? _result;
+
+  /// Teks pengganti (fitur Ganti Angka) di atas pratinjau — null bila
+  /// user tidak mengganti teks.
+  TextStamp? _stamp;
 
   bool _working = false;
 
@@ -154,7 +166,9 @@ class _EraseScreenState extends State<EraseScreen> {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(
-          widget.templateMode ? 'Coret watermark contoh' : 'Hapus Tulisan',
+          widget.templateMode
+              ? 'Coret watermark contoh'
+              : 'Hapus / Ganti Tulisan',
           style: const TextStyle(fontSize: 17),
         ),
         actions: [
@@ -193,19 +207,75 @@ class _EraseScreenState extends State<EraseScreen> {
     );
   }
 
-  /// Area pratinjau hasil inpaint.
+  /// Area pratinjau hasil inpaint + teks pengganti (bila ada).
+  /// Teks bisa digeser langsung dengan jari.
   Widget _previewArea() {
     final result = _result!;
-    return Center(
-      child: Image.memory(
-        result.bytes,
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => const Icon(
-          Icons.broken_image_outlined,
-          color: Colors.white54,
-          size: 56,
+    final imageSize = _imageSize;
+    if (imageSize == null) {
+      return Center(
+        child: Image.memory(
+          result.bytes,
+          fit: BoxFit.contain,
+          errorBuilder: (_, _, _) => const Icon(
+            Icons.broken_image_outlined,
+            color: Colors.white54,
+            size: 56,
+          ),
         ),
-      ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final container = ui.Size(constraints.maxWidth, constraints.maxHeight);
+        final rect = displayedRect(container, imageSize);
+        final stamp = _stamp;
+        return Stack(
+          children: [
+            Positioned.fromRect(
+              rect: rect,
+              child: Image.memory(
+                result.bytes,
+                fit: BoxFit.fill,
+                errorBuilder: (_, _, _) => const Icon(
+                  Icons.broken_image_outlined,
+                  color: Colors.white54,
+                  size: 56,
+                ),
+              ),
+            ),
+            if (stamp != null && !stamp.isEmpty)
+              Positioned(
+                left: rect.left + stamp.centerX * rect.width,
+                top: rect.top + stamp.centerY * rect.height,
+                child: FractionalTranslation(
+                  translation: const ui.Offset(-0.5, -0.5),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanUpdate: (details) => setState(() {
+                      stamp.centerX =
+                          (stamp.centerX + details.delta.dx / rect.width)
+                              .clamp(0.0, 1.0)
+                              .toDouble();
+                      stamp.centerY =
+                          (stamp.centerY + details.delta.dy / rect.height)
+                              .clamp(0.0, 1.0)
+                              .toDouble();
+                    }),
+                    child: Text(
+                      stamp.text,
+                      textAlign: TextAlign.center,
+                      style: textStampStyle(
+                        stamp,
+                        stamp.heightFraction * rect.height,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -472,6 +542,28 @@ class _EraseScreenState extends State<EraseScreen> {
     });
   }
 
+  Widget _stampColorDot(int color) {
+    final selected = _stamp != null && _stamp!.color == color;
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: GestureDetector(
+        onTap: _working ? null : () => setState(() => _stamp!.color = color),
+        child: Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: Color(color),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? DnColors.accent : Colors.white38,
+              width: selected ? 3 : 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   ButtonStyle get _barOutlineStyle => OutlinedButton.styleFrom(
     foregroundColor: Colors.white,
     side: const BorderSide(color: Colors.white54),
@@ -566,7 +658,9 @@ class _EraseScreenState extends State<EraseScreen> {
                 widget.templateMode
                     ? 'Coret tulisan/watermark di foto contoh ini. '
                           'Masker yang sama dipakai untuk semua foto album.'
-                    : 'Coret tulisan yang mau dihapus, lalu ketuk Terapkan.',
+                    : 'Coret tulisan yang mau dihapus, lalu ketuk '
+                          'Terapkan. Untuk mengganti angka: tandai '
+                          'angkanya, Terapkan, lalu Tambah Angka/Teks.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 13),
               ),
@@ -620,6 +714,96 @@ class _EraseScreenState extends State<EraseScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 13),
             ),
+            if (!widget.templateMode) ...[
+              const SizedBox(height: 10),
+              if (_stamp == null || _stamp!.isEmpty)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _working ? null : _addText,
+                    icon: const Icon(Icons.text_fields, size: 18),
+                    label: const Text('Tambah Angka / Teks'),
+                    style: _barOutlineStyle,
+                  ),
+                )
+              else ...[
+                Text(
+                  'Teks: "${_stamp!.text}" — geser di foto untuk '
+                  'mengatur posisi.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                Row(
+                  children: [
+                    for (final color in const [
+                      0xFFFFFFFF,
+                      0xFF000000,
+                      0xFFFFC107,
+                      0xFFFF3B30,
+                      0xFF34C759,
+                    ])
+                      _stampColorDot(color),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: _stamp!.bold ? 'Tebal: aktif' : 'Tebal: mati',
+                      onPressed: _working
+                          ? null
+                          : () => setState(() => _stamp!.bold = !_stamp!.bold),
+                      icon: Icon(
+                        Icons.format_bold,
+                        color: _stamp!.bold ? DnColors.accent : Colors.white54,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Ubah teks',
+                      onPressed: _working ? null : () => _editStamp(_stamp!),
+                      icon: const Icon(
+                        Icons.edit_outlined,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Hapus teks pengganti',
+                      onPressed: _working
+                          ? null
+                          : () => setState(() => _stamp = null),
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.white70,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.format_size,
+                      color: Colors.white70,
+                      size: 20,
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: _stamp!.heightFraction
+                            .clamp(0.01, 0.15)
+                            .toDouble(),
+                        min: 0.01,
+                        max: 0.15,
+                        divisions: 28,
+                        label:
+                            '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
+                        onChanged: _working
+                            ? null
+                            : (v) => setState(() => _stamp!.heightFraction = v),
+                      ),
+                    ),
+                    Text(
+                      '${(_stamp!.heightFraction * 100).toStringAsFixed(1)}%',
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ],
+            ],
             const SizedBox(height: 12),
             DnPrimaryButton(
               label: widget.templateMode ? 'Pakai Masker Ini' : 'Simpan',
@@ -632,7 +816,10 @@ class _EraseScreenState extends State<EraseScreen> {
               child: OutlinedButton(
                 onPressed: _working
                     ? null
-                    : () => setState(() => _result = null),
+                    : () => setState(() {
+                        _result = null;
+                        _stamp = null;
+                      }),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Colors.white54),
@@ -647,6 +834,89 @@ class _EraseScreenState extends State<EraseScreen> {
         ],
       ),
     );
+  }
+
+  /// Area tanda terakhir (blok diutamakan, lalu gabungan coretan) —
+  /// dipakai untuk menaruh teks pengganti di posisi angka yang dihapus.
+  ui.Rect _markBounds() {
+    if (_blocks.isNotEmpty) {
+      var rect = _blocks.first;
+      for (final b in _blocks.skip(1)) {
+        rect = rect.expandToInclude(b);
+      }
+      return rect;
+    }
+    var minX = 1.0, minY = 1.0, maxX = 0.0, maxY = 0.0;
+    for (final stroke in _strokes) {
+      for (final p in stroke) {
+        if (p.dx < minX) minX = p.dx;
+        if (p.dy < minY) minY = p.dy;
+        if (p.dx > maxX) maxX = p.dx;
+        if (p.dy > maxY) maxY = p.dy;
+      }
+    }
+    if (maxX <= minX || maxY <= minY) {
+      return const ui.Rect.fromLTWH(0.25, 0.4, 0.5, 0.15);
+    }
+    return ui.Rect.fromLTRB(minX, minY, maxX, maxY);
+  }
+
+  /// Tombol "Tambah Angka/Teks": taruh teks baru di tengah area yang
+  /// barusan dihapus, ukurannya mengikuti tinggi area itu.
+  void _addText() {
+    final bounds = _markBounds();
+    final height = (bounds.height * 0.55).clamp(0.02, 0.12).toDouble();
+    _editStamp(
+      TextStamp(
+        text: '',
+        centerX: bounds.center.dx.clamp(0.0, 1.0).toDouble(),
+        centerY: bounds.center.dy.clamp(0.0, 1.0).toDouble(),
+        heightFraction: height,
+        color: 0xFFFFFFFF,
+        bold: true,
+      ),
+    );
+  }
+
+  /// Dialog isi teks pengganti. Batal = tidak mengubah apa pun.
+  Future<void> _editStamp(TextStamp stamp) async {
+    final controller = TextEditingController(text: stamp.text);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DnColors.card,
+        title: const Text('Ganti Angka / Teks'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.text,
+          textInputAction: TextInputAction.done,
+          decoration: const InputDecoration(hintText: 'Contoh: 37.06'),
+          onSubmitted: (value) => Navigator.of(ctx).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text),
+            child: const Text('Pasang'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || text == null) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _stamp = null);
+      return;
+    }
+    setState(() {
+      stamp.text = trimmed;
+      _stamp = stamp;
+    });
   }
 
   /// Jalankan inpaint di isolate, tampilkan pratinjau.
@@ -667,6 +937,7 @@ class _EraseScreenState extends State<EraseScreen> {
       if (!mounted) return;
       setState(() {
         _result = result;
+        _stamp = null;
         _working = false;
       });
     } catch (e) {
@@ -676,16 +947,46 @@ class _EraseScreenState extends State<EraseScreen> {
     }
   }
 
-  /// Konfirmasi pratinjau: simpan (satu foto) atau kembalikan masker
-  /// (mode template).
+  /// Konfirmasi pratinjau: tempel teks pengganti (bila ada), lalu
+  /// simpan (satu foto) atau kembalikan masker (mode template).
   Future<void> _confirm() async {
     if (widget.templateMode) {
       Navigator.of(context).pop<EraseMask>(_mask);
       return;
     }
-    final result = _result;
-    if (result == null) return;
+    final base = _result;
+    if (base == null) return;
     setState(() => _working = true);
+    EraseResult result = base;
+    final stamp = _stamp;
+    final imageSize = _imageSize;
+    try {
+      if (stamp != null && !stamp.isEmpty && imageSize != null) {
+        final rendered = await renderTextStampPng(
+          stamp,
+          imageSize.width.round(),
+          imageSize.height.round(),
+        );
+        if (rendered == null) {
+          throw StateError('Teks pengganti kosong');
+        }
+        final dstX = (stamp.centerX * imageSize.width - rendered.width / 2)
+            .round();
+        final dstY = (stamp.centerY * imageSize.height - rendered.height / 2)
+            .round();
+        result = await EraseEngine.addTextInIsolate(
+          base,
+          rendered.bytes,
+          dstX,
+          dstY,
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _working = false);
+      showDnSnackBar(context, 'Gagal menempel teks: $e');
+      return;
+    }
     final ok = await _store.saveErasedPhoto(
       widget.albumName,
       widget.photo,
@@ -694,7 +995,12 @@ class _EraseScreenState extends State<EraseScreen> {
     if (!mounted) return;
     setState(() => _working = false);
     if (ok) {
-      showDnSnackBar(context, 'Tulisan dihapus — foto asli ada di tong sampah');
+      showDnSnackBar(
+        context,
+        stamp != null && !stamp.isEmpty
+            ? 'Angka/teks diganti — foto asli ada di tong sampah'
+            : 'Tulisan dihapus — foto asli ada di tong sampah',
+      );
       Navigator.of(context).pop(true);
     } else {
       showDnSnackBar(context, _store.lastError ?? 'Gagal menyimpan hasil');

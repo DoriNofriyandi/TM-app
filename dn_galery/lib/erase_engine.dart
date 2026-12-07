@@ -63,6 +63,32 @@ class EraseEngine {
     final w = image.width, h = image.height;
     final maskBytes = mask.rasterize(w, h);
     _inpaint(image, maskBytes);
+    return _encode(image, fileName, quality);
+  }
+
+  /// Tempel teks pengganti (PNG transparan dari
+  /// [renderTextStampPng]) ke foto hasil hapus, di isolate baru.
+  /// [dstX]/[dstY] = pojok kiri atas teks dalam piksel foto.
+  static Future<EraseResult> addTextInIsolate(
+    EraseResult base,
+    Uint8List stampPng,
+    int dstX,
+    int dstY,
+  ) {
+    return Isolate.run(() {
+      final photo = img.decodeImage(base.bytes);
+      final stamp = img.decodeImage(stampPng);
+      if (photo == null || stamp == null) {
+        throw StateError('Teks atau foto tidak bisa dibaca');
+      }
+      img.compositeImage(photo, stamp, dstX: dstX, dstY: dstY);
+      return _encode(photo, base.fileName, jpegQuality);
+    });
+  }
+
+  /// Encode ulang foto hasil edit: PNG tetap PNG; format lain jadi
+  /// JPEG dengan nama .jpg (kecuali sudah .jpg/.jpeg).
+  static EraseResult _encode(img.Image image, String fileName, int quality) {
     final ext = fileName.toLowerCase().split('.').lastOrNull ?? '';
     if (ext == 'png') {
       return EraseResult(Uint8List.fromList(img.encodePng(image)), fileName);
