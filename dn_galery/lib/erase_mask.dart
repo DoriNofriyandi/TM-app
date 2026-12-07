@@ -1,4 +1,4 @@
-// Model masker "Hapus Tulisan": coretan user di atas foto.
+// Model masker "Hapus Tulisan": coretan/kuas user + blok/kolom di atas foto.
 //
 // Semua koordinat disimpan RELATIF (0..1 terhadap lebar/tinggi foto)
 // supaya satu masker yang sama bisa dipakai ulang untuk foto lain
@@ -26,22 +26,38 @@ class EraseStroke {
   bool get isEmpty => points.length < 2;
 }
 
-/// Kumpulan coretan = masker untuk satu foto (atau satu album).
+/// Satu blok/kolom persegi (relatif 0..1) — dipakai mode Blok supaya
+/// area tulisan bisa dipilih dan digeser tanpa harus mencoret.
+class EraseBlock {
+  /// Sisi kiri atas + ukuran, semuanya relatif terhadap foto (0..1).
+  final double left;
+  final double top;
+  final double width;
+  final double height;
+
+  const EraseBlock(this.left, this.top, this.width, this.height);
+
+  bool get isEmpty => width <= 0 || height <= 0;
+}
+
+/// Kumpulan coretan + blok = masker untuk satu foto (atau satu album).
 class EraseMask {
   final List<EraseStroke> strokes;
+  final List<EraseBlock> blocks;
 
-  const EraseMask(this.strokes);
+  const EraseMask(this.strokes, {this.blocks = const []});
 
-  const EraseMask.empty() : strokes = const [];
+  const EraseMask.empty() : strokes = const [], blocks = const [];
 
-  bool get isEmpty => strokes.every((s) => s.isEmpty);
+  bool get isEmpty =>
+      strokes.every((s) => s.isEmpty) && blocks.every((b) => b.isEmpty);
 
-  /// Rasterisasi coretan menjadi bitmap masker [width] x [height]
-  /// (1 = hapus, 0 = biarkan). Tiap segmen coretan digambar sebagai
-  /// kapsul EKSAK (jarak titik-ke-segmen <= radius) — bukan
+  /// Rasterisasi coretan + blok menjadi bitmap masker [width] x
+  /// [height] (1 = hapus, 0 = biarkan). Tiap segmen coretan digambar
+  /// sebagai kapsul EKSAK (jarak titik-ke-segmen <= radius) — bukan
   /// lingkaran-lingkaran terpisah, supaya tepi kapsul tidak
   /// bergerigi. Gerigi 1-2 px di tepi kapsul bisa membiarkan piksel
-  /// putih tulisan tak bermasker, lalu BFS inpaint menganggapnya
+  /// putih tulisan tak bermasker, lalu inpaint menganggapnya
   /// "diketahui" dan menyebarkan putih ke seluruh isian (bug
   /// ditemukan lewat visual QA 2026-12-06: 13.469 piksel terisi
   /// putih dari satu piksel putih tak bermasker di (801,839)).
@@ -49,19 +65,54 @@ class EraseMask {
   /// tertutup (pengganti dilasi — sama hasilnya untuk kapsul).
   Uint8List rasterize(int width, int height) {
     final mask = Uint8List(width * height);
+    for (final block in blocks) {
+      if (block.isEmpty) continue;
+      final minX = math.max(0, ((block.left * width) - 3).floor());
+      final maxX = math.min(
+        width - 1,
+        ((block.left + block.width) * width + 3).ceil(),
+      );
+      final minY = math.max(0, ((block.top * height) - 3).floor());
+      final maxY = math.min(
+        height - 1,
+        ((block.top + block.height) * height + 3).ceil(),
+      );
+      for (var y = minY; y <= maxY; y++) {
+        final row = y * width;
+        for (var x = minX; x <= maxX; x++) {
+          mask[row + x] = 1;
+        }
+      }
+    }
     for (final stroke in strokes) {
       if (stroke.isEmpty) continue;
       final r = math.max(1.0, stroke.radius * width) + 3;
       final pts = stroke.points;
       if (pts.length == 2) {
         // Ketukan tanpa geser: satu titik.
-        _capsule(mask, width, height, pts[0] * width, pts[1] * height,
-            pts[0] * width, pts[1] * height, r);
+        _capsule(
+          mask,
+          width,
+          height,
+          pts[0] * width,
+          pts[1] * height,
+          pts[0] * width,
+          pts[1] * height,
+          r,
+        );
         continue;
       }
       for (var i = 2; i + 1 < pts.length; i += 2) {
-        _capsule(mask, width, height, pts[i - 2] * width,
-            pts[i - 1] * height, pts[i] * width, pts[i + 1] * height, r);
+        _capsule(
+          mask,
+          width,
+          height,
+          pts[i - 2] * width,
+          pts[i - 1] * height,
+          pts[i] * width,
+          pts[i + 1] * height,
+          r,
+        );
       }
     }
     return mask;
@@ -69,8 +120,16 @@ class EraseMask {
 
   /// Isi kapsul (segmen + tutup bulat) ke [mask]: piksel yang
   /// jarak pusatnya ke segmen <= [r] menjadi 1.
-  static void _capsule(Uint8List mask, int width, int height, double x0,
-      double y0, double x1, double y1, double r) {
+  static void _capsule(
+    Uint8List mask,
+    int width,
+    int height,
+    double x0,
+    double y0,
+    double x1,
+    double y1,
+    double r,
+  ) {
     final minX = math.max(0, (math.min(x0, x1) - r).floor());
     final maxX = math.min(width - 1, (math.max(x0, x1) + r).ceil());
     final minY = math.max(0, (math.min(y0, y1) - r).floor());
@@ -117,10 +176,8 @@ ui.Rect displayedRect(ui.Size container, ui.Size image) {
 /// Petakan satu titik layar (di dalam container) ke koordinat relatif
 /// foto (0..1). Titik di luar foto dijepit ke tepi terdekat.
 ui.Offset screenToRelative(ui.Offset point, ui.Rect displayed) {
-  final x = ((point.dx - displayed.left) / displayed.width)
-      .clamp(0.0, 1.0);
-  final y = ((point.dy - displayed.top) / displayed.height)
-      .clamp(0.0, 1.0);
+  final x = ((point.dx - displayed.left) / displayed.width).clamp(0.0, 1.0);
+  final y = ((point.dy - displayed.top) / displayed.height).clamp(0.0, 1.0);
   return ui.Offset(x, y);
 }
 

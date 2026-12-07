@@ -37,8 +37,9 @@ class EraseResult {
 }
 
 class EraseEngine {
-  /// Kualitas JPEG hasil (0-100).
-  static const int jpegQuality = 92;
+  /// Kualitas JPEG hasil (0-100). Dinaikkan dari 92 ke 95 supaya
+  /// detail di luar area hapus tidak ikut terlihat kabur.
+  static const int jpegQuality = 95;
 
   /// Hapus tulisan dari [bytes] foto memakai [mask] — di thread ini.
   /// Mengembalikan byte + nama file hasil. Lempar [StateError] bila
@@ -64,10 +65,7 @@ class EraseEngine {
     _inpaint(image, maskBytes);
     final ext = fileName.toLowerCase().split('.').lastOrNull ?? '';
     if (ext == 'png') {
-      return EraseResult(
-        Uint8List.fromList(img.encodePng(image)),
-        fileName,
-      );
+      return EraseResult(Uint8List.fromList(img.encodePng(image)), fileName);
     }
     final stem = fileName.contains('.')
         ? fileName.substring(0, fileName.lastIndexOf('.'))
@@ -86,73 +84,80 @@ class EraseEngine {
     EraseMask mask, {
     int quality = jpegQuality,
   }) {
-    return Isolate.run(
-      () => erase(bytes, fileName, mask, quality: quality),
-    );
+    return Isolate.run(() => erase(bytes, fileName, mask, quality: quality));
   }
 
-  /// Isi diffusion BFS: piksel bermasker diisi gelombang demi
-  /// gelombang dari tepi masker ke dalam; tiap piksel mengambil
-  /// rata-rata tetangga-4 yang sudah diketahui. Berjalan di tempat
-  /// pada [image]; [mask] dipakai habis (0 = sudah terisi).
+  /// Isi piksel bermasker dengan warna dari piksel ASLI terdekat di
+  /// tepi masker (multi-source BFS).
   ///
-  /// Untuk tulisan tipis di atas rumput/langit/dinding, isian halus
-  /// ini terlihat bersih. Kotak logo besar yang solid akan terlihat
-  /// seperti bercak halus (kasus jarang — diterima).
+  /// Dulu isian memakai rata-rata 4 tetangga yang sudah terisi; cara
+  /// itu menyebar rata sehingga tulisan hilang tapi bekasnya terlihat
+  /// kabur/blur — keluhan user 2026-12-07. Sekarang tiap piksel
+  /// menyalin warna piksel asli terdekat (bukan hasil rata-rata),
+  /// jadi tekstur/noise foto di sekitar tulisan tetap tajam dan hasil
+  /// lebih menyatu dengan foto aslinya. Untuk coretan tipis (teks/
+  /// watermark) hasilnya bersih karena warna kiri-kanan tulisan
+  /// memang latar aslinya.
+  ///
+  /// Berjalan di tempat pada [image]; [mask] dipakai habis
+  /// (0 = sudah terisi).
   static void _inpaint(img.Image image, Uint8List mask) {
     final w = image.width, h = image.height;
-    final inQueue = Uint8List(w * h);
+    // Antrean BFS: pasangan (piksel tujuan, piksel sumber asli).
+    // Dua list paralel — memori hanya sebesar area bermasker, bukan
+    // sebesar seluruh foto (foto 12 MP perlu ~50 MB kalau memakai
+    // array sumber penuh; di HP itu berisiko kehabisan memori).
     final queue = <int>[];
-    // Benih: piksel bermasker yang menyentuh piksel yang diketahui.
+    final sources = <int>[];
+
+    // Benih: piksel ASLI (mask==0) yang bersentuhan dengan masker.
+    // Piksel inilah yang menyumbang warna ke area yang dihapus.
     for (var y = 0; y < h; y++) {
+      final row = y * w;
       for (var x = 0; x < w; x++) {
-        final i = y * w + x;
-        if (mask[i] != 1) continue;
-        final touchesKnown =
-            (x > 0 && mask[i - 1] == 0) ||
-            (x + 1 < w && mask[i + 1] == 0) ||
-            (y > 0 && mask[i - w] == 0) ||
-            (y + 1 < h && mask[i + w] == 0);
-        if (touchesKnown) {
-          queue.add(i);
-          inQueue[i] = 1;
-        }
+        final i = row + x;
+        if (mask[i] != 0) continue;
+        final touchesMasked =
+            (x > 0 && mask[i - 1] == 1) ||
+            (x + 1 < w && mask[i + 1] == 1) ||
+            (y > 0 && mask[i - w] == 1) ||
+            (y + 1 < h && mask[i + w] == 1);
+        if (!touchesMasked) continue;
+        queue.add(i);
+        sources.add(i);
       }
     }
+
     var head = 0;
+    var lastSource = -1;
+    var lastR = 0, lastG = 0, lastB = 0;
     while (head < queue.length) {
-      final i = queue[head++];
+      final i = queue[head];
+      final s = sources[head];
+      head++;
+      if (s != lastSource) {
+        final px = image.getPixel(s % w, s ~/ w);
+        lastR = px.r.toInt();
+        lastG = px.g.toInt();
+        lastB = px.b.toInt();
+        lastSource = s;
+      }
       final x = i % w, y = i ~/ w;
-      var r = 0, g = 0, b = 0, n = 0;
-      void consider(int j) {
-        if (mask[j] == 0) {
-          final px = image.getPixel(j % w, j ~/ w);
-          r += px.r.toInt();
-          g += px.g.toInt();
-          b += px.b.toInt();
-          n++;
-        }
+
+      // Isi tetangga bermasker; mask[j] langsung dinolkan supaya
+      // tidak pernah dimasukkan dua kali (tidak perlu array queued).
+      void fill(int j) {
+        if (mask[j] != 1) return;
+        mask[j] = 0;
+        image.setPixelRgb(j % w, j ~/ w, lastR, lastG, lastB);
+        queue.add(j);
+        sources.add(s);
       }
 
-      if (x > 0) consider(i - 1);
-      if (x + 1 < w) consider(i + 1);
-      if (y > 0) consider(i - w);
-      if (y + 1 < h) consider(i + w);
-      if (n > 0) {
-        image.setPixelRgb(x, y, r ~/ n, g ~/ n, b ~/ n);
-      }
-      mask[i] = 0; // sekarang diketahui
-      void push(int j) {
-        if (mask[j] == 1 && inQueue[j] == 0) {
-          queue.add(j);
-          inQueue[j] = 1;
-        }
-      }
-
-      if (x > 0) push(i - 1);
-      if (x + 1 < w) push(i + 1);
-      if (y > 0) push(i - w);
-      if (y + 1 < h) push(i + w);
+      if (x > 0) fill(i - 1);
+      if (x + 1 < w) fill(i + 1);
+      if (y > 0) fill(i - w);
+      if (y + 1 < h) fill(i + w);
     }
   }
 }

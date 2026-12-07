@@ -15,8 +15,13 @@ Uint8List makeStampedPhoto({int width = 400, int height = 300}) {
   final rng = Random(7);
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
-      photo.setPixelRgb(x, y, 30 + rng.nextInt(40), 90 + rng.nextInt(70),
-          20 + rng.nextInt(30));
+      photo.setPixelRgb(
+        x,
+        y,
+        30 + rng.nextInt(40),
+        90 + rng.nextInt(70),
+        20 + rng.nextInt(30),
+      );
     }
   }
   // Blok teks putih kanan bawah.
@@ -70,8 +75,7 @@ void main() {
       expect(maxLuminance(out, 15, 265, 85, 285), greaterThan(230));
     });
 
-    test('kotak logo besar ikut terhapus bila dimasker (hasil halus)',
-        () {
+    test('kotak logo besar ikut terhapus bila dimasker (hasil halus)', () {
       final bytes = makeStampedPhoto();
       const mask = EraseMask([
         EraseStroke([0.025, 0.87, 0.225, 0.87], 0.05),
@@ -89,10 +93,70 @@ void main() {
         EraseStroke([0.5, 0.83, 0.975, 0.83], 0.03),
         EraseStroke([0.5, 0.88, 0.975, 0.88], 0.03),
       ]);
-      final result =
-          await EraseEngine.eraseInIsolate(bytes, 'foto.jpg', mask);
+      final result = await EraseEngine.eraseInIsolate(bytes, 'foto.jpg', mask);
       final out = img.decodeImage(result.bytes)!;
       expect(maxLuminance(out, 210, 252, 380, 272), lessThan(200));
+    });
+
+    test('blok/kolom menghapus teks, area lain tetap utuh', () {
+      final bytes = makeStampedPhoto();
+      // Blok/kolom menutupi blok teks kanan bawah.
+      const mask = EraseMask([], blocks: [EraseBlock(0.49, 0.80, 0.49, 0.17)]);
+      final result = EraseEngine.erase(bytes, 'foto.jpg', mask);
+      final out = img.decodeImage(result.bytes)!;
+      expect(maxLuminance(out, 210, 252, 380, 272), lessThan(200));
+      // Kotak logo (tidak termasuk blok) tetap putih.
+      expect(maxLuminance(out, 15, 265, 85, 285), greaterThan(230));
+    });
+
+    test('isian mempertahankan tekstur asli, bukan rata-rata kabur', () {
+      // Latar kotak-kotak 2 warna (meniru tekstur/noise foto). Tulisan
+      // putih tipis di tengah. Inpaint lama (rata-rata 4 tetangga)
+      // menghasilkan warna seragam (blur); yang baru menyalin piksel
+      // asli terdekat sehingga pola kotak tetap tajam.
+      const w = 200, h = 100;
+      final photo = img.Image(width: w, height: h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final dark = (x + y).isEven;
+          photo.setPixelRgb(
+            x,
+            y,
+            dark ? 0 : 60,
+            dark ? 100 : 160,
+            dark ? 0 : 20,
+          );
+        }
+      }
+      // Tulisan putih horizontal tebal 5 px.
+      for (var y = 48; y < 53; y++) {
+        for (var x = 20; x < 180; x++) {
+          photo.setPixelRgb(x, y, 245, 245, 245);
+        }
+      }
+      // PNG: tanpa noise kompresi JPEG.
+      final bytes = Uint8List.fromList(img.encodePng(photo));
+      const mask = EraseMask([
+        EraseStroke([0.1, 0.5, 0.9, 0.5], 0.02),
+      ]);
+      final out = img.decodeImage(
+        EraseEngine.erase(bytes, 'foto.png', mask).bytes,
+      )!;
+      var darkCount = 0, lightCount = 0;
+      for (var y = 50; y <= 51; y++) {
+        for (var x = 40; x < 160; x++) {
+          final r = out.getPixel(x, y).r.toInt();
+          if (r < 20) {
+            darkCount++;
+          } else if (r > 40) {
+            lightCount++;
+          }
+        }
+      }
+      expect(darkCount, greaterThan(30), reason: 'pola gelap hilang (blur)');
+      expect(lightCount, greaterThan(30), reason: 'pola terang hilang (blur)');
+      // Tidak ada sisa putih tulisan.
+      expect(maxLuminance(out, 20, 48, 180, 52), lessThan(200));
     });
 
     test('masker kosong melempar StateError', () {
