@@ -26,6 +26,12 @@ android {
         release {
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // Aturan R8: kelas aksara ML Kit yang opsional (compileOnly)
+            // tidak ikut dibundel — jangan dianggap error.
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }
