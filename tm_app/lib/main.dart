@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'activation.dart';
 import 'admin_auth.dart';
 import 'db.dart';
+import 'receipt.dart';
 import 'screens/activation_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/password_screens.dart';
@@ -74,7 +75,8 @@ class GateScreen extends StatefulWidget {
 
 enum _GateStage { loading, activation, createPassword, unlock, home }
 
-class _GateScreenState extends State<GateScreen> {
+class _GateScreenState extends State<GateScreen>
+    with WidgetsBindingObserver {
   final _activation = ActivationService();
   final _adminAuth = AdminAuth();
   _GateStage _stage = _GateStage.loading;
@@ -82,7 +84,38 @@ class _GateScreenState extends State<GateScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Revisi BD: setiap aplikasi kembali aktif (resume — termasuk
+  /// baru dibuka), sambung ulang OTOMATIS ke printer default
+  /// tersimpan. Laporan pengguna 2026-12-10: setelah pindah ke
+  /// aplikasi PPOB yang juga memakai Bluetooth lalu kembali ke
+  /// TM, koneksi printer putus dan harus disambung manual dari
+  /// HP. Penyambungan berjalan di latar, best-effort: gagal pun
+  /// aplikasi tetap bisa dipakai, dan jalur cetak mencoba lagi
+  /// tepat sebelum mencetak.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _autoReconnectPrinter();
+    }
+  }
+
+  Future<void> _autoReconnectPrinter() async {
+    try {
+      final printer = await AppDb.defaultPrinter();
+      await PrinterService.autoReconnect(printer?.deviceId);
+    } catch (_) {
+      // Abaikan: best-effort, tidak boleh menghalangi aplikasi.
+    }
   }
 
   Future<void> _check() async {

@@ -356,7 +356,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           }
           mac = chosen.address;
         }
-        final okConnect = await PrinterService.connect(mac);
+        // Revisi BD: pastikan terhubung tepat sebelum mencetak —
+        // ensureConnected melewati penyambungan bila koneksi ke
+        // printer ini masih hidup (mis. hasil sambung otomatis
+        // saat aplikasi kembali aktif), dan menyambung ulang
+        // bila koneksi sudah putus/diambil aplikasi lain.
+        final okConnect = await PrinterService.ensureConnected(mac);
         if (!okConnect) {
           msg = 'Gagal tersambung ke printer. Pastikan Bluetooth '
               'aktif, printer menyala, dan tidak sedang tersambung '
@@ -373,8 +378,19 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           // lebar kertas terpilih (pemotongan baris di aplikasi,
           // bukan oleh printer) agar hasil cetak sejajar dan
           // rapi seperti susunan template + pratinjau.
-          final okPrint = await PrinterService.printText(
+          var okPrint = await PrinterService.printText(
               formatReceiptForPrint(fresh.renderedText, _paper));
+          if (!okPrint) {
+            // Revisi BD: pengiriman pertama gagal — koneksi bisa
+            // jadi BASI (soket tampak hidup padahal printer sudah
+            // berpindah ke aplikasi PPOB lain). Paksa sambung
+            // ulang dari nol lalu kirim sekali lagi sebelum
+            // menyatakan gagal ke user.
+            if (await PrinterService.reconnect(mac)) {
+              okPrint = await PrinterService.printText(
+                  formatReceiptForPrint(fresh.renderedText, _paper));
+            }
+          }
           if (okPrint) {
             // Riwayat Cetak: satu pengiriman terkirim = satu lembar.
             // Cetak ulang menekan tombol ini lagi = lembar baru.

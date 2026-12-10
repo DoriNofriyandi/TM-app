@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:tm_app/receipt.dart';
@@ -53,5 +54,78 @@ void main() {
       ),
     );
     expect(find.byIcon(Icons.check_circle), findsNothing);
+  });
+
+  // ---------- Revisi BD: sambung ulang Bluetooth otomatis ----------
+  //
+  // Kanal plugin bluetooth_classic dimock: 'connect' menghitung
+  // berapa kali soket dibuka, supaya terlihat ensureConnected
+  // benar-benar melewati penyambungan ulang bila koneksi ke
+  // printer yang sama masih hidup. Kanal status (EventChannel)
+  // cukup menjawab 'listen'/'cancel' dengan null.
+  group('PrinterService sambung otomatis (BD)', () {
+    const mac = '86:67:7A:D2:CC:84';
+    const btChannel = MethodChannel('com.matteogassend/bluetooth_classic');
+    const statusChannel =
+        MethodChannel('com.matteogassend/bluetooth_classic/status');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var connectCalls = 0;
+
+    setUp(() async {
+      connectCalls = 0;
+      messenger.setMockMethodCallHandler(btChannel, (call) async {
+        switch (call.method) {
+          case 'initPermissions':
+            return true;
+          case 'connect':
+            connectCalls++;
+            return true;
+          case 'disconnect':
+            return true;
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(
+          statusChannel, (call) async => null);
+      // Bersihkan ingatan koneksi antar tes (statis di layanan).
+      await PrinterService.disconnect();
+      connectCalls = 0;
+    });
+
+    tearDown(() async {
+      await PrinterService.disconnect();
+      messenger.setMockMethodCallHandler(btChannel, null);
+      messenger.setMockMethodCallHandler(statusChannel, null);
+    });
+
+    test('ensureConnected: percobaan kedua memakai koneksi yang '
+        'masih hidup, tanpa membuka soket baru', () async {
+      expect(await PrinterService.ensureConnected(mac), isTrue);
+      expect(PrinterService.isConnectedTo(mac), isTrue);
+      expect(await PrinterService.ensureConnected(mac), isTrue);
+      expect(connectCalls, 1);
+    });
+
+    test('autoReconnect: alamat kosong/null tidak menyambung '
+        'apa pun dan tidak melempar', () async {
+      await expectLater(PrinterService.autoReconnect(null), completes);
+      await expectLater(PrinterService.autoReconnect(''), completes);
+      await expectLater(PrinterService.autoReconnect('  '), completes);
+      expect(connectCalls, 0);
+      // Alamat terisi: menyambung satu kali.
+      await PrinterService.autoReconnect(mac);
+      expect(connectCalls, 1);
+      expect(PrinterService.isConnectedTo(mac), isTrue);
+    });
+
+    test('reconnect: memaksa putus lalu sambung lagi (pemulihan '
+        'koneksi basi)', () async {
+      expect(await PrinterService.ensureConnected(mac), isTrue);
+      expect(connectCalls, 1);
+      expect(await PrinterService.reconnect(mac), isTrue);
+      expect(connectCalls, 2);
+      expect(PrinterService.isConnectedTo(mac), isTrue);
+    });
   });
 }

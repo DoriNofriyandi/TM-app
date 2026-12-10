@@ -320,6 +320,43 @@ class PrinterService {
 
   static StreamController<PrinterDevice>? _scanController;
 
+  /// Alamat printer yang saat ini DIKETAHUI terhubung lewat
+  /// layanan ini (Revisi BD — sambung otomatis): diisi setiap
+  /// sambungan berhasil dibuat di sini, dikosongkan begitu
+  /// plugin melaporkan status terputus. Plugin melaporkan status
+  /// koneksi sebagai aliran angka: 0 = terputus, 1 = sedang
+  /// menyambung, 2 = terhubung (BluetoothClassicPlugin.kt).
+  static String? _connectedAddress;
+  static StreamSubscription<int>? _statusSub;
+
+  /// Percobaan menyambung yang sedang berjalan, agar resume
+  /// aplikasi + cetak yang nyaris bersamaan tidak membuka dua
+  /// soket untuk printer yang sama.
+  static Future<bool>? _connectInFlight;
+
+  /// Mulai mengikuti status koneksi plugin (sekali saja):
+  /// status terputus menghapus ingatan alamat terhubung, supaya
+  /// [ensureConnected] tahu kapan harus menyambung ulang —
+  /// mis. setelah koneksi diambil aplikasi PPOB lain.
+  static void _trackConnectionStatus() {
+    _statusSub ??= _classic.onDeviceStatusChanged().listen(
+      (status) {
+        if (status == 0) _connectedAddress = null;
+      },
+      onError: (_) {
+        // Abaikan: status hanya pengingat; kegagalan menyambung
+        // yang nyata dilaporkan jalur connect/cetak.
+      },
+    );
+  }
+
+  /// Benar bila layanan ini yakin sedang terhubung ke [address].
+  static bool isConnectedTo(String address) {
+    final current = _connectedAddress;
+    return current != null &&
+        current.toUpperCase() == address.toUpperCase();
+  }
+
   static PrinterDevice _toDevice(Device d) => PrinterDevice(
         name: (d.name == null || d.name!.isEmpty) ? d.address : d.name!,
         address: d.address,
@@ -384,11 +421,80 @@ class PrinterService {
   }
 
   static Future<bool> connect(String address) async {
+    _trackConnectionStatus();
     await ensurePermissions();
     try {
-      return await _classic.connect(address, _sppUuid);
+      final ok = await _classic.connect(address, _sppUuid);
+      if (ok) _connectedAddress = address;
+      return ok;
     } catch (_) {
       return false;
+    }
+  }
+
+  /// Putuskan koneksi saat ini (Revisi BD). Best-effort: sisi
+  /// Android plugin melempar bila belum ada koneksi, jadi semua
+  /// kegagalan ditelan — pemanggil hanya perlu tahu ingatan
+  /// alamat terhubung sudah dibersihkan.
+  static Future<void> disconnect() async {
+    _connectedAddress = null;
+    try {
+      await _classic.disconnect();
+    } catch (_) {
+      // Abaikan: memang belum/tidak terhubung.
+    }
+  }
+
+  /// Pastikan terhubung ke [address] (Revisi BD — sambung
+  /// otomatis): bila sudah terhubung ke alamat itu, langsung
+  /// benar TANPA membuka soket baru; bila ada percobaan yang
+  /// sedang berjalan, tunggu hasilnya; selain itu sambungkan.
+  /// Tidak pernah melempar — kegagalan dikembalikan sebagai
+  /// false agar UI tidak pernah terblokir/tertahan olehnya.
+  static Future<bool> ensureConnected(String address) async {
+    if (address.trim().isEmpty) return false;
+    if (isConnectedTo(address)) return true;
+    final inFlight = _connectInFlight;
+    if (inFlight != null) {
+      await inFlight;
+      if (isConnectedTo(address)) return true;
+    }
+    final attempt = connect(address);
+    _connectInFlight = attempt;
+    try {
+      return await attempt;
+    } finally {
+      if (identical(_connectInFlight, attempt)) {
+        _connectInFlight = null;
+      }
+    }
+  }
+
+  /// Sambung paksa dari nol ke [address] (Revisi BD): putuskan
+  /// dulu lalu sambung lagi. Dipakai memulihkan koneksi BASI —
+  /// soket lama tampak hidup padahal printer sudah berpindah
+  /// ke aplikasi lain (pengiriman pertama gagal).
+  static Future<bool> reconnect(String address) async {
+    if (address.trim().isEmpty) return false;
+    await disconnect();
+    return ensureConnected(address);
+  }
+
+  /// Sambung ulang otomatis ke printer tersimpan (Revisi BD —
+  /// laporan pengguna 2026-12-10: setelah memakai aplikasi PPOB
+  /// yang juga memakai Bluetooth, kembali ke TM koneksi printer
+  /// putus dan harus disambung manual dari HP). Dipanggil saat
+  /// aplikasi kembali aktif (resume) dengan alamat printer
+  /// default dari pengaturan; diam-diam best-effort — tidak
+  /// pernah melempar, tidak menampilkan apa pun, dan tidak
+  /// menyambung bila alamat kosong/belum ada printer default.
+  static Future<void> autoReconnect(String? address) async {
+    if (address == null || address.trim().isEmpty) return;
+    try {
+      await ensureConnected(address);
+    } catch (_) {
+      // Abaikan: penyambungan berikutnya terjadi tepat sebelum
+      // mencetak (ensureConnected di jalur cetak).
     }
   }
 

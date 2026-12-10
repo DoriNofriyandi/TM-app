@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../db.dart';
 import '../models.dart';
@@ -280,6 +282,32 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
     });
   }
 
+  /// Salin ID pelanggan satu catatan (Revisi BD — permintaan
+  /// user 2026-12-10): ketuk nama pelanggan pada kartu status
+  /// menyalin idpel orang itu ke clipboard, siap ditempel ke
+  /// aplikasi PPOB. Pesan konfirmasi mengikuti gaya salin ID
+  /// yang sudah ada di Detail Pelanggan.
+  Future<void> _copyCustomerId(VisitRecord rec) async {
+    await Clipboard.setData(ClipboardData(text: rec.customerKey));
+    if (!mounted) return;
+    showTmSnackBar(context, 'ID pelanggan disalin.');
+  }
+
+  /// Kirim ID pelanggan per kelompok status sebagai teks biasa
+  /// (Revisi BD): disusun dari daftar yang SEDANG TAMPIL —
+  /// tanggal terpilih + saringan pencarian/status yang aktif —
+  /// lalu dibagikan lewat lembar berbagi Android (WhatsApp
+  /// dsb.). Format teksnya di [visitIdShareText].
+  Future<void> _shareIds(List<VisitRecord> records) async {
+    final text = visitIdShareText(records);
+    if (text.isEmpty) {
+      showTmSnackBar(context, 'Tidak ada ID untuk dikirim.');
+      return;
+    }
+    await SharePlus.instance
+        .share(ShareParams(text: text, subject: 'ID Pelanggan'));
+  }
+
   /// Hapus satu catatan status setelah geseran dikonfirmasi
   /// (Revisi AK): pola sama dengan hapus dokumen — warna kartu
   /// pelanggan menyesuaikan catatan terbarunya yang tersisa
@@ -325,15 +353,21 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
                   children: [
                     Row(
                       children: [
+                        // Revisi BD: ketuk nama menyalin ID
+                        // pelanggan catatan ini ke clipboard
+                        // (lihat _copyCustomerId).
                         Expanded(
-                          child: Text(
-                            rec.customerName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: TmColors.text,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14.5),
+                          child: InkWell(
+                            onTap: () => _copyCustomerId(rec),
+                            child: Text(
+                              rec.customerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: TmColors.text,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 14.5),
+                            ),
                           ),
                         ),
                         Text(
@@ -551,6 +585,22 @@ class _DocumentSearchScreenState extends State<DocumentSearchScreen> {
       children: [
         _statusFilterChips(),
         _dateSelector(dayRecords.length),
+        // Revisi BD: kirim ID pelanggan daftar yang sedang
+        // tampil (tanggal + saringan aktif) sebagai teks per
+        // kelompok status lewat lembar berbagi.
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed:
+                dayRecords.isEmpty ? null : () => _shareIds(dayRecords),
+            icon: const Icon(Icons.share, size: 16),
+            label: const Text('Kirim ID'),
+            style: TextButton.styleFrom(
+              foregroundColor: TmColors.accent,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        ),
         if (dayRecords.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),

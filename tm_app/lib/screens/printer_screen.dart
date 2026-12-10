@@ -40,7 +40,10 @@ class _PrinterScreenState extends State<PrinterScreen> {
       if (p.deviceId.isEmpty) {
         msg = 'ID perangkat kosong — isi alamat MAC printer dulu.';
       } else {
-        final okConnect = await PrinterService.connect(p.deviceId);
+        // Revisi BD: ensureConnected — cetak uji memakai
+        // koneksi yang masih hidup bila ada, menyambung ulang
+        // hanya bila sudah putus.
+        final okConnect = await PrinterService.ensureConnected(p.deviceId);
         if (!okConnect) {
           msg = 'Gagal tersambung ke printer ${p.name}. Pastikan '
               'Bluetooth aktif, printer menyala, dan tidak sedang '

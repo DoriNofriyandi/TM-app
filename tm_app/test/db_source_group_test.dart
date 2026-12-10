@@ -796,6 +796,7 @@ void main() {
   axTests();
   azTests();
   bcTests();
+  bdTests();
 }
 
 // ---------- Revisi AJ: format baris catatan (ceklis & nomor) ----------
@@ -1624,5 +1625,130 @@ void bcTests() {
     final c = await AppDb.customerByIdpel('9001');
     expect(c, isNotNull);
     expect(c!.name, 'TES SATU');
+  });
+}
+
+// ---------- Revisi BD: salin + kirim ID di Status Kunjungan ----------
+void bdTests() {
+  test('teks kirim ID: kelompok status + tanggal, satu ID per baris, '
+      'ID ganda sekali saja (BD)', () {
+    VisitRecord rec(String id, String status,
+            {String promise = '', required String at}) =>
+        VisitRecord(
+          customerKey: id,
+          customerName: 'Pelanggan $id',
+          status: status,
+          promiseDate: promise,
+          createdAt: at,
+        );
+    final text = visitIdShareText([
+      rec('111', kVisitPromise,
+          promise: '2026-12-11', at: '2026-12-10T14:42:00'),
+      rec('222', kVisitPromise,
+          promise: '2026-12-11', at: '2026-12-10T14:35:00'),
+      rec('333', kVisitPaid, at: '2026-12-10T14:57:00'),
+      // ID yang sama pada kelompok yang sama: ditulis sekali.
+      rec('111', kVisitPromise,
+          promise: '2026-12-11', at: '2026-12-10T15:01:00'),
+      // Janji untuk tanggal lain: kelompoknya sendiri.
+      rec('444', kVisitPromise,
+          promise: '2026-12-15', at: '2026-12-10T14:37:00'),
+      rec('555', kVisitVisited, at: '2026-12-10T09:15:00'),
+    ]);
+    expect(
+      text,
+      'Janji Bayar 11 Desember 2026\n'
+      '111\n'
+      '222\n'
+      '\n'
+      'Lunas 10 Desember 2026\n'
+      '333\n'
+      '\n'
+      'Janji Bayar 15 Desember 2026\n'
+      '444\n'
+      '\n'
+      'Sudah Dikunjungi 10 Desember 2026\n'
+      '555',
+    );
+    // Daftar kosong / tanpa ID: teks kosong.
+    expect(visitIdShareText(const []), '');
+    expect(
+      visitIdShareText([
+        rec('', kVisitPaid, at: '2026-12-10T14:57:00'),
+      ]),
+      '',
+    );
+  });
+
+  testWidgets('status kunjungan: ketuk nama menyalin ID; tombol '
+      'Kirim ID membagikan teks kelompok (BD)', (tester) async {
+    String? clipboardText;
+    Map<dynamic, dynamic>? shareArgs;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform,
+        (call) async {
+      if (call.method == 'Clipboard.setData') {
+        clipboardText = (call.arguments as Map)['text'] as String?;
+      }
+      return null;
+    });
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/share'),
+        (call) async {
+      if (call.method == 'share') {
+        shareArgs = call.arguments as Map<dynamic, dynamic>;
+      }
+      return 'ok';
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      messenger.setMockMethodCallHandler(
+          const MethodChannel('dev.fluttercommunity.plus/share'), null);
+    });
+
+    final nowIso = DateTime.now().toIso8601String();
+    await tester.runAsync(() async {
+      await AppDb.deleteAllData();
+      await AppDb.insertVisitStatus(VisitRecord(
+          customerKey: '5346111',
+          customerName: 'SALIN ORANG',
+          status: kVisitPaid,
+          createdAt: nowIso,
+          sourceFile: 'EXCEL.xlsx'));
+      await AppDb.insertVisitStatus(VisitRecord(
+          customerKey: '5346222',
+          customerName: 'JANJI ORANG',
+          status: kVisitPromise,
+          promiseDate: '2026-12-11',
+          createdAt: nowIso,
+          sourceFile: 'EXCEL.xlsx'));
+    });
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+          const MaterialApp(home: DocumentSearchScreen()));
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pump();
+    expect(find.text('SALIN ORANG'), findsOneWidget);
+    expect(find.text('Kirim ID'), findsOneWidget);
+
+    // Ketuk nama -> ID orang itu tersalin + snackbar konfirmasi.
+    await tester.tap(find.text('SALIN ORANG'));
+    await tester.pump();
+    expect(clipboardText, '5346111');
+    expect(find.text('ID pelanggan disalin.'), findsOneWidget);
+
+    // Kirim ID -> lembar berbagi menerima teks per kelompok
+    // status dari daftar yang sedang tampil.
+    await tester.tap(find.text('Kirim ID'));
+    await tester.pump();
+    await tester.pump();
+    expect(shareArgs, isNotNull);
+    final shared = shareArgs!['text'] as String;
+    expect(shared, contains('Janji Bayar 11 Desember 2026\n5346222'));
+    expect(shared, contains('5346111'));
+    expect(shared, contains('Lunas'));
+    await tester.runAsync(() => AppDb.deleteAllData());
   });
 }

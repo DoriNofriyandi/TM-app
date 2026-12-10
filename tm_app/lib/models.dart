@@ -964,6 +964,74 @@ String visitDayLabel(String dateIso, DateTime now) {
   return label;
 }
 
+/// Judul kelompok kirim ID untuk satu catatan (Revisi BD):
+/// nama status + tanggalnya. Janji bayar memakai TANGGAL
+/// JANJI-nya (yang bermakna bagi penerima pesan); status lain
+/// memakai tanggal catatan dibuat. Ejaan judul mengikuti contoh
+/// user 2026-12-10: 'Janji Bayar 11 Desember 2026',
+/// 'Lunas 10 Desember 2026'.
+String visitShareGroupTitle(VisitRecord r) {
+  switch (r.status) {
+    case kVisitPromise:
+      return r.promiseDate.isEmpty
+          ? 'Janji Bayar'
+          : 'Janji Bayar ${formatDateId(r.promiseDate)}';
+    case kVisitPaid:
+      final day = _visitRecordDayText(r);
+      return day.isEmpty ? 'Lunas' : 'Lunas $day';
+    case kVisitVisited:
+      final day = _visitRecordDayText(r);
+      return day.isEmpty ? 'Sudah Dikunjungi' : 'Sudah Dikunjungi $day';
+    default:
+      return r.status;
+  }
+}
+
+/// Tanggal catatan dibuat sebagai 'd Bulan yyyy'; '' bila
+/// waktu catatannya tidak terurai.
+String _visitRecordDayText(VisitRecord r) {
+  final t = DateTime.tryParse(r.createdAt);
+  if (t == null) return '';
+  String two(int v) => v.toString().padLeft(2, '0');
+  return formatDateId('${t.year}-${two(t.month)}-${two(t.day)}');
+}
+
+/// Susun teks kirim ID pelanggan per kelompok status (Revisi
+/// BD — permintaan user 2026-12-10): teks biasa, satu kelompok
+/// per status+tanggal — baris judul kelompok lalu satu ID
+/// pelanggan per baris di bawahnya, kelompok dipisah satu baris
+/// kosong. Urutan kelompok mengikuti kemunculan pertama pada
+/// daftar yang diberikan (daftar yang sedang tampil di layar);
+/// ID yang sama dalam satu kelompok hanya ditulis sekali.
+/// Daftar kosong menghasilkan teks kosong.
+///
+/// Contoh hasil:
+/// ```
+/// Janji Bayar 11 Desember 2026
+/// 534680754925
+/// 534680755196
+///
+/// Lunas 10 Desember 2026
+/// 534685714145
+/// ```
+String visitIdShareText(List<VisitRecord> records) {
+  final order = <String>[];
+  final groups = <String, List<String>>{};
+  for (final r in records) {
+    final id = r.customerKey.trim();
+    if (id.isEmpty) continue;
+    final title = visitShareGroupTitle(r);
+    final ids = groups.putIfAbsent(title, () {
+      order.add(title);
+      return <String>[];
+    });
+    if (!ids.contains(id)) ids.add(id);
+  }
+  return [
+    for (final title in order) '$title\n${groups[title]!.join('\n')}',
+  ].join('\n\n');
+}
+
 /// Satu kelompok catatan status pada satu hari (Revisi AM).
 class VisitDayGroup {
   final String date; // 'yyyy-MM-dd'
